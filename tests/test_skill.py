@@ -223,7 +223,7 @@ def test_formulas_match_scoring(findings, tmp_path):
 def test_package_layout(tmp_path):
     p = subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stderr
-    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit.zip") as z:
+    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-claude.zip") as z:
         names = z.namelist()
     assert "wordpress-site-cleanup-audit/SKILL.md" in names
     assert "wordpress-site-cleanup-audit/LICENSE" in names
@@ -232,3 +232,23 @@ def test_package_layout(tmp_path):
     text = (SKILL / "SKILL.md").read_text()
     assert text.startswith("---\nname: \"wordpress-site-cleanup-audit\"")
     assert "Marc D. Anderson" in text and "MIT License" in text
+    # Microsoft 365 Copilot Chat wants SKILL.md at the root of the ZIP, with no enclosing folder.
+    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip") as z:
+        flat = z.namelist()
+    assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
+    assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
+
+
+def test_skill_md_fits_and_references_exist():
+    text = (SKILL / "SKILL.md").read_text()
+    assert len(text) < 20000  # Microsoft's recommended maximum for SKILL.md
+    import re
+    for ref in set(re.findall(r"`((?:references|scripts|assets)/[\w./-]+)`", text)):
+        assert (SKILL / ref).exists(), ref
+    for f in (SKILL / "references").glob("*.md"):
+        assert "Sympraxis" in f.read_text()
+    front = text.split("---")[1]
+    name = re.search(r'name: "?([^"\n]+)"?', front).group(1)
+    desc = re.search(r'description: "?([^"\n]+)"?', front).group(1)
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) and len(name) <= 64
+    assert 1 <= len(desc) <= 1024
