@@ -1,6 +1,8 @@
 # WordPress site cleanup audit
 
-A skill for Claude that audits a WordPress site and turns the results into a prioritized tracking spreadsheet that a site owner can work through, check off and re-check each month.
+A skill for AI assistants that audits a WordPress site and turns the results into a prioritized tracking spreadsheet that a site owner can work through, check off and re-check each month.
+
+It follows the open [Agent Skills](https://agentskills.io) format. It is built and tested with Claude; Microsoft 365 Copilot Chat, GitHub Copilot and OpenAI (ChatGPT desktop, Codex) are being tested (see the [issues](../../issues)).
 
 Created by Marc D. Anderson, [Sympraxis Consulting LLC](https://sympraxisconsulting.com). Released under the [MIT License](LICENSE).
 
@@ -40,7 +42,7 @@ See Anthropic's [Use skills in Claude](https://support.claude.com/en/articles/12
 
 ## Use
 
-Ask Claude something like:
+Ask your assistant something like:
 
 - "Audit my WordPress site at example.org"
 - "Do a quick check of my site's backups, security and broken links"
@@ -49,13 +51,13 @@ Ask Claude something like:
 
 The first time, the skill introduces itself and explains its limits, then asks a few questions.
 
-**Works best with** a connection to the site: the WordPress.com connector (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete) or a plugin that connects a self-hosted site to Claude, such as WPVibe. Without one, it works from a site export (wp-admin > **Tools > Export**) and the public site, and marks what it could not check.
+**Works best with** a connection to the site: WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete), built in as a connector in Claude and ChatGPT or added as an MCP server elsewhere, or a plugin that connects a self-hosted site to your assistant over MCP, such as WPVibe. Microsoft 365 Copilot Chat has no WordPress connection. Without one, it works from a site export (wp-admin > **Tools > Export**) and the public site, and marks what it could not check.
 
 ## What's in the skill
 
 ```
 wordpress-site-cleanup-audit/
-├── SKILL.md                 instructions Claude follows
+├── SKILL.md                 instructions the assistant follows
 ├── LICENSE
 ├── assets/
 │   └── audit-template.xlsx  blank spreadsheet
@@ -71,9 +73,9 @@ wordpress-site-cleanup-audit/
 
 ## Limits
 
-Findings are leads to check, not proof. The grade covers only what was checked. It is not a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice. Exports, logs and email can contain personal details about staff, members and customers: the skill reports totals only, but keeping those files safe is up to you. A full audit uses a fair share of your Claude usage.
+Findings are leads to check, not proof. The grade covers only what was checked. It is not a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice. Exports, logs and email can contain personal details about staff, members and customers: the skill reports totals only, but keeping those files safe is up to you. A full audit uses a fair share of your assistant's usage allowance.
 
-The skill is shared as-is, with no warranty or support, and is not made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
+The skill is shared as-is, with no warranty or support, and is not made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe, Anthropic, Microsoft, GitHub or OpenAI.
 
 ## Development
 
