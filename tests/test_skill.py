@@ -223,7 +223,7 @@ def test_formulas_match_scoring(findings, tmp_path):
 def test_package_layout(tmp_path):
     p = subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stderr
-    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit.zip") as z:
+    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-claude.zip") as z:
         names = z.namelist()
     assert "wordpress-site-cleanup-audit/SKILL.md" in names
     assert "wordpress-site-cleanup-audit/LICENSE" in names

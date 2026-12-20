@@ -4,6 +4,7 @@
 
 - Detail moved from `SKILL.md` into `references/` (checks, scorecard rules, monthly re-check, progress report, fixing), keeping `SKILL.md` under Microsoft's recommended 20,000 characters.
 - New ZIP for Microsoft 365 Copilot Chat with `SKILL.md` at the top level.
+- The Claude ZIP is now `wordpress-site-cleanup-audit-claude.zip`, to match.
 - Fallback when openpyxl can't be installed: build the tabs with the assistant's own tools and compute grades with `scoring.py`.
 - First-run note no longer says the usage is Claude's.
 - The connection question works for any assistant: WordPress.com and WPVibe as MCP servers, and a direct route to the export where no connection is possible (Microsoft 365 Copilot Chat).
