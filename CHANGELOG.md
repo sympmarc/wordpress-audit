@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Detail moved from `SKILL.md` into `references/` (checks, scorecard rules, monthly re-check, progress report, fixing), keeping `SKILL.md` under Microsoft's recommended 20,000 characters.
+- New ZIP for Microsoft 365 Copilot Chat with `SKILL.md` at the top level.
+- Fallback when openpyxl can't be installed: build the tabs with the assistant's own tools and compute grades with `scoring.py`.
+- First-run note no longer says the usage is Claude's.
+
 ## 1.0.0 (2026-12-19)
 
 First public release.

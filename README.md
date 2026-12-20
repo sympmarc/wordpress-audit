@@ -26,6 +26,10 @@ Download `wordpress-site-cleanup-audit.zip` from the [latest release](../../rele
 
 If your sidebar still shows **Customize**, go to **Customize > Skills**, click **+**, choose **+ Create skill**, then **Upload a skill**.
 
+**Microsoft 365 Copilot Chat** (testing; needs a Microsoft Copilot Premium license): download `wordpress-site-cleanup-audit-m365-copilot.zip` instead. It has `SKILL.md` at the top level, which Microsoft requires. In Microsoft 365 Copilot, select **Plugins > Add > Upload** and choose the ZIP. See Microsoft's [Build skills for Microsoft 365 Copilot Chat](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills).
+
+**OpenAI (ChatGPT desktop, Codex) and GitHub Copilot:** these support the same Agent Skills format, but the skill has not been tested in them yet. See the open issues.
+
 **Claude Code:** unzip into `~/.claude/skills/` so that the path is `~/.claude/skills/wordpress-site-cleanup-audit/SKILL.md`, or into `.claude/skills/` inside a project.
 
 See Anthropic's [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for the latest steps.
@@ -51,6 +55,8 @@ wordpress-site-cleanup-audit/
 ├── LICENSE
 ├── assets/
 │   └── audit-template.xlsx  blank spreadsheet
+├── references/              detail loaded only when needed: checks, scorecard rules,
+│                            monthly re-check, progress report, fixing
 └── scripts/                 Python 3, standard library plus openpyxl
     ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
     ├── build_workbook.py    builds the spreadsheet and Scorecard
@@ -70,7 +76,7 @@ The skill is shared as-is, with no warranty or support, and is not made or endor
 ```
 pip install openpyxl pytest
 pytest tests
-tools/package.sh          # writes dist/wordpress-site-cleanup-audit.zip
+tools/package.sh          # writes both ZIPs to dist/
 ```
 
 The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). If LibreOffice is installed, they also check that the spreadsheet's formulas give the same grades as `scoring.py`.

@@ -26,5 +26,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes=$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
-          gh release create "$GITHUB_REF_NAME" dist/wordpress-site-cleanup-audit.zip \
+          gh release create "$GITHUB_REF_NAME" dist/wordpress-site-cleanup-audit.zip dist/wordpress-site-cleanup-audit-m365-copilot.zip \
             --title "WordPress site cleanup audit $GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
