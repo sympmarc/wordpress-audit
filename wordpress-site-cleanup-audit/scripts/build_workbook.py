@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting LLC
+# SPDX-License-Identifier: MIT
+"""Build the audit spreadsheet from a findings file, or a blank copy of it.
+
+Usage:
+  python3 -I build_workbook.py findings.json "Site cleanup audit.xlsx"
+  python3 -I build_workbook.py --blank audit-template.xlsx
+
+Needs openpyxl. Stops with a list of problems if the findings are malformed.
+Scoring rules are in scoring.py; the Scorecard formulas follow the same rules.
+"""
+import json
+import os
+import re
+import sys
+from datetime import date
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
+                     archive_weight, clean_kind, summarize)
+
+from openpyxl import Workbook
+from openpyxl.formatting.rule import FormulaRule
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+
+COLUMNS = [("Done", 7), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
+           ("Suggested fix", 42), ("Evidence", 42), ("Owner", 16), ("Date fixed", 13),
+           ("First found", 13), ("Kind", 26)]
+HELPERS = ["Counted", "Weight"]  # hidden formula columns L and M on each detail tab
+ARCHIVE = [("Original tab", 18), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
+           ("Evidence", 42), ("Owner", 16), ("First found", 13), ("Date fixed", 13),
+           ("Archived", 13), ("How it was resolved", 30), ("Kind", 26)]
+DETAIL_ROWS = 5000
+SUMMARY = [("Done", 7), ("Step", 7), ("Priority", 10), ("What to do", 48), ("Why", 52),
+           ("Details tab", 20), ("Owner", 16), ("Date fixed", 13), ("Notes", 40)]
+COVERAGE = [("Check", 34), ("Status", 18), ("How it was checked, or why not", 80)]
+PRIORITIES = ["High", "Medium", "Low", "Info"]
+STEP_PRIORITIES = ["High", "Medium", "Low"]
+STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable"]
+OPEN, DONE = "\u2610", "\u2611"
+HEADER = 4
+CREDIT = "Made with the WordPress site cleanup audit skill by Marc D. Anderson, Sympraxis Consulting LLC (sympraxisconsulting.com)."
+FONT = "Calibri"
+LINE = Border(bottom=Side(style="thin", color="D9DEE3"))
+
+
+def clean(value):
+    value = "" if value is None else str(value)
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", value)[:32000]
+
+
+def put(ws, row, col, value, **font):
+    c = ws.cell(row, col)
+    c.value = value if isinstance(value, (int, float)) else clean(value)
+    if isinstance(c.value, str) and c.value.startswith("="):
+        c.data_type = "s"  # site text must never run as a formula
+    c.font = Font(name=FONT, size=11, **font)
+    c.alignment = Alignment(wrap_text=True, vertical="top")
+    return c
+
+
+def sheet(wb, title, columns, rows, heading, note, spare):
+    ws = wb.create_sheet(title)
+    put(ws, 1, 1, heading, bold=True).font = Font(name=FONT, size=15, bold=True)
+    put(ws, 2, 1, note, color="5A6570")
+    for r in (1, 2):
+        ws.cell(r, 1).alignment = Alignment(wrap_text=False)
+    for i, (name, width) in enumerate(columns, 1):
+        c = put(ws, HEADER, i, name, bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F3A4D")
+        c.alignment = Alignment(vertical="center", wrap_text=True)
+        ws.column_dimensions[get_column_letter(i)].width = width
+    names = [n for n, _ in columns]
+    for r, row in enumerate(rows, HEADER + 1):
+        for i, name in enumerate(names, 1):
+            c = put(ws, r, i, row.get(name, ""))
+            c.border = LINE
+            if name == "Link" and re.match(r"https?://\S+$", c.value or "") and len(c.value) < 2000:
+                c.hyperlink = c.value
+                c.font = Font(name=FONT, size=11, color="0B5CAD", underline="single")
+    last = HEADER + max(len(rows), 1) + spare
+    end = get_column_letter(len(columns))
+    ws.freeze_panes = ws.cell(HEADER + 1, 1)
+    ws.auto_filter.ref = f"A{HEADER}:{end}{HEADER + max(len(rows), 1)}"
+    ws.sheet_view.showGridLines = False
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_title_rows = f"{HEADER}:{HEADER}"
+    body = f"A{HEADER + 1}:{end}{last}"
+
+    def choices(name, values):
+        if name in names:
+            col = get_column_letter(names.index(name) + 1)
+            dv = DataValidation(type="list", formula1='"' + ",".join(values) + '"', allow_blank=True)
+            ws.add_data_validation(dv)
+            dv.add(f"{col}{HEADER + 1}:{col}{last}")
+            return col
+
+    if choices("Done", [OPEN, DONE]):
+        for r in range(HEADER + 1, HEADER + 1 + len(rows)):
+            ws.cell(r, 1).alignment = Alignment(horizontal="center", vertical="top")
+            ws.cell(r, 1).font = Font(name=FONT, size=14)
+        ws.conditional_formatting.add(body, FormulaRule(
+            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="8A949E", strike=True)))
+    col = choices("Priority", PRIORITIES if "Kind" in names else STEP_PRIORITIES)
+    if col:
+        for level, color in zip(PRIORITIES, ("F8D2CC", "FCE9BF", "E3EDF3", "F1F3F5")):
+            ws.conditional_formatting.add(f"{col}{HEADER + 1}:{col}{last}", FormulaRule(
+                formula=[f'${col}{HEADER + 1}="{level}"'], fill=PatternFill("solid", bgColor=color)))
+    choices("Status", STATUSES)
+    for name in ("Date fixed", "First found", "Archived"):
+        if name in names:
+            col = get_column_letter(names.index(name) + 1)
+            for r in range(HEADER + 1, last + 1):
+                ws[f"{col}{r}"].number_format = "yyyy-mm-dd"
+    return ws
+
+
+def helpers(ws, last):
+    """Hidden columns that let the Scorecard count kinds of problem and work done as ticks change."""
+    tick = DONE
+    for i, name in enumerate(HELPERS, len(COLUMNS) + 1):
+        c = put(ws, HEADER, i, name, bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F3A4D")
+        ws.column_dimensions[get_column_letter(i)].hidden = True
+    scored = 'OR($B{n}="High",$B{n}="Medium",$B{n}="Low")'
+    imp = f'IF($B{{n}}="High",{IMPORTANCE["High"]},IF($B{{n}}="Medium",{IMPORTANCE["Medium"]},{IMPORTANCE["Low"]}))'
+    first = HEADER + 1
+    for n in range(first, last + 1):
+        ok = scored.format(n=n)
+        ws.cell(n, 12).value = (f'=IF(AND($A{n}<>"{tick}",$C{n}<>"",{ok}),IF($K{n}="",1,'
+                                f'IF(COUNTIFS($K${first}:$K{n},$K{n},$B${first}:$B{n},$B{n},'
+                                f'$A${first}:$A{n},"<>{tick}")=1,1,0)),0)')
+        ws.cell(n, 13).value = (f'=IF(AND($C{n}<>"",{ok}),{imp.format(n=n)}/IF($K{n}="",1,'
+                                f'COUNTIFS($K${first}:$K${last},$K{n},$B${first}:$B${last},$B{n})),0)')
+
+
+def scorecard(wb, data, site, when, blank):
+    ws = wb.create_sheet("Scorecard", 0)
+    tabs = data.get("tabs", {})
+    status = data.get("area_status", {})
+    prev = data.get("previous_scores", {})
+    first = 16
+    last_row = first + len(TABS) - 1
+    put(ws, 1, 1, f"Scorecard: {site}").font = Font(name=FONT, size=15, bold=True)
+    put(ws, 2, 1, f"{when}. Grades update as you tick items Done.", color="5A6570")
+    for c in (1, 2):
+        ws.cell(c, 1).alignment = Alignment(wrap_text=False)
+    rng = lambda col: f"${col}${first}:${col}${last_row}"
+    row_of = {t: first + i for i, t in enumerate(TABS)}
+    steps = f"Summary!A{HEADER + 1}:A{HEADER + 200}"
+    cov = f"'What was checked'!B{HEADER + 1}:B{HEADER + 300}"
+    span = f"$A${HEADER + 1}:$A${DETAIL_ROWS}"
+    done_w = "+".join(f"SUMIFS('{t}'!$M${HEADER + 1}:$M${DETAIL_ROWS},'{t}'!{span},\"{DONE}\")" for t in TABS)
+    all_w = "+".join(f"SUM('{t}'!$M${HEADER + 1}:$M${DETAIL_ROWS})" for t in TABS)
+    arch = archive_weight(data.get("archive") or [])
+    urgent = "+".join(f'IF(F{row_of[t]}="\u2014",0,C{row_of[t]})' for t in URGENT_AREAS)
+    caps = "".join(f"IF(B9>={n},{c}," for n, c in CAPS) + "100" + ")" * len(CAPS)
+    grade_of = lambda cell: "".join(f'IF({cell}>={f},"{g}",' for f, g in OVERALL[:-1]) + '"F"' + ")" * (len(OVERALL) - 1)
+    head = [
+        ("Overall score", f'=IF(SUM({rng("K")})=0,"\u2014",MIN(ROUND(SUMPRODUCT({rng("J")},{rng("K")})/SUM({rng("K")}),0),{caps}))'),
+        ("Grade", f'=IF(ISNUMBER(B4),{grade_of("B4")},"\u2014")'),
+        ("Areas checked", f'=COUNTIF({rng("B")},"Checked")&" fully, "&COUNTIF({rng("B")},"Partly checked")&" partly, "'
+                          f'&COUNTIF({rng("B")},"Not checked")&" not checked"&IF(COUNTIF({cov},"Not checked")>0,'
+                          f'"; "&COUNTIF({cov},"Not checked")&IF(COUNTIF({cov},"Not checked")=1," check"," checks")&" not done (see What was checked)","")'),
+        ("Open problems", f'=SUM({rng("C")})&" high, "&SUM({rng("D")})&" medium and "&SUM({rng("E")})&" low kinds of problem"'),
+        ("Work done", f'=IFERROR(ROUND(100*({done_w}+{arch})/({all_w}+{arch}),0)&"% (weighted by importance)","\u2014")'),
+        ("Urgent problems open", f"={urgent}"),
+        ("Summary steps done", f'=COUNTIF({steps},"{DONE}")&" of "&(COUNTIF({steps},"{DONE}")+COUNTIF({steps},"{OPEN}"))'),
+        ("Last check", prev.get("_overall_date") and f'{prev["_overall"]} on {prev["_overall_date"]}'
+         or ("" if blank else "First check")),
+        ("Resolved since last check", "" if blank or "resolved_this_check" not in data else data["resolved_this_check"]),
+    ]
+    order = [4, 5, 6, 7, 8, 9, 10, 11, 12]
+    for n, (label, value) in zip(order, head):
+        put(ws, n, 1, label, bold=True)
+        c = ws.cell(n, 2)
+        c.value = value
+        c.font = Font(name=FONT, size=14 if n < 6 else 11, bold=n < 6)
+        c.alignment = Alignment(horizontal="left", vertical="top")
+    # B9 holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
+    put(ws, 13, 1, "Capped", bold=True)
+    ws.cell(13, 2).alignment = Alignment(horizontal="left", vertical="top")
+    ws.cell(13, 2).value = (f'=IF(AND(ISNUMBER(B4),B9>0,ROUND(SUMPRODUCT({rng("J")},{rng("K")})/SUM({rng("K")}),0)>B4),'
+                            f'"Yes: held at "&B4&" while "&B9&" urgent security, money or privacy problem"&IF(B9>1,"s","")&" "&IF(B9>1,"are","is")&" open","No")')
+    cols = [("Area", 24), ("Status", 15), ("High", 8), ("Medium", 9), ("Low", 8), ("Grade", 8),
+            ("Weight", 8), ("Last check", 11), ("Change", 10), ("Points", 6), ("Counts", 6)]
+    for i, (name, width) in enumerate(cols, 1):
+        c = put(ws, first - 1, i, name, bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F3A4D")
+        ws.column_dimensions[get_column_letter(i)].width = width
+    ws.column_dimensions["B"].width = 44
+    for col in ("J", "K"):
+        ws.column_dimensions[col].hidden = True
+    put(ws, first - 2, 3, "Kinds of open problem", color="5A6570").alignment = Alignment(wrap_text=False)
+    for r, tab in enumerate(TABS, first):
+        q = f"'{tab}'!"
+        put(ws, r, 1, tab).hyperlink = f"#'{tab}'!A1"
+        ws.cell(r, 1).font = Font(name=FONT, size=11, color="0B5CAD", underline="single")
+        put(ws, r, 2, status.get(tab) or ("Not checked" if blank or tab not in tabs else "Checked"))
+        for i, level in enumerate(("High", "Medium", "Low"), 3):
+            ws.cell(r, i).value = (f'=SUMIFS({q}$L${HEADER + 1}:$L${DETAIL_ROWS},'
+                                   f'{q}$B${HEADER + 1}:$B${DETAIL_ROWS},"{level}")')
+        ws.cell(r, 6).value = (f'=IF(OR(B{r}="Not checked",B{r}="Not applicable"),"\u2014",IF(C{r}>=2,"F",'
+                               f'IF(C{r}=1,"D",IF(D{r}>=3,"C",IF(D{r}>=1,"B","A")))))')
+        ws.cell(r, 7).value = AREA_WEIGHT.get(tab, 1)
+        if tab in prev:
+            ws.cell(r, 8).value = prev[tab]
+        ws.cell(r, 9).value = (f'=IF(OR(F{r}="\u2014",H{r}=""),"",IF(F{r}=H{r},"same",'
+                               f'IF(CODE(F{r})<CODE(H{r}),"better","worse")))')
+        ws.cell(r, 10).value = "=" + "".join(f'IF(F{r}="{g}",{p},' for g, p in POINTS.items()) + "0" + ")" * len(POINTS)
+        ws.cell(r, 11).value = f'=IF(F{r}="\u2014",0,G{r})'
+        for i in range(1, 12):
+            c = ws.cell(r, i)
+            c.border = LINE
+            if i > 2:
+                c.font = Font(name=FONT, size=11, bold=i == 6)
+                c.alignment = Alignment(horizontal="center", vertical="top")
+    dv = DataValidation(type="list", formula1='"' + ",".join(STATUSES) + '"', allow_blank=True)
+    ws.add_data_validation(dv)
+    dv.add(f"B{first}:B{last_row}")
+    for target, cell in ((f"F{first}:F{last_row}", f"F{first}"), ("B5", "B5")):
+        for letters, color in ((("A", "B"), "D5EDDA"), (("C",), "FCE9BF"), (("D", "F"), "F8D2CC")):
+            cond = "OR(" + ",".join(f'{cell}="{x}"' for x in letters) + ")"
+            ws.conditional_formatting.add(target, FormulaRule(formula=[cond], fill=PatternFill("solid", bgColor=color)))
+    ws.conditional_formatting.add(f"I{first}:I{last_row}", FormulaRule(formula=[f'I{first}="worse"'], font=Font(color="B42318")))
+    ws.conditional_formatting.add(f"I{first}:I{last_row}", FormulaRule(formula=[f'I{first}="better"'], font=Font(color="1E7B34")))
+    note = ("How grades work. Each area is graded by its worst open problems, counting each kind of problem once "
+            "however many pages it affects: F for two or more kinds of high-priority problem, D for one, C for three "
+            "or more kinds of medium problem, B for one or two, A for only low ones. Info rows never count. "
+            "The overall score averages the area grades (A 95, B 85, C 72, D 55, F 35) using the Weight column, "
+            "leaving out areas not checked. While urgent security, money or privacy problems are open, it is held at "
+            "69 (C) for one or two and 54 (D) for three or more. Overall grade: A 90+, B 78+, C 63+, D 45+, F below. "
+            "Work done counts each kind of problem by importance (high 15, medium 5, low 1) and the share of it that "
+            "is fixed. A grade covers only what was checked: see Areas checked and the What was checked tab.")
+    put(ws, last_row + 2, 1, note, color="5A6570")
+    ws.merge_cells(start_row=last_row + 2, start_column=1, end_row=last_row + 2, end_column=9)
+    ws.row_dimensions[last_row + 2].height = 110
+    put(ws, last_row + 4, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+    ws.sheet_view.showGridLines = False
+    ws.page_setup.orientation = "landscape"
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    wb.active = 0
+    return ws
+
+
+HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "grade"),
+                ("Urgent open", 11, "urgent"), ("Work done %", 11, "work_done"), ("Resolved", 10, "resolved"),
+                ("Note", 16, "note")]
+
+
+def history_row(data, when):
+    """Scores at the time of this check, from the rows being written."""
+    tabs = {t: data.get("tabs", {}).get(t, []) for t in data.get("tabs", {})}
+    s = summarize(tabs, data.get("area_status", {}), data.get("archive") or [])
+    row = {"date": when, "overall": s["score"], "grade": s["grade"], "urgent": s["urgent"],
+           "work_done": s["work_done"], "resolved": data.get("resolved_this_check", "")}
+    row.update(s["grades"])
+    return row
+
+
+def history_sheet(wb, rows):
+    cols = HISTORY_COLS + [(t, 12, t) for t in TABS]
+    ws = wb.create_sheet("History")
+    put(ws, 1, 1, "History").font = Font(name=FONT, size=15, bold=True)
+    put(ws, 2, 1, "Scores and area grades at each check. Used for progress reports; do not edit.", color="5A6570")
+    ws.cell(2, 1).alignment = Alignment(wrap_text=False)
+    for i, (name, width, _) in enumerate(cols, 1):
+        c = put(ws, HEADER, i, name, bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F3A4D")
+        ws.column_dimensions[get_column_letter(i)].width = width
+    for r, row in enumerate(rows, HEADER + 1):
+        for i, (_, _, k) in enumerate(cols, 1):
+            v = row.get(k, "")
+            put(ws, r, i, v if v is not None else "").border = LINE
+    ws.freeze_panes = ws.cell(HEADER + 1, 2)
+    ws.sheet_view.showGridLines = False
+
+
+def check(data):
+    bad = []
+    tabs = data.get("tabs", {})
+    for tab, rows in tabs.items():
+        if tab not in TABS:
+            bad.append(f"unknown tab '{tab}' (use one of: {', '.join(TABS)})")
+        for n, r in enumerate(rows, 1):
+            if r.get("priority") not in PRIORITIES:
+                bad.append(f"{tab} row {n}: priority must be High, Medium, Low or Info")
+            for key in ("item", "problem", "fix", "evidence"):
+                if not str(r.get(key) or "").strip():
+                    bad.append(f"{tab} row {n}: '{key}' is empty")
+    for n, s in enumerate(data.get("summary", []), 1):
+        if s.get("priority") not in STEP_PRIORITIES:
+            bad.append(f"summary step {n}: priority must be High, Medium or Low")
+        for key in ("action", "why"):
+            if not str(s.get(key) or "").strip():
+                bad.append(f"summary step {n}: '{key}' is empty")
+        if s.get("tab") and not tabs.get(s["tab"]):
+            bad.append(f"summary step {n}: points to '{s['tab']}', which has no rows")
+    for n, c in enumerate(data.get("coverage", []), 1):
+        if c.get("status") not in STATUSES:
+            bad.append(f"coverage row {n}: status must be one of {', '.join(STATUSES)}")
+    for tab, st in data.get("area_status", {}).items():
+        if tab not in TABS or st not in STATUSES:
+            bad.append(f"area_status '{tab}': use a tab name and one of {', '.join(STATUSES)}")
+    if not data.get("summary"):
+        bad.append("summary is empty: add the numbered steps")
+    if not data.get("coverage"):
+        bad.append("coverage is empty: say what was and was not checked")
+    return bad
+
+
+def build(data, out, blank):
+    wb = Workbook()
+    wb.remove(wb.active)
+    site = data.get("site") or "Site name"
+    when = data.get("audit_date") or ("Audit date" if blank else date.today().isoformat())
+    steps = [{"Done": DONE if s.get("done") else OPEN, "Step": n, "Priority": s["priority"],
+              "What to do": s["action"], "Why": s["why"], "Details tab": s.get("tab", ""),
+              "Owner": s.get("owner", ""), "Date fixed": s.get("date_fixed", ""), "Notes": s.get("notes", "")}
+             for n, s in enumerate(data.get("summary", []), 1)]
+    ws = sheet(wb, "Summary", SUMMARY, steps, f"Site cleanup audit: {site}", "", 100)
+    rng = f"A{HEADER + 1}:A{HEADER + len(steps) + 100}"
+    ws["A2"] = (f'="{when}. "&COUNTIF({rng},"{DONE}")&" of "&'
+                f'(COUNTIF({rng},"{DONE}")+COUNTIF({rng},"{OPEN}"))&" steps done. Work from the top down."')
+    for r, s in enumerate(steps, HEADER + 1):
+        if s["Details tab"]:
+            c = ws.cell(r, 6)
+            c.hyperlink = f"#'{s['Details tab']}'!A1"
+            c.font = Font(name=FONT, size=11, color="0B5CAD", underline="single")
+        ws.cell(r, 2).alignment = Alignment(horizontal="center", vertical="top")
+    total = 0
+    for tab in TABS:
+        found = data.get("tabs", {}).get(tab, [])
+        rows = [{"Done": DONE if r.get("done") else OPEN, "Priority": r["priority"], "Item": r["item"],
+                 "Link": r.get("link", ""), "Problem": r["problem"], "Suggested fix": r["fix"],
+                 "Evidence": r["evidence"], "Owner": r.get("owner", ""),
+                 "Date fixed": r.get("date_fixed", ""), "First found": r.get("first_found", when),
+                 "Kind": clean_kind(r.get("kind") or r["item"])}
+                for r in found]
+        note = f"{len(rows)} item{'s' if len(rows) != 1 else ''}" if rows else ("" if blank else "No items. See What was checked.")
+        ws = sheet(wb, tab, COLUMNS, rows, tab, note, 100)
+        helpers(ws, HEADER + max(len(rows), 1) + 100)
+        total += len(rows)
+        if not blank:
+            print(f"{tab}: {len(rows)} rows")
+    cov = [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
+           for c in data.get("coverage", [])]
+    sheet(wb, "What was checked", COVERAGE, cov, "What was checked", "Anything not listed here was not checked.", 30)
+    arch = data.get("archive") or []
+    if arch or blank:
+        rows = [{"Original tab": a.get("tab", ""), "Priority": a.get("priority", ""), "Item": a.get("item", ""),
+                 "Link": a.get("link", ""), "Problem": a.get("problem", ""), "Evidence": a.get("evidence", ""),
+                 "Owner": a.get("owner", ""), "First found": a.get("first_found", ""),
+                 "Date fixed": a.get("date_fixed", ""), "Archived": a.get("archived", ""),
+                 "How it was resolved": a.get("how", ""), "Kind": clean_kind(a.get("kind") or a.get("item"))}
+                for a in arch]
+        sheet(wb, "Archive", ARCHIVE, rows, "Archive",
+              f"{len(rows)} resolved item{'s' if len(rows) != 1 else ''} from earlier checks" if rows
+              else "Resolved items from earlier checks", 30)
+    scorecard(wb, data, site, when, blank)
+    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting LLC (WordPress site cleanup audit skill)"
+    wb.properties.title = f"Site cleanup audit: {site}"
+    if not blank:
+        past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),
+                      key=lambda h: str(h["date"]))
+        history_sheet(wb, past + [history_row(data, when)])
+    wb.save(out)
+    print(f"Saved {out}: {len(steps)} summary steps, {total} detail rows")
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    if sys.argv[1] == "--blank":
+        return build({}, sys.argv[2], True)
+    with open(sys.argv[1], encoding="utf-8") as f:
+        data = json.load(f)
+    bad = check(data)
+    if bad:
+        sys.exit("Fix these first:\n- " + "\n- ".join(bad[:40]))
+    build(data, sys.argv[2], False)
+
+
+if __name__ == "__main__":
+    main()

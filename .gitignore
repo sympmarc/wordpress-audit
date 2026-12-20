@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+# Real site data never belongs in this repository.
+*.xlsx
+!wordpress-site-cleanup-audit/assets/audit-template.xlsx
+findings*.json
+merged*.json
+progress*.json
+*.wxr
+.DS_Store

@@ -1,1 +1,80 @@
-# wordpress-audit
+# WordPress site cleanup audit
+
+A skill for Claude that audits a WordPress site and turns the results into a prioritized tracking spreadsheet that a site owner can work through, check off and re-check each month.
+
+Created by Marc D. Anderson, [Sympraxis Consulting LLC](https://sympraxisconsulting.com). Released under the [MIT License](LICENSE).
+
+## What it does
+
+- **Asks first.** What you want (full audit, quick check, specific areas, monthly re-check, fixes or a progress report), what prompted it, what access you can give, and what should happen afterwards.
+- **Checks the site.** Unlinked pages, broken links, drafts and private items, user accounts, plugins, store and coupons, media, accessibility, security and server health, plus domain, legal pages and other housekeeping.
+- **Builds a spreadsheet.** A Scorecard first, then a Summary of numbered steps in priority order, then a tab for each area, with checkboxes, owners and dates.
+- **Grades fairly.** Each area is graded by its worst open problems, counting each kind of problem once, however many pages it affects. The overall grade is weighted towards security and money, and it is held down while urgent problems are open. A separate "work done" figure shows progress as items are ticked.
+- **Keeps going.** Monthly re-checks merge new findings into last month's file, keep your ticks and notes, and archive what was fixed.
+- **Reports.** Plain-language progress reports for a board, staff, volunteers or funders, with links to the pages that changed and nothing that would be unsafe to forward.
+- **Stays read-only.** It changes nothing on the site without your approval of each specific change.
+
+## Install
+
+Download `wordpress-site-cleanup-audit.zip` from the [latest release](../../releases/latest).
+
+**Claude app (web, desktop):**
+
+1. Make sure code execution is on. Free, Pro, Max and Ultra: **Settings > Capabilities**, turn on **Code execution and file creation** (called **Create and edit files** in the updated layout). Team and Enterprise: an owner enables it in **Organization settings > Plugins & skills**, on the **Policy** tab.
+2. Click **Plugins** in the sidebar, or go to [claude.ai/plugins](https://claude.ai/plugins).
+3. Click **Add**, then **Upload plugin**, and choose the ZIP file.
+
+If your sidebar still shows **Customize**, go to **Customize > Skills**, click **+**, choose **+ Create skill**, then **Upload a skill**.
+
+**Claude Code:** unzip into `~/.claude/skills/` so that the path is `~/.claude/skills/wordpress-site-cleanup-audit/SKILL.md`, or into `.claude/skills/` inside a project.
+
+See Anthropic's [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for the latest steps.
+
+## Use
+
+Ask Claude something like:
+
+- "Audit my WordPress site at example.org"
+- "Do a quick check of my site's backups, security and broken links"
+- "Re-check the site and update last month's audit spreadsheet"
+- "Write a progress report on the website for the board"
+
+The first time, the skill introduces itself and explains its limits, then asks a few questions.
+
+**Works best with** a connection to the site: the WordPress.com connector (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete) or a plugin that connects a self-hosted site to Claude, such as WPVibe. Without one, it works from a site export (wp-admin > **Tools > Export**) and the public site, and marks what it could not check.
+
+## What's in the skill
+
+```
+wordpress-site-cleanup-audit/
+├── SKILL.md                 instructions Claude follows
+├── LICENSE
+├── assets/
+│   └── audit-template.xlsx  blank spreadsheet
+└── scripts/                 Python 3, standard library plus openpyxl
+    ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
+    ├── build_workbook.py    builds the spreadsheet and Scorecard
+    ├── update_workbook.py   merges a monthly re-check into last month's file
+    ├── progress_report.py   gathers the facts for a progress report
+    └── scoring.py           grading rules shared by the scripts
+```
+
+## Limits
+
+Findings are leads to check, not proof. The grade covers only what was checked. It is not a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice. Exports, logs and email can contain personal details about staff, members and customers: the skill reports totals only, but keeping those files safe is up to you. A full audit uses a fair share of your Claude usage.
+
+The skill is shared as-is, with no warranty or support, and is not made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
+
+## Development
+
+```
+pip install openpyxl pytest
+pytest tests
+tools/package.sh          # writes dist/wordpress-site-cleanup-audit.zip
+```
+
+The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). If LibreOffice is installed, they also check that the spreadsheet's formulas give the same grades as `scoring.py`.
+
+To release, update `CHANGELOG.md`, then push a tag such as `v1.0.0`. The release workflow runs the tests, builds the ZIP and attaches it to a GitHub release.
+
+Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.

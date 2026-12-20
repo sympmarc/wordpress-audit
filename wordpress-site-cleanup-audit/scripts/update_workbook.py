@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting LLC
+# SPDX-License-Identifier: MIT
+"""Merge a new month's findings into last month's audit spreadsheet.
+
+Usage:
+  python3 -I update_workbook.py OLD.xlsx findings.json merged.json --resolved archive|purge|keep
+  python3 -I build_workbook.py merged.json "Site cleanup audit YYYY-MM.xlsx"
+
+What it does, row by row on each detail tab:
+- Found again: keeps Done, Owner, Date fixed and First found from the old file.
+  If it was ticked Done but is still found, it is unticked and the evidence says so.
+- New this month: added with today's date as First found.
+- Not found again, on a tab that was rechecked (the tab is present in findings.json,
+  even as an empty list): treated as resolved, then archived, deleted (purge) or kept
+  ticked on its tab (keep), as chosen.
+- On a tab that was not rechecked: old rows are kept as they were.
+Rows ticked Done are resolved too. Summary steps keep their ticks, owners, dates and
+notes when the step's wording is unchanged. Earlier Archive rows are always kept.
+Prints what changed. Needs openpyxl.
+"""
+import json
+import re
+import sys
+from datetime import date, datetime
+
+from openpyxl import load_workbook
+
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from scoring import TABS, summarize  # noqa: E402
+
+DONE = "\u2611"
+HEADER = 4
+
+
+def key(tab, item, link, problem):
+    words = re.sub(r"\d+", "#", (problem or "").lower())
+    words = " ".join(words.split()[:8])
+    return (tab, (item or "").strip().lower(), (link or "").strip().lower(), words)
+
+
+def day(value):
+    if isinstance(value, (datetime, date)):
+        return value.strftime("%Y-%m-%d")
+    return str(value or "").strip()
+
+
+def rows(ws):
+    names = [c.value for c in ws[HEADER]]
+    for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
+        rec = dict(zip(names, line))
+        # Rows count only when they hold a finding; formula columns alone don't make a row.
+        if any(str(rec.get(k) or "").strip() for k in ("Item", "What to do", "Date")):
+            yield rec
+
+
+def scorecard_status(wb):
+    """Area statuses from the Scorecard table, wherever its header row is."""
+    out = {}
+    if "Scorecard" not in wb.sheetnames:
+        return out
+    ws, found = wb["Scorecard"], False
+    for line in ws.iter_rows(max_col=2, values_only=True):
+        if line[0] == "Area":
+            found = True
+        elif found and line[0] in TABS:
+            out[line[0]] = line[1] or "Checked"
+    return out
+
+
+def older_layout(wb):
+    """True for spreadsheets made before the current layout: no Scorecard, or detail tabs without Item/Priority headers."""
+    if "Scorecard" not in wb.sheetnames:
+        return True
+    for t in TABS:
+        if t in wb.sheetnames:
+            names = [c.value for c in wb[t][HEADER]]
+            if "Item" not in names or "Priority" not in names:
+                return True
+    return False
+
+
+def main():
+    if len(sys.argv) != 6 or sys.argv[4] != "--resolved" or sys.argv[5] not in ("archive", "purge", "keep"):
+        sys.exit(__doc__)
+    old_path, new_path, out_path, _, mode = sys.argv[1:]
+    today = date.today().isoformat()
+    wb = load_workbook(old_path)
+    if older_layout(wb):
+        sys.exit("This spreadsheet uses an older layout (no Scorecard, or tabs without Priority and Item columns), "
+                 "so it can't be merged automatically. Convert it first: see 'Older spreadsheets' in the skill's "
+                 "monthly re-check section.")
+    with open(new_path, encoding="utf-8") as f:
+        new = json.load(f)
+    tabs = new.setdefault("tabs", {})
+    rechecked = set(tabs)
+    old, archive = {}, []
+    old_status = scorecard_status(wb)
+    old_rows = {t: [] for t in TABS}
+    for ws in wb.worksheets:
+        if ws.title in ("Summary", "What was checked", "Scorecard", "History"):
+            continue
+        if ws.title == "Archive":
+            for r in rows(ws):
+                archive.append({"tab": r.get("Original tab"), "priority": r.get("Priority"),
+                                "item": r.get("Item"), "link": r.get("Link"), "problem": r.get("Problem"),
+                                "evidence": r.get("Evidence"), "owner": r.get("Owner"),
+                                "first_found": day(r.get("First found")), "date_fixed": day(r.get("Date fixed")),
+                                "archived": day(r.get("Archived")), "how": r.get("How it was resolved"),
+                                "kind": r.get("Kind") or r.get("Item")})
+            continue
+        for r in rows(ws):
+            rec = {"tab": ws.title, "priority": r.get("Priority") or "Low", "item": r.get("Item") or "",
+                   "link": r.get("Link") or "", "problem": r.get("Problem") or "", "fix": r.get("Suggested fix") or "",
+                   "evidence": r.get("Evidence") or "", "owner": r.get("Owner") or "",
+                   "date_fixed": day(r.get("Date fixed")), "first_found": day(r.get("First found")),
+                   "done": r.get("Done") == DONE, "kind": r.get("Kind") or r.get("Item") or ""}
+            old[key(ws.title, rec["item"], rec["link"], rec["problem"])] = rec
+            if ws.title in old_rows:
+                old_rows[ws.title].append(rec)
+
+    count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0}
+    matched = set()
+    for tab, found in tabs.items():
+        for r in found:
+            k = key(tab, r.get("item"), r.get("link"), r.get("problem"))
+            prev = old.get(k)
+            if not prev:
+                r["first_found"] = today
+                count["new"] += 1
+                continue
+            matched.add(k)
+            r["first_found"] = prev["first_found"] or today
+            r["owner"] = r.get("owner") or prev["owner"]
+            r.setdefault("kind", prev.get("kind"))
+            if prev["done"]:
+                r["evidence"] = (f"Marked done{' on ' + prev['date_fixed'] if prev['date_fixed'] else ''}, "
+                                 f"but still found on {today}. " + r.get("evidence", ""))
+                count["reopened"] += 1
+            else:
+                count["still open"] += 1
+
+    for k, prev in old.items():
+        if k in matched:
+            continue
+        tab = prev["tab"]
+        if tab not in rechecked and not prev["done"]:
+            tabs.setdefault(tab, []).append(prev)
+            count["kept, not rechecked"] += 1
+            continue
+        count["resolved"] += 1
+        how = "Ticked done" if prev["done"] else "No longer found"
+        if tab in rechecked and prev["done"]:
+            how = "Ticked done; not found again"
+        if mode == "archive":
+            archive.append({**prev, "archived": today, "how": how,
+                            "date_fixed": prev["date_fixed"] or ("" if not prev["done"] else today)})
+        elif mode == "keep":
+            prev.update(done=True, date_fixed=prev["date_fixed"] or today,
+                        evidence=f"{how} ({today}). " + prev["evidence"])
+            tabs.setdefault(tab, []).append(prev)
+
+    steps = {}
+    if "Summary" in wb.sheetnames:
+        for r in rows(wb["Summary"]):
+            steps[" ".join(str(r.get("What to do") or "").lower().split())] = r
+    carried = 0
+    for s in new.get("summary", []):
+        prev = steps.get(" ".join(s.get("action", "").lower().split()))
+        if prev:
+            carried += 1
+            s.setdefault("owner", prev.get("Owner") or "")
+            s.setdefault("notes", prev.get("Notes") or "")
+            if prev.get("Done") == DONE:
+                s["done"] = True
+                s.setdefault("date_fixed", day(prev.get("Date fixed")))
+
+    new["archive"] = archive
+    new["resolved_this_check"] = count["resolved"]
+    # Last check, scored with the current rules so the comparison is fair.
+    present = {t: old_rows[t] for t in TABS if t in wb.sheetnames}
+    status = {t: old_status.get(t, "Checked" if t in present else "Not checked") for t in TABS}
+    old_archive = [a for a in archive if a.get("archived") != today]
+    last = summarize(present, status, old_archive)
+    prev = dict(last["grades"])
+    if last["score"] is not None:
+        prev["_overall"] = f"{last['score']} ({last['grade']})"
+        first = re.search(r"(\d{4}-\d{2}-\d{2})", str(wb["Summary"]["A2"].value or "")) if "Summary" in wb.sheetnames else None
+        prev["_overall_date"] = first.group(1) if first else "the last check"
+    new["previous_scores"] = prev
+    history = []
+    if "History" in wb.sheetnames:
+        ws = wb["History"]
+        names = [c.value for c in ws[HEADER]]
+        keys = {"Date": "date", "Overall": "overall", "Grade": "grade", "Urgent open": "urgent",
+                "Work done %": "work_done", "Resolved": "resolved"}
+        for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
+            if line and line[0]:
+                row = {keys.get(n, n): (day(v) if n == "Date" else v)
+                       for n, v in zip(names, line) if n and v not in (None, "")}
+                if "Grade" not in names:  # made with the earlier points-based scoring
+                    row = {"date": row["date"], "resolved": row.get("resolved", ""), "note": "earlier scoring"}
+                history.append(row)
+    if prev and not any(h.get("date") == prev.get("_overall_date") and "grade" in h for h in history):
+        # Record the last check under the current rules, so progress has a fair starting point.
+        history = [h for h in history if h.get("date") != prev.get("_overall_date")]
+        history.append({"date": prev.get("_overall_date"), "overall": last["score"], "grade": last["grade"],
+                        "urgent": last["urgent"], "work_done": last["work_done"], **last["grades"]})
+    new["history"] = history
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(new, f, indent=1, ensure_ascii=False)
+    for k, v in count.items():
+        print(f"{k}: {v}")
+    print(f"resolved items handled by: {mode}; archive now holds {len(archive)} rows")
+    print(f"summary steps carried over: {carried} of {len(new.get('summary', []))}")
+    if count["reopened"]:
+        print("Some rows were ticked done but are still found. Mention them to the owner.")
+
+
+if __name__ == "__main__":
+    main()

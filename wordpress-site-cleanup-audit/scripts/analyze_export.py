@@ -1,0 +1,737 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting LLC
+# SPDX-License-Identifier: MIT
+"""Analyze WordPress export (WXR) files and write audit findings as JSON.
+
+Usage:
+  python3 -I analyze_export.py EXPORT.xml [MORE.xml ...] --out findings.json
+      [--site https://example.org]     override the site address in the export
+      [--alias old.example.org]        another hostname for the same site
+      [--live-links links.txt]         addresses found in the live header, footer,
+                                       menus, widgets and home page, one per line
+      [--include-store]                add totals for orders and list coupons
+
+Standard library only. Makes no network requests. Comments, form entries and
+customer fields are never written out; those records are only counted.
+"""
+import argparse
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from collections import Counter, defaultdict
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
+
+PRIVATE_TYPES = re.compile(
+    r"^(shop_order.*|shop_subscription|feedback|flamingo_.*|.*_entry|.*_entries|"
+    r"nf_sub|wpcf7s|customer.*|user_request|donation.*|give_payment)$")
+# Parts of the site's design: they appear without anyone linking to them.
+STRUCTURE_TYPES = {"wp_template", "wp_template_part", "wp_navigation", "wp_block",
+                   "elementor_library", "et_pb_layout", "et_header_layout",
+                   "et_body_layout", "et_footer_layout", "fl-builder-template",
+                   "bricks_template", "ct_template", "oxy_user_library"}
+NOT_CONTENT = STRUCTURE_TYPES | {
+    "attachment", "nav_menu_item", "revision", "custom_css", "customize_changeset",
+    "oembed_cache", "wp_global_styles", "wp_font_family", "wp_font_face",
+    "shop_coupon", "product_variation", "acf-field", "acf-field-group",
+    "wpcf7_contact_form", "wpforms", "jp_pay_order", "scheduled-action"}
+# Themes and frameworks that keep their settings as posts (logo, favicon, layout snippets).
+SETTINGS_TYPE = re.compile(r"(framework_post|_theme_options?$|_options?$|^ot_|redux|kirki|theme_settings|"
+                           r"^avia_|^et_theme_builder|^generate_|^astra-)", re.I)
+
+
+def not_content(t):
+    return t in NOT_CONTENT or bool(SETTINGS_TYPE.search(t or ""))
+
+
+SYSTEM_SLUG = re.compile(
+    r"^(cart|basket|checkout|my-account|account|shop|store|log-?in|log-?out|register|"
+    r"lost-password|reset-password|members?|profile|search|404|"
+    r"(order-)?(thank-you|thanks|confirmation|received).*|.*-confirmation|"
+    r"unsubscribe|refund_returns)(-\d+)?$")
+SYSTEM_SHORTCODE = re.compile(
+    r"\[(woocommerce_(cart|checkout|my_account)|.*login.*|.*register.*)\b|"
+    r"wp:woocommerce/(cart|checkout)\b", re.I)
+TEST_PAGE = re.compile(
+    r"(^|[\s_\-(])(test|testing|draft|template|sample|placeholder|lorem|dummy|copy|"
+    r"old|backup|temp|tmp|untitled|do not use|delete)([\s_\-)\d]|$)", re.I)
+VAGUE = {"click here", "here", "read more", "more", "learn more", "link", "this link",
+         "this", "click", "see more", "more info", "info", "details", "continue",
+         "continue reading", "download", "go", "view", "view more"}
+CORE_SHORTCODES = {"caption", "wp_caption", "gallery", "audio", "video", "playlist", "embed"}
+RISKY_FILE = re.compile(
+    r"\.(csv|tsv|xlsx?|xlsm|ods|zip|tar|gz|tgz|rar|7z|sql|bak|json|xml|mdb|accdb)$", re.I)
+MEDIA_KEY = re.compile(
+    r"thumb|image|img|logo|icon|gallery|attach|photo|banner|background|file|media|picture|video|audio|pdf",
+    re.I)
+ARCHIVE_PATH = re.compile(
+    r"/(category|tag|author|feed|page|product-category|product-tag|wp-admin|wp-json|"
+    r"wp-includes|wp-login\.php|wp-content|comments|search|xmlrpc\.php|sitemap[^/]*)(/|$)|"
+    r"^(/blog)?/\d{4}(/\d{1,2}){0,2}$", re.I)
+URL_RE = re.compile(r"https?://[^\s\"'<>\\\])}|]+")
+CODE_BLOCK = re.compile(r"(?is)<(pre|code|script|style)\b.*?</\1>")
+CODE_SHORTCODE = re.compile(r"(?is)\[(sourcecode|code|source|sh|php|js|javascript|html|css|xml|sql|csharp|"
+                            r"powershell|bash|text)\b[^\]]*\].*?\[/\1\]")
+SHORTCODE_RE = re.compile(r"(?<!\[)\[([a-zA-Z][\w\-]{2,})(?:\s[^\]\[]*)?/?\](?!\()")
+
+
+class CleanXML:
+    """File wrapper that drops control characters XML forbids."""
+    BAD = bytes(list(range(0, 9)) + [11, 12] + list(range(14, 32)))
+
+    def __init__(self, path):
+        self.f = open(path, "rb")
+        self.head = True
+
+    def read(self, n=65536):
+        data = self.f.read(n if n and n > 0 else -1)
+        if self.head:
+            prolog = data.split(b"<rss", 1)[0]
+            if b"<!DOCTYPE" in prolog or b"<!ENTITY" in prolog:
+                raise ValueError("unexpected DOCTYPE; this is not a normal WordPress export")
+            data = data.lstrip()
+            self.head = False
+        return data.translate(None, self.BAD)
+
+
+def local(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def text(el):
+    return (el.text or "").strip()
+
+
+def load(paths):
+    site, items, private, orders, problems = {}, {}, Counter(), [], []
+    dates = []
+    for path in paths:
+        seen, dated = 0, False
+        src = CleanXML(path)
+        try:
+            for _, el in ET.iterparse(src, events=("end",)):
+                name = local(el.tag)
+                if name in ("base_site_url", "base_blog_url"):
+                    url = text(el)
+                    if site.get(name, url) != url:
+                        problems.append(f"{path} is from {url}, not {site[name]}")
+                    site.setdefault(name, url)
+                elif name == "pubDate" and not seen and not dated and text(el):
+                    dated = True  # the first one is the export's own date
+                    dates.append(text(el))
+                if name != "item":
+                    continue
+                seen += 1
+                it = read_item(el)
+                el.clear()
+                if PRIVATE_TYPES.match(it["type"]):
+                    private[(it["type"], it["status"])] += 1
+                    if it["type"] == "shop_order":
+                        m = dict(it["meta"])
+                        orders.append((it["date"][:7], it["status"],
+                                       m.get("_payment_method_title") or m.get("_payment_method") or "unknown",
+                                       m.get("_order_total", ""), m.get("_customer_ip_address", "")))
+                    continue
+                items[it["id"]] = it
+        except ET.ParseError as e:
+            problems.append(f"{path}: reading stopped after {seen} items ({e}). "
+                            "The export is probably cut short; results are incomplete.")
+        except ValueError as e:
+            problems.append(f"{path}: {e}")
+        if not seen:
+            problems.append(f"{path}: no content items found")
+    return site, items, private, orders, problems, dates
+
+
+def read_item(el):
+    it = {"id": "", "title": "", "link": "", "slug": "", "status": "", "type": "",
+          "date": "", "modified": "", "content": "", "excerpt": "", "file": "",
+          "parent": "0", "meta": []}
+    simple = {"title": "title", "link": "link", "post_id": "id", "post_name": "slug",
+              "status": "status", "post_type": "type", "post_date": "date",
+              "post_modified": "modified", "attachment_url": "file", "post_parent": "parent"}
+    for ch in el:
+        name = local(ch.tag)
+        if name == "encoded":
+            it["excerpt" if "excerpt" in ch.tag else "content"] = ch.text or ""
+        elif name in simple:
+            it[simple[name]] = text(ch)
+        elif name == "postmeta":
+            k = v = ""
+            for m in ch:
+                if local(m.tag) == "meta_key":
+                    k = text(m)
+                elif local(m.tag) == "meta_value":
+                    v = m.text or ""
+            it["meta"].append((k, v))
+    it["title"] = re.sub(r"<[^>]+>", "", it["title"])
+    return it
+
+
+class Page(HTMLParser):
+    """Collect links, images, headings, tables and iframes from page content."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hrefs, self.srcs = [], []
+        self.no_alt, self.blank_alt, self.bare_linked = [], [], []
+        self.headings, self.vague, self.url_text = [], [], []
+        self.tables_no_header = self.frames_no_title = 0
+        self.a = None
+        self.tables = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "a":
+            self.close_link()
+            if a.get("href"):
+                self.hrefs.append(a["href"])
+                self.a = {"text": "", "label": a.get("aria-label") or a.get("title") or "",
+                          "alt": "", "img": None}
+        elif tag == "img":
+            src = a.get("src") or ""
+            self.srcs.append(src)
+            for part in (a.get("srcset") or "").split(","):
+                if part.strip():
+                    self.srcs.append(part.split()[0])
+            alt = a.get("alt")
+            if self.a is not None:
+                self.a["img"] = src
+                self.a["alt"] += alt or ""
+            if alt is None:
+                self.no_alt.append(src)
+            elif not alt.strip() and self.a is None:
+                self.blank_alt.append(src)
+        elif tag in ("source", "video", "audio", "embed", "iframe"):
+            if a.get("src"):
+                self.srcs.append(a["src"])
+            if a.get("poster"):
+                self.srcs.append(a["poster"])
+            if tag == "iframe" and not (a.get("title") or "").strip():
+                self.frames_no_title += 1
+        elif re.fullmatch(r"h[1-6]", tag):
+            self.headings.append(int(tag[1]))
+        elif tag == "table":
+            self.tables.append(False)
+        elif tag == "th" and self.tables:
+            self.tables[-1] = True
+
+    def handle_data(self, data):
+        if self.a is not None:
+            self.a["text"] += data
+
+    def close_link(self):
+        a, self.a = self.a, None
+        if not a:
+            return
+        words = " ".join(a["text"].split())
+        if a["img"] is not None and not (words or a["alt"].strip() or a["label"].strip()):
+            self.bare_linked.append(a["img"])
+            if a["img"] in self.no_alt:  # report it once, as a linked image
+                self.no_alt.remove(a["img"])
+        if words.lower().strip(" .>»→…:") in VAGUE and not a["label"]:
+            self.vague.append(words)
+        elif re.match(r"(https?://|www\.)\S+$", words):
+            self.url_text.append(words)
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.close_link()
+        elif tag == "table" and self.tables and not self.tables.pop():
+            self.tables_no_header += 1
+
+    def done(self):
+        self.close()
+        self.close_link()
+        return self
+
+
+def media_key(url):
+    path = unquote(urlsplit(url.replace("&amp;", "&")).path)
+    m = re.search(r"/(?:uploads|files)/(.+)$", path)
+    path = m.group(1) if m else path.rsplit("/", 1)[-1]
+    stem, dot, ext = path.rpartition(".")
+    if not dot:
+        return path
+    for _ in range(3):
+        stem = re.sub(r"(-\d+x\d+|-scaled|-rotated|-e\d{10,})$", "", stem)
+    return stem + "." + ext.lower()
+
+
+def short(url):
+    return unquote(url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]) or url
+
+
+def examples(values, n=3):
+    uniq = list(dict.fromkeys(short(v) if "/" in v else v for v in values if v))
+    more = f" and {len(uniq) - n} more" if len(uniq) > n else ""
+    return ", ".join(uniq[:n]) + more
+
+
+class Audit:
+    def __init__(self, site, items, aliases, live_links):
+        self.items = items
+        base = site.get("base_blog_url") or site.get("base_site_url") or ""
+        self.base = base.rstrip("/")
+        self.hosts = {self.host(self.base)} | {self.host(a) for a in aliases}
+        self.hosts.discard("")
+        self.home = self.path(self.base + "/")
+        self.live_links = live_links
+        self.tabs = defaultdict(list)
+        self.by_path, self.hidden_path = {}, {}
+        for it in items.values():
+            if it["type"] in ("nav_menu_item", "attachment") or not it["link"]:
+                continue
+            if urlsplit(it["link"]).query:
+                continue
+            (self.by_path if it["status"] == "publish" else self.hidden_path)[
+                self.path(it["link"])] = it["id"]
+        # Drafts have no final address in an export, so match them by slug.
+        self.hidden_slug = {it["slug"].lower(): it["id"] for it in items.values()
+                            if it["slug"] and not not_content(it["type"])
+                            and it["status"] not in ("publish", "inherit")}
+        self.file_pages = {self.path(it["link"]): it["id"] for it in items.values()
+                           if it["type"] == "attachment" and it["link"]
+                           and not urlsplit(it["link"]).query}
+        self.menu_parents = {v for it in items.values() if it["type"] == "nav_menu_item"
+                             for k, v in it["meta"] if k == "_menu_item_menu_item_parent"}
+        self.pub = {i: it for i, it in items.items() if it["status"] == "publish"}
+        self.content = {i: it for i, it in self.pub.items() if not not_content(it["type"])}
+        self.suspects = defaultdict(lambda: {"why": "", "from": []})
+        self.insecure = Counter()
+        self.edges = defaultdict(set)
+        self.media_used, self.media_ids = set(), set()
+        self.pages = {}
+
+    @staticmethod
+    def host(url):
+        h = urlsplit(url if "//" in url else "//" + url).hostname or ""
+        return h[4:] if h.startswith("www.") else h
+
+    @staticmethod
+    def path(url):
+        return unquote(urlsplit(url).path).rstrip("/").lower() or "/"
+
+    def add(self, tab, priority, item, link, problem, fix, evidence, kind=None):
+        """kind groups rows that are the same problem on different pages; it is scored once."""
+        self.tabs[tab].append({"priority": priority, "item": item or "(no title)",
+                               "link": link, "problem": problem, "fix": fix,
+                               "evidence": evidence, "kind": kind or item or "(no title)"})
+
+    def edit(self, it):
+        return f"{self.base}/wp-admin/post.php?post={it['id']}&action=edit"
+
+    def resolve(self, url, source):
+        """Return the ID of the item an address points to, noting suspects."""
+        url = url.strip().replace("&amp;", "&").replace("&#038;", "&").rstrip(".,;")
+        if not url or url.startswith(("#", "mailto:", "tel:", "javascript:", "data:", "{", "[")):
+            return None
+        try:
+            full = urljoin(source["link"] or self.base + "/", url)
+            parts = urlsplit(full)
+            host = self.host(full)
+        except ValueError:
+            return None
+        if parts.scheme not in ("http", "https") or host not in self.hosts:
+            return None
+        if parts.scheme == "http" and self.base.startswith("https"):
+            self.insecure[source["id"]] += 1
+        q = parse_qs(parts.query)
+        for key in ("page_id", "p", "post"):
+            if q.get(key) and q[key][0] in self.items:
+                return self.target(q[key][0], full, source)
+        path = self.path(full)
+        if "/uploads/" in path or path.startswith("/files/"):
+            self.media_used.add(media_key(full))
+            return None
+        if path in self.by_path:
+            return self.by_path[path]
+        if path in self.file_pages:
+            self.media_ids.add(self.file_pages[path])
+            return None
+        if path in self.hidden_path:
+            return self.target(self.hidden_path[path], full, source)
+        if path == self.home or ARCHIVE_PATH.search(path):
+            return None
+        slug = path.rsplit("/", 1)[-1]
+        if slug in self.hidden_slug:
+            return self.target(self.hidden_slug[slug], full, source)
+        self.suspect(full, "No published item in the export has this address", source)
+        return None
+
+    def target(self, pid, url, source):
+        st = self.items[pid]["status"]
+        if st not in ("publish", "inherit"):
+            self.suspect(url, f"Points to an item that is not public (status: {st})", source)
+        return pid
+
+    def suspect(self, url, why, source):
+        s = self.suspects[url.split("#")[0]]
+        s["why"] = why
+        s["from"].append(source["title"] or source["type"])
+        if source.get("link") and source.get("type") not in ("menu", ""):
+            s.setdefault("pages", []).append(source["link"])
+
+    def scan(self):
+        for it in self.items.values():
+            t = it["type"]
+            if t == "nav_menu_item":
+                if it["status"] == "publish":
+                    self.menu_item(it)
+                continue
+            public = it["status"] == "publish" or t in STRUCTURE_TYPES
+            body = it["content"] + "\n" + it["excerpt"]
+            page = Page()
+            try:
+                page.feed(body)
+                page.done()
+            except Exception as e:  # malformed markup must not stop the audit
+                print(f"note: could not fully read item {it['id']}: {e}", file=sys.stderr)
+            self.pages[it["id"]] = page
+            blob = [body] + [v for k, v in it["meta"] if v and not k.startswith("_wp_attachment")
+                             and k not in ("_edit_lock", "_wp_attached_file")]
+            urls = set(page.hrefs)
+            blob[0] = CODE_BLOCK.sub(" ", CODE_SHORTCODE.sub(" ", blob[0]))
+            for part in blob:
+                flat = part.replace("\\/", "/")
+                urls.update(u for u in URL_RE.findall(flat) if "/wp-json/" not in u)
+                urls.update(re.findall(r"""href=\\?["'](/[^"'\\]*)""", flat))
+            # Media used by drafts counts as used; it is wanted by someone.
+            if t == "attachment":
+                continue
+            for u in list(urls) + page.srcs:
+                if re.search(r"/(uploads|files)/", u):
+                    self.media_used.add(media_key(u))
+            self.media_refs(it, body)
+            if not public:
+                continue
+            for u in urls:
+                pid = self.resolve(u, it)
+                if pid and pid != it["id"]:
+                    self.edges[it["id"]].add(pid)
+            for pid in re.findall(r'wp:navigation-link \{[^}]*?"id":(\d+)', body):
+                if pid in self.items:
+                    self.edges[it["id"]].add(pid)
+        for u in self.live_links:
+            pid = self.resolve(u, {"id": "live", "link": self.base + "/",
+                                   "title": "Live header, footer or home page", "type": ""})
+            if pid:
+                self.edges["live"].add(pid)
+
+    def media_refs(self, it, body):
+        self.media_ids.update(re.findall(r"wp-image-(\d+)", body))
+        self.media_ids.update(re.findall(r'"(?:id|mediaId|imageID|image_id)":"?(\d+)', body))
+        for group in re.findall(r"""ids=["']?([\d,\s]+)""", body) + re.findall(r'"ids":\[([\d,\s]+)\]', body):
+            self.media_ids.update(re.findall(r"\d+", group))
+        if re.search(r"\[gallery(?![^\]]*\bids=)", body):  # old galleries show attached files
+            self.media_ids.update(x["id"] for x in self.items.values()
+                                  if x["type"] == "attachment" and x["parent"] == it["id"])
+        for k, v in it["meta"]:
+            if v and MEDIA_KEY.search(k) and k != "_wp_attachment_metadata":
+                self.media_ids.update(re.findall(r"\b\d{1,9}\b", v[:20000]))
+
+    def menu_item(self, it):
+        m = dict(it["meta"])
+        label = it["title"]
+        url = m.get("_menu_item_url", "")
+        if m.get("_menu_item_type") == "post_type":
+            pid = m.get("_menu_item_object_id", "")
+            tgt = self.items.get(pid)
+            if not tgt:
+                return
+            label = label or tgt["title"]
+            if tgt["status"] == "publish":
+                self.edges["menu"].add(pid)
+            else:
+                self.add("Broken links", "High", f"Menu item: {label}", self.base + "/wp-admin/nav-menus.php",
+                         f"The menu points to a page that is not public (status: {tgt['status']}).",
+                         "Publish the page or remove it from the menu.", f"Menu item {it['id']}, page {pid}",
+                         "Menu items pointing to pages that are not public")
+        elif url.strip() in ("#", ""):
+            if m.get("_menu_item_type") == "custom" and it["id"] not in self.menu_parents:
+                self.add("Broken links", "Low", f"Menu item: {label}", self.base + "/wp-admin/nav-menus.php",
+                         "The menu item goes nowhere (#) and has no submenu.",
+                         "Give it a page or remove it.",
+                         f"Menu item {it['id']}", "Menu items that go nowhere")
+        else:
+            pid = self.resolve(url, {"id": it["id"], "link": self.base + "/",
+                                     "title": f"Menu item: {label}", "type": "menu"})
+            if pid:
+                self.edges["menu"].add(pid)
+
+    def unlinked(self, have_menus):
+        roots = {"menu", "live"}
+        # Posts, events and products are normally reached through archive listings.
+        roots |= {i for i, it in self.content.items() if it["type"] != "page"}
+        roots |= {i for i, it in self.items.items() if it["type"] in STRUCTURE_TYPES}
+        home_id = self.by_path.get(self.home)
+        if home_id:
+            roots.add(home_id)
+        reached, queue = set(roots), list(roots)
+        while queue:
+            for nxt in self.edges.get(queue.pop(), ()):
+                if nxt not in reached:
+                    reached.add(nxt)
+                    queue.append(nxt)
+        inbound = defaultdict(set)
+        for src, targets in self.edges.items():
+            for t in targets:
+                inbound[t].add(src)
+        source = "content" + (" or menus" if have_menus else "") + \
+                 (" or the live header, footer and home page" if self.live_links else "")
+        counts = Counter()
+        for i, it in sorted(self.content.items(), key=lambda kv: kv[1]["title"].lower()):
+            if it["type"] != "page":
+                continue
+            system = SYSTEM_SLUG.match(it["slug"]) or SYSTEM_SHORTCODE.search(it["content"])
+            test = TEST_PAGE.search(it["title"]) or TEST_PAGE.search(it["slug"])
+            dated = f"last edited {(it['modified'] or it['date'])[:10]}"
+            if system:
+                if i not in reached:
+                    counts["system"] += 1
+                    self.add("Unlinked pages", "Info", it["title"], it["link"],
+                             "System page with no links to it (cart, checkout, account, confirmation or similar).",
+                             "Usually correct. Do not delete without checking which plugin uses it.", dated,
+                             "System pages with no links (usually fine)")
+            elif test:
+                counts["test"] += 1
+                linked = "It is linked from the site." if i in reached else "Nothing links to it."
+                self.add("Unlinked pages", "Medium", it["title"], it["link"],
+                         f"Published, but the name suggests a test, draft, copy or template. {linked}",
+                         "Confirm with the owner, then unpublish if it is not needed.", dated,
+                         "Published test, draft or template pages")
+            elif i not in reached:
+                if inbound[i]:
+                    counts["only_from_unlinked"] += 1
+                    names = examples([self.items[s]["title"] for s in inbound[i] if s in self.items])
+                    self.add("Unlinked pages", "Medium", it["title"], it["link"],
+                             "Linked only from pages that visitors cannot reach.",
+                             "Link it from a page people visit, or retire the group together.",
+                             f"Linked from: {names}; {dated}", "Pages linked only from unlinked pages")
+                else:
+                    counts["none"] += 1
+                    self.add("Unlinked pages", "Medium", it["title"], it["link"],
+                             f"No links found in {source}.",
+                             "Add it to a menu or page, or unpublish it if it is out of date.", dated,
+                             "Pages with no links to them")
+        self.listing_only = [{"title": it["title"], "type": it["type"], "link": it["link"]}
+                             for i, it in self.content.items()
+                             if it["type"] != "page" and not inbound[i]]
+        return counts
+
+    def broken(self, types):
+        for url, s in sorted(self.suspects.items()):
+            hidden = "not public" in s["why"]
+            self.add("Broken links", "High" if hidden else "Medium", short(url), url, s["why"] + ".",
+                     "Test it on the live site first: old addresses often redirect. If it fails, "
+                     "update or remove the link.",
+                     f"NOT YET TESTED LIVE. Linked from {len(set(s['from']))}: {examples(s['from'])}"
+                     + (f". Pages: {' '.join(sorted(set(s.get('pages', [])))[:5])}" if s.get("pages") else ""),
+                     "Links to items that are not public" if hidden else "Links to addresses not found on the site")
+        for pid, n in self.insecure.most_common():
+            it = self.items.get(pid)
+            if it and it["type"] != "nav_menu_item":
+                self.add("Broken links", "Low", it["title"], it["link"] or self.edit(it),
+                         f"{n} http:// link(s) to this site.", "Change them to https://.", "Found in the export",
+                         "http:// links to this site")
+        titles = defaultdict(list)
+        for it in self.content.values():
+            if it["title"]:
+                titles[(it["type"], it["title"].strip().lower())].append(it)
+        for (t, _), group in sorted(titles.items()):
+            if len(group) > 1 and t in ("page", "post", "product"):
+                self.add("Broken links", "Medium" if t == "page" else "Low", group[0]["title"], group[0]["link"],
+                         f"{len(group)} published {t}s have this title.",
+                         "Keep the current one; merge, rename or unpublish the others.",
+                         "Addresses: " + ", ".join(self.path(g["link"]) for g in group[:6]),
+                         f"Duplicate {t} titles")
+
+    def drafts(self):
+        order = {"future": 0, "pending": 1, "draft": 2, "private": 3}
+        rows = [it for it in self.items.values() if it["status"] in order and
+                (it["type"] == "shop_coupon" or not not_content(it["type"]))]
+        for it in sorted(rows, key=lambda x: (order[x["status"]], x["modified"] or x["date"])):
+            edited = (it["modified"] or it["date"])[:10]
+            self.add("Drafts and private", "Low", it["title"], self.edit(it),
+                     f"{it['type']} with status: {it['status']}",
+                     "Publish, keep or delete.",
+                     f"Last edited {edited}" if edited and not edited.startswith("0000") else "No date in export",
+                     "Drafts, scheduled and private items")
+
+    def media(self):
+        rows = [it for it in self.items.values() if it["type"] == "attachment" and it["file"]]
+        unused = 0
+        for it in sorted(rows, key=lambda x: x["file"]):
+            used = media_key(it["file"]) in self.media_used or it["id"] in self.media_ids
+            if RISKY_FILE.search(it["file"]):
+                self.add("Store and media", "High", short(it["file"]), it["file"],
+                         "Data file or archive that anyone with the address can download.",
+                         "Open it and check for personal or private data. Remove it if it should not be public.",
+                         "Linked from the site" if used else "No link found",
+                         "Data files or archives anyone can download")
+            if not used:
+                unused += 1
+                self.add("Unused media", "Low", short(it["file"]), self.edit(it), "Possibly unused.",
+                         "Check it before deleting. Back up first.",
+                         f"Uploaded {it['date'][:10]}; no use found in content, galleries or featured images. "
+                         "Theme settings, widgets and sliders may not be covered.", "Possibly unused media")
+        no_alt = sum(1 for it in rows if re.search(r"\.(jpe?g|png|gif|webp|avif|svg)$", it["file"], re.I)
+                     and not dict(it["meta"]).get("_wp_attachment_image_alt", "").strip())
+        return len(rows), unused, no_alt
+
+    def accessibility(self):
+        for i, it in self.content.items():
+            p = self.pages[i]
+            jumps = [f"h{a} to h{b}" for a, b in zip(p.headings, p.headings[1:]) if b > a + 1]
+            checks = [
+                ("High", p.bare_linked, "linked image(s) with no description", "Add alt text saying where the link goes."),
+                ("High", p.no_alt, "image(s) missing alt text", "Add alt text, or mark the image decorative."),
+                ("Low", p.blank_alt, "image(s) with blank alt text",
+                 "Correct for decorative images. Describe any that carry information."),
+                ("Medium", p.vague, "vague link(s)", "Reword so the link makes sense on its own."),
+                ("Low", p.url_text, "link(s) showing a raw web address", "Use descriptive link text."),
+                ("Medium", jumps, "skipped heading level(s)", "Use heading levels in order."),
+            ]
+            for pri, found, what, fix in checks:
+                if found:
+                    self.add("Accessibility", pri, it["title"], it["link"], f"{len(found)} {what}.", fix,
+                             f"For example: {examples(found)}", what.replace("(s)", "s").capitalize())
+            if p.headings.count(1):
+                self.add("Accessibility", "Low", it["title"], it["link"],
+                         f"{p.headings.count(1)} level 1 heading(s) inside the content.",
+                         "Most themes already show the title as level 1; change these to level 2.", "Found in the export",
+                         "Level 1 headings inside content")
+            if p.tables_no_header:
+                self.add("Accessibility", "Medium", it["title"], it["link"],
+                         f"{p.tables_no_header} table(s) without header cells.", "Turn on the header row.",
+                         "Found in the export", "Tables without header cells")
+            if p.frames_no_title:
+                self.add("Accessibility", "Medium", it["title"], it["link"],
+                         f"{p.frames_no_title} embedded frame(s) without a title.", "Add a title to each.",
+                         "Found in the export", "Embedded frames without a title")
+
+    def shortcodes(self):
+        found = defaultdict(set)
+        for i, it in self.content.items():
+            body = re.sub(r"(?is)<(pre|code|script|style)\b.*?</\1>", "", it["content"])
+            for name in SHORTCODE_RE.findall(body):
+                if name.lower() not in CORE_SHORTCODES:
+                    found[name].add(it["link"])
+        return [{"shortcode": k, "pages": len(v), "examples": sorted(v)[:5]}
+                for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))]
+
+    def coupons(self):
+        for it in self.items.values():
+            if it["type"] != "shop_coupon" or it["status"] != "publish":
+                continue
+            m = dict(it["meta"])
+            full = m.get("discount_type", "").endswith("percent") and m.get("coupon_amount", "").split(".")[0] == "100"
+            expires = m.get("date_expires") or m.get("expiry_date") or ""
+            limited = m.get("usage_limit", "0") not in ("", "0")
+            notes = [n for n, on in (("100% off", full), ("no expiry date", not expires),
+                                     ("no usage limit", not limited)) if on]
+            if notes:
+                prods = [p for p in re.findall(r"\d+", m.get("product_ids", ""))]
+                gone = [p for p in prods if p not in self.pub]
+                self.add("Store and media", "High" if full and not limited else "Medium", f"Coupon: {it['title']}",
+                         self.edit(it), "Coupon has " + ", ".join(notes) + ".",
+                         "Confirm it is still wanted; add a limit and an expiry date.",
+                         f"Used {m.get('usage_count', '0')} time(s); limited to {len(prods)} product(s), "
+                         f"{len(gone)} not published in this export" if prods else
+                         f"Used {m.get('usage_count', '0')} time(s); applies to the whole store unless "
+                         "limited by category")
+
+
+def order_totals(orders):
+    groups = defaultdict(list)
+    for month, status, method, total, ip in orders:
+        groups[(month, status, method)].append((total, ip))
+    out = []
+    for (month, status, method), rows in sorted(groups.items()):
+        amount, n = Counter(t for t, _ in rows).most_common(1)[0]
+        out.append({"month": month, "status": status, "payment_method": method, "orders": len(rows),
+                    "different_ip_addresses": len({ip for _, ip in rows if ip}),
+                    "most_common_amount": amount, "orders_with_that_amount": n})
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("exports", nargs="+")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--site")
+    ap.add_argument("--alias", action="append", default=[])
+    ap.add_argument("--live-links")
+    ap.add_argument("--include-store", action="store_true")
+    a = ap.parse_args()
+
+    site, items, private, orders, problems, dates = load(a.exports)
+    if a.site:
+        site["base_blog_url"] = a.site
+    if not items:
+        sys.exit("No content found. " + " ".join(problems))
+    live = []
+    if a.live_links:
+        with open(a.live_links, encoding="utf-8") as f:
+            live = [line.strip() for line in f if line.strip()]
+
+    audit = Audit(site, items, a.alias, live)
+    audit.scan()
+    types = Counter(it["type"] for it in items.values())
+    counts = audit.unlinked(bool(types["nav_menu_item"]))
+    audit.broken(types)
+    audit.drafts()
+    total_media, unused, lib_no_alt = audit.media()
+    audit.accessibility()
+    if a.include_store:
+        audit.coupons()
+
+    if not types["nav_menu_item"] and not types["wp_navigation"]:
+        problems.append("No menus in this export (only 'All content' includes them). Unlinked pages are "
+                        "unreliable until --live-links or the site's menus are added.")
+    if not live:
+        problems.append("No --live-links file: links in the header, footer, widgets and theme settings were not counted.")
+    for t, label in (("page", "pages"), ("post", "posts"), ("attachment", "media")):
+        if not types[t]:
+            problems.append(f"No {label} in this export; related results are incomplete.")
+    if types["attachment"] and not (types["page"] and types["post"]):
+        problems.append("Media was compared with partial content, so 'possibly unused' is overstated.")
+
+    rank = {"High": 0, "Medium": 1, "Low": 2, "Info": 3}
+    for rows in audit.tabs.values():
+        rows.sort(key=lambda r: rank[r["priority"]])
+    result = {
+        "site": audit.base,
+        "export_dates": dates,
+        "warnings": problems,
+        "facts": {
+            "items_by_type_and_status": {f"{t} / {s}": n for (t, s), n in sorted(
+                Counter((it["type"], it["status"]) for it in items.values()).items())},
+            "private_records_counted_only": {f"{t} / {s}": n for (t, s), n in sorted(private.items())},
+            "unlinked_pages": dict(counts),
+            "posts_events_products_reached_only_through_listings": len(audit.listing_only),
+            "media_files": total_media, "media_possibly_unused": unused,
+            "library_images_without_alt_text": lib_no_alt,
+            "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
+        },
+        "listing_only": audit.listing_only,
+        "summary": [], "coverage": [],
+        "tabs": dict(audit.tabs),
+    }
+    if a.include_store:
+        result["facts"]["orders_by_month"] = order_totals(orders)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1, ensure_ascii=False)
+
+    print(f"Site: {audit.base}\nExport dates: {', '.join(dates) or 'unknown'}")
+    for k, v in result["facts"].items():
+        print(f"{k}: {json.dumps(v, ensure_ascii=False)[:1500]}")
+    for tab, rows in result["tabs"].items():
+        print(f"tab {tab}: {len(rows)} rows")
+    for p in problems:
+        print("WARNING:", p)
+
+
+if __name__ == "__main__":
+    main()
