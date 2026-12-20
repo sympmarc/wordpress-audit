@@ -1,24 +1,23 @@
 # Changelog
 
-## Unreleased
-
-- Detail moved from `SKILL.md` into `references/` (checks, scorecard rules, monthly re-check, progress report, fixing), keeping `SKILL.md` under Microsoft's recommended 20,000 characters.
-- New ZIP for Microsoft 365 Copilot Chat with `SKILL.md` at the top level.
-- The Claude ZIP is now `wordpress-site-cleanup-audit-claude.zip`, to match.
-- Fallback when openpyxl can't be installed: build the tabs with the assistant's own tools and compute grades with `scoring.py`.
-- First-run note no longer says the usage is Claude's.
-- The connection question works for any assistant: WordPress.com and WPVibe as MCP servers, and a direct route to the export where no connection is possible (Microsoft 365 Copilot Chat).
-- README install steps for GitHub Copilot and Microsoft 365 Copilot Chat.
-- README describes the skill for any assistant, not only Claude.
-
-## 1.0.0 (2026-12-19)
+## 1.0.0 (2026-12-20)
 
 First public release.
 
-- Asks what the user wants, what prompted it, what access is available and what should happen afterwards; on first run, credits the authors and explains the skill's limits.
-- Suggests a WordPress connection (WordPress.com connector, or WPVibe or similar for self-hosted sites) and explains what it adds.
+**Audit**
+- Asks what the user wants, what prompted it, what access is available and what should happen afterwards. On first run, credits the authors and explains the skill's limits.
+- Asks whether the assistant is connected to the site: WordPress.com (a built-in connector in Claude and ChatGPT, or an MCP server elsewhere), or WPVibe or another WordPress MCP server for self-hosted sites. Where no connection is possible, as in Microsoft 365 Copilot Chat, it works from the export and the public site.
 - Prompts for a site export and analyzes it with `analyze_export.py`: unlinked pages, broken links, drafts, unused media, accessibility in content, coupons and order totals.
-- Builds a tracking spreadsheet with `build_workbook.py`: Scorecard, Summary, a tab per area, What was checked, Archive and History.
-- Grading: area grades by worst open problem, each kind of problem counted once; weighted overall score, capped while urgent security, money or privacy problems are open; Info priority for notes and passed checks; work done weighted by importance.
-- Monthly re-checks with `update_workbook.py`: keeps ticks and notes, archives, purges or keeps resolved items, reopens items ticked but still found.
+
+**Spreadsheet**
+- `build_workbook.py` builds the tracking spreadsheet: Scorecard, Summary, a tab per area, What was checked, Archive and History. Falls back to the assistant's own spreadsheet tools, with grades from `scoring.py`, where openpyxl can't be installed.
+- Grading: area grades by worst open problem, counting each kind of problem once. The overall score is weighted towards security and money and capped while urgent security, money or privacy problems are open. Info priority for notes and passed checks. Work done is weighted by importance.
+
+**Over time**
+- Monthly re-checks with `update_workbook.py`: keeps ticks and notes; archives, purges or keeps resolved items; reopens items ticked but still found.
 - Plain-language progress reports with `progress_report.py`, saved with the date run beside the audit spreadsheets, with links to the pages that changed.
+
+**Packaging**
+- `SKILL.md` stays under Microsoft's recommended 20,000 characters; the detail is in `references/`.
+- Two ZIPs: `wordpress-site-cleanup-audit-claude.zip` (skill folder at the top level; also for GitHub Copilot and OpenAI) and `wordpress-site-cleanup-audit-m365-copilot.zip` (`SKILL.md` at the top level, for Microsoft 365 Copilot Chat).
+- Tested with Claude. Testing with Microsoft 365 Copilot Chat, OpenAI and GitHub Copilot is tracked in issues #1, #2 and #4.
