@@ -1,8 +1,10 @@
 name: Release
 
+# Runs when a release is published on GitHub (Releases > Draft a new release).
+# Tests the code at the release's tag, builds both ZIPs and attaches them to the release.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -12,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -19,12 +23,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
       - run: pip install openpyxl pytest
       - run: pytest -v tests
-      - name: Build the skill ZIP
+      - name: Build the skill ZIPs
         run: tools/package.sh
-      - name: Publish the release
+      - name: Attach the ZIPs, and the changelog notes if the release has none
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          BODY: ${{ github.event.release.body }}
         run: |
-          notes=$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
-          gh release create "$GITHUB_REF_NAME" dist/wordpress-site-cleanup-audit-claude.zip dist/wordpress-site-cleanup-audit-m365-copilot.zip \
-            --title "WordPress site cleanup audit $GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
+          gh release upload "$TAG" dist/wordpress-site-cleanup-audit-claude.zip \
+            dist/wordpress-site-cleanup-audit-m365-copilot.zip --clobber
+          if [ -z "$BODY" ]; then
+            notes=$(awk -v v="${TAG#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
+            [ -n "$notes" ] && gh release edit "$TAG" --notes "$notes"
+          fi
