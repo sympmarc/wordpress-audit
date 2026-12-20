@@ -37,12 +37,12 @@ Ask before doing anything else. Use a multiple-choice question tool if there is 
    - Work through fixes from an earlier audit
    - Progress report: what has improved, written for people who aren't technical
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
-3. **Is a WordPress connection set up for Claude?** Check the session's tools before asking, and say which you found.
-   - WordPress.com connector (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete)
-   - WPVibe, or another plugin that connects your self-hosted site to Claude (MCP)
+3. **Is this assistant connected to the site?** Check the tools available in this session before asking, and say which you found.
+   - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete). Claude and ChatGPT offer it as a ready-made connector; assistants that accept MCP servers, such as GitHub Copilot in VS Code, can add it as one.
+   - WPVibe, or another WordPress MCP server for a self-hosted site
    - Neither: I can use wp-admin in a browser, an export file, or just the public address
 
-   If neither is set up, explain before the audit starts why one helps, then let them choose. See "If no connection is set up" below.
+   If neither is set up, explain before the audit starts why one helps, then let them choose. See "If no connection is set up" below. If this assistant cannot use MCP servers or connectors at all (Microsoft 365 Copilot Chat, for example, has no WordPress connector), don't suggest setting one up: ask for the export (section 3), use the public site, and mark the checks that need a connection "Not checked".
 4. **After the audit, what should happen?** Just the spreadsheet / help fixing things with approval for each / a list to hand to someone else.
 
 Get the site address too, and confirm it is the live site, not staging.
@@ -60,8 +60,8 @@ Get the site address too, and confirm it is the live site, not staging.
 **If no connection is set up**
 
 Explain briefly, in plain words:
-- **Why:** with a connection, Claude can read plugins, users and settings directly, and the WordPress.com connector also reaches backups, security scans, error logs and server metrics. Without one, those checks are partly done through the browser or left to the owner, and some are marked "Not checked".
-- **Which one:** the WordPress.com connector if the site is on WordPress.com or uses Jetpack AI or Complete. It is run by Automattic, and the owner approves each change. For other self-hosted sites, WPVibe or a similar plugin. WPVibe is free, but requests pass through its company's servers, and it can change files and run commands, so connect it with the least access that covers the audit.
+- **Why:** with a connection, the assistant can read plugins, users and settings directly, and the WordPress.com connector also reaches backups, security scans, error logs and server metrics. Without one, those checks are partly done through the browser or left to the owner, and some are marked "Not checked".
+- **Which one:** WordPress.com's if the site is on WordPress.com or uses Jetpack AI or Complete: the built-in connector in Claude or ChatGPT, or its MCP server in other assistants. It is run by Automattic, and the owner approves each change. In GitHub Copilot on a Business or Enterprise plan, an admin may need to allow MCP servers first. For other self-hosted sites, WPVibe or a similar plugin. WPVibe is free, but requests pass through its company's servers, and it can change files and run commands, so connect it with the least access that covers the audit.
 - **Either way:** the audit stays read-only until the owner approves a specific fix, and it is worth having a recent backup first.
 
 Then ask whether they want to set one up now or go ahead without it. Do not set up or install anything for them; if they choose to, wait until they confirm it is connected. A connection is optional: the audit still works with an export and the live site.
