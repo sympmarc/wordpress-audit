@@ -9,6 +9,7 @@
 - First-run note no longer says the usage is Claude's.
 - The connection question works for any assistant: WordPress.com and WPVibe as MCP servers, and a direct route to the export where no connection is possible (Microsoft 365 Copilot Chat).
 - README install steps for GitHub Copilot and Microsoft 365 Copilot Chat.
+- README describes the skill for any assistant, not only Claude.
 
 ## 1.0.0 (2026-12-19)
 
