@@ -87,6 +87,6 @@ tools/package.sh          # writes both ZIPs to dist/
 
 The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). If LibreOffice is installed, they also check that the spreadsheet's formulas give the same grades as `scoring.py`.
 
-To release, update `CHANGELOG.md`, then push a tag such as `v1.0.0`. The release workflow runs the tests, builds the ZIP and attaches it to a GitHub release.
+To release, update `CHANGELOG.md` and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog.
 
 Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.
