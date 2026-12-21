@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting LLC
+# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting
 # SPDX-License-Identifier: MIT
 """Build the audit spreadsheet from a findings file, or a blank copy of it.
 
@@ -42,7 +42,7 @@ STEP_PRIORITIES = ["High", "Medium", "Low"]
 STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable"]
 OPEN, DONE = "\u2610", "\u2611"
 HEADER = 4
-CREDIT = "Made with the WordPress site cleanup audit skill by Marc D. Anderson, Sympraxis Consulting LLC (sympraxisconsulting.com)."
+CREDIT = "Made with the WordPress site cleanup audit skill by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
 FONT = "Calibri"
 LINE = Border(bottom=Side(style="thin", color="D9DEE3"))
 
@@ -363,7 +363,7 @@ def build(data, out, blank):
               f"{len(rows)} resolved item{'s' if len(rows) != 1 else ''} from earlier checks" if rows
               else "Resolved items from earlier checks", 30)
     scorecard(wb, data, site, when, blank)
-    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting LLC (WordPress site cleanup audit skill)"
+    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WordPress site cleanup audit skill)"
     wb.properties.title = f"Site cleanup audit: {site}"
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),

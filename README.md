@@ -4,7 +4,7 @@ A skill for AI assistants that audits a WordPress site and turns the results int
 
 It follows the open [Agent Skills](https://agentskills.io) format. It is built and tested with Claude; Microsoft 365 Copilot Chat, GitHub Copilot and OpenAI (ChatGPT desktop, Codex) are being tested (see the [issues](../../issues)).
 
-Created by Marc D. Anderson, [Sympraxis Consulting LLC](https://sympraxisconsulting.com). Released under the [MIT License](LICENSE).
+Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.com). Released under the [MIT License](LICENSE).
 
 ## What it does
 

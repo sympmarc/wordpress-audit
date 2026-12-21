@@ -5,7 +5,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 # WordPress site cleanup audit
 
-Created by Marc D. Anderson, Sympraxis Consulting LLC (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
+Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
 The result is one spreadsheet that a site owner can work through.
 

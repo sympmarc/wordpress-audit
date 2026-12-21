@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting LLC
+# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting
 # SPDX-License-Identifier: MIT
 """Analyze WordPress export (WXR) files and write audit findings as JSON.
 

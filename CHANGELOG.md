@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-20)
+
+- Credit reads "Sympraxis Consulting" (not an LLC) in the skill, scripts, spreadsheets, licenses and README.
+
 ## 1.0.0 (2026-12-20)
 
 First public release.
