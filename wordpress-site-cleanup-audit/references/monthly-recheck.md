@@ -5,7 +5,7 @@
 
 The goal is one spreadsheet that stays current: same tabs, ticks and notes kept, new problems added, fixed ones cleared away.
 
-1. Get last month's spreadsheet and a fresh export. Never overwrite the old file; save the new one with the month in its name.
+1. Get the latest audit spreadsheet and a fresh export. Save the new one as `<Site> site cleanup audit YYYY-MM-DD.xlsx`, dated today (see SKILL.md, section 5, File names). Never overwrite a file from another day.
 2. Ask, if not already answered, what to do with resolved items:
    - **Archive** (default): move them to an Archive tab, with the date and how each was resolved. Keeps a record of the work done.
    - **Purge:** delete them. Shorter file, no history.
@@ -14,8 +14,8 @@ The goal is one spreadsheet that stays current: same tabs, ticks and notes kept,
 4. Merge, then build:
 
 ```
-python3 -I <skill folder>/scripts/update_workbook.py "LAST MONTH.xlsx" findings.json merged.json --resolved archive
-python3 -I <skill folder>/scripts/build_workbook.py merged.json "Site cleanup audit YYYY-MM.xlsx"
+python3 -I <skill folder>/scripts/update_workbook.py "LATEST AUDIT.xlsx" findings.json merged.json --resolved archive
+python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
    Then recalculate the new file as described in SKILL.md, section 5 before sending it.

@@ -7,7 +7,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.0.1** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
+**Version 1.0.2** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
 
 **Check for a newer version at the start of every run**, before the questions:
 - Run `python3 -I scripts/check_version.py`. It prints "up to date", "update available" or "could not check".
@@ -25,7 +25,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit spreadsheet with a Scorecard tab is attached or mentioned, and nothing in the conversation or memory shows they have used it before), open with this note before any questions, in your own words and briefly:
 
-> This audit skill (version 1.0.1) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.0.2) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -57,7 +57,7 @@ Get the site address too, and confirm it is the live site, not staging.
 
 **Second round (only what applies)**
 - *Specific areas:* which ones? Unlinked pages, broken links, drafts, users, plugins, store, media, accessibility, security and server.
-- *Monthly re-check:* ask for last month's spreadsheet and a fresh export, and whether resolved items should go to an Archive tab (default), be deleted, or stay on their tab ticked. Then read `references/monthly-recheck.md`.
+- *Monthly re-check:* ask for the latest audit spreadsheet and a fresh export, and whether resolved items should go to an Archive tab (default), be deleted, or stay on their tab ticked. Then read `references/monthly-recheck.md`.
 - *Working through fixes:* ask for that spreadsheet, and whether to start at the top or with particular steps. Then read `references/fixing.md`.
 - *Progress report:* read `references/progress-report.md`. It needs only the latest spreadsheet, not a new audit.
 - *Site has a store, donations or bookings:* should these be checked? It means reading order data, reported as totals only.
@@ -142,13 +142,19 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable) and `note`.
 
 ```
-python3 -I <skill folder>/scripts/build_workbook.py findings.json "Site cleanup audit.xlsx"
+python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
+
+**File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
+- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time. Use only letters, digits, spaces and `. _ -`.
+- The date is the day the audit was run, in the owner's time zone.
+- Save it in the same folder as earlier audits. A second run on the same day replaces that day's file; its ticks and notes come across in the merge. Never overwrite a file from another day.
+- Older files keep their names. Recognize them by content (a Scorecard or Summary tab), not by name.
 
 **Then recalculate the file before sending it.** openpyxl saves formulas without their results, so phone previews, file cards and some viewers show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice, keeping the output in a separate folder, and send the recalculated copy:
 
 ```
-soffice --headless --convert-to xlsx --outdir recalculated "Site cleanup audit.xlsx"
+soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
 Check it worked: open the recalculated file with openpyxl using `data_only=True` and confirm the Scorecard's overall score (B4) holds a number and the area grades (column F) hold letters, not None. If LibreOffice is not available, say so and tell the owner the scores appear once the file is opened in Excel or Google Sheets.

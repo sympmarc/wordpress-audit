@@ -12,7 +12,7 @@ Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.
 - **Checks the site.** Unlinked pages, broken links, drafts and private items, user accounts, plugins, store and coupons, media, accessibility, security and server health, plus domain, legal pages and other housekeeping.
 - **Builds a spreadsheet.** A Scorecard first, then a Summary of numbered steps in priority order, then a tab for each area, with checkboxes, owners and dates.
 - **Grades fairly.** Each area is graded by its worst open problems, counting each kind of problem once, however many pages it affects. The overall grade is weighted towards security and money, and it is held down while urgent problems are open. A separate "work done" figure shows progress as items are ticked.
-- **Keeps going.** Monthly re-checks merge new findings into last month's file, keep your ticks and notes, and archive what was fixed.
+- **Keeps going.** Monthly re-checks merge new findings into the latest file, keep your ticks and notes, and archive what was fixed. Each run is saved as `<Site> site cleanup audit YYYY-MM-DD.xlsx`.
 - **Reports.** Plain-language progress reports for a board, staff, volunteers or funders, with links to the pages that changed and nothing that would be unsafe to forward.
 - **Stays read-only.** It changes nothing on the site without your approval of each specific change.
 

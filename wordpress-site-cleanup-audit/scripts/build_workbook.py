@@ -4,7 +4,7 @@
 """Build the audit spreadsheet from a findings file, or a blank copy of it.
 
 Usage:
-  python3 -I build_workbook.py findings.json "Site cleanup audit.xlsx"
+  python3 -I build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
   python3 -I build_workbook.py --blank audit-template.xlsx
 
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
