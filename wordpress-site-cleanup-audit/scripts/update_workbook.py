@@ -193,7 +193,7 @@ def main():
         ws = wb["History"]
         names = [c.value for c in ws[HEADER]]
         keys = {"Date": "date", "Overall": "overall", "Grade": "grade", "Urgent open": "urgent",
-                "Work done %": "work_done", "Resolved": "resolved"}
+                "Work done %": "work_done", "Resolved": "resolved", "Skill version": "version"}
         for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
             if line and line[0]:
                 row = {keys.get(n, n): (day(v) if n == "Date" else v)

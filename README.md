@@ -40,6 +40,10 @@ Testing is tracked in the issues for [Microsoft 365 Copilot Chat](../../issues/1
 
 See Anthropic's [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for the latest steps.
 
+### Updating
+
+At the start of each run, the skill checks for a newer release where the assistant can reach the internet. If one exists, it says so and links to it. To update, download the new ZIP from [the latest release](https://github.com/sympmarc/wordpress-audit/releases/latest) and install it the same way as the first time, removing the old copy first if your assistant keeps both. Spreadsheets record which version made them, on the History tab and in the file properties.
+
 ## Use
 
 Ask your assistant something like:
@@ -68,6 +72,7 @@ wordpress-site-cleanup-audit/
     ├── build_workbook.py    builds the spreadsheet and Scorecard
     ├── update_workbook.py   merges a monthly re-check into last month's file
     ├── progress_report.py   gathers the facts for a progress report
+    ├── check_version.py     checks GitHub for a newer release
     └── scoring.py           grading rules shared by the scripts
 ```
 

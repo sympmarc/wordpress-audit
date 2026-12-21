@@ -7,6 +7,14 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
+**Version 1.0.1** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
+
+**Check for a newer version at the start of every run**, before the questions:
+- Run `python3 -I scripts/check_version.py`. It prints "up to date", "update available" or "could not check".
+- If the script can't reach the internet, fetch https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest with a web tool if you have one and compare its `tag_name` with this version.
+- If neither works (Microsoft 365 Copilot Chat scripts have no network, for example), carry on without mentioning it.
+- If a newer version exists, say so in one or two lines: this version, the new one, and https://github.com/sympmarc/wordpress-audit/releases/latest, where the release notes say what changed and the README says how to install it in each assistant. Ask whether to update first or carry on with this version. Never download or install it yourself.
+
 The result is one spreadsheet that a site owner can work through.
 
 - **Audit only.** Change nothing on the site without the owner's approval of the specific change.
@@ -17,7 +25,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit spreadsheet with a Scorecard tab is attached or mentioned, and nothing in the conversation or memory shows they have used it before), open with this note before any questions, in your own words and briefly:
 
-> This audit skill was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.0.1) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.

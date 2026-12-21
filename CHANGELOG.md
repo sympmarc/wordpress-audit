@@ -2,6 +2,9 @@
 
 ## 1.0.1 (2026-12-20)
 
+- The skill has a version number. It gives it when asked and in the first-run note, and records it in spreadsheets (credit line, History tab, file properties) and progress reports.
+- At the start of each run, checks GitHub for a newer release (`check_version.py`, or a web tool where scripts have no network) and suggests updating. It never installs anything itself.
+- The release workflow stops if the release tag doesn't match the skill's version.
 - Credit reads "Sympraxis Consulting" (not an LLC) in the skill, scripts, spreadsheets, licenses and README.
 
 ## 1.0.0 (2026-12-20)

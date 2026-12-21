@@ -18,7 +18,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
-                     archive_weight, clean_kind, summarize)
+                     VERSION, archive_weight, clean_kind, summarize)
 
 from openpyxl import Workbook
 from openpyxl.formatting.rule import FormulaRule
@@ -42,7 +42,7 @@ STEP_PRIORITIES = ["High", "Medium", "Low"]
 STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable"]
 OPEN, DONE = "\u2610", "\u2611"
 HEADER = 4
-CREDIT = "Made with the WordPress site cleanup audit skill by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
+CREDIT = f"Made with the WordPress site cleanup audit skill v{VERSION} by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
 FONT = "Calibri"
 LINE = Border(bottom=Side(style="thin", color="D9DEE3"))
 
@@ -250,7 +250,7 @@ def scorecard(wb, data, site, when, blank):
 
 HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "grade"),
                 ("Urgent open", 11, "urgent"), ("Work done %", 11, "work_done"), ("Resolved", 10, "resolved"),
-                ("Note", 16, "note")]
+                ("Note", 16, "note"), ("Skill version", 12, "version")]
 
 
 def history_row(data, when):
@@ -258,7 +258,7 @@ def history_row(data, when):
     tabs = {t: data.get("tabs", {}).get(t, []) for t in data.get("tabs", {})}
     s = summarize(tabs, data.get("area_status", {}), data.get("archive") or [])
     row = {"date": when, "overall": s["score"], "grade": s["grade"], "urgent": s["urgent"],
-           "work_done": s["work_done"], "resolved": data.get("resolved_this_check", "")}
+           "work_done": s["work_done"], "resolved": data.get("resolved_this_check", ""), "version": VERSION}
     row.update(s["grades"])
     return row
 
@@ -365,6 +365,8 @@ def build(data, out, blank):
     scorecard(wb, data, site, when, blank)
     wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WordPress site cleanup audit skill)"
     wb.properties.title = f"Site cleanup audit: {site}"
+    wb.properties.version = VERSION
+    wb.properties.description = f"WordPress site cleanup audit skill v{VERSION}"
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),
                       key=lambda h: str(h["date"]))

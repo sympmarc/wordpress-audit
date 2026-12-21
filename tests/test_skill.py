@@ -15,7 +15,7 @@ SCRIPTS = SKILL / "scripts"
 FIXTURES = Path(__file__).parent / "fixtures"
 DONE = "\u2611"
 sys.path.insert(0, str(SCRIPTS))
-from scoring import area_grade, summarize  # noqa: E402
+from scoring import VERSION, area_grade, summarize  # noqa: E402
 
 
 def run(script, *args, check=True):
@@ -185,6 +185,25 @@ def test_full_cycle(findings, tmp_path):
     assert "Archive" in wb2.sheetnames
     history = [row[0] for row in wb2["History"].iter_rows(min_row=5, values_only=True) if row[0]]
     assert history == ["2026-12-01", "2026-12-15"]
+    names = [c.value for c in wb2["History"][4]]
+    versions = [row[names.index("Skill version")] for row in wb2["History"].iter_rows(min_row=5, values_only=True) if row[0]]
+    assert versions[-1] == VERSION
+    assert wb2.properties.version == VERSION
+
+
+def test_version_is_consistent():
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    assert f"**Version {VERSION}**" in text and f"(version {VERSION})" in text
+    assert f"## {VERSION} " in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_version_compare():
+    from check_version import compare
+    assert compare("1.0.1", "v1.1.0").startswith("update available: 1.0.1 -> 1.1.0 ")
+    assert compare("1.0.1", "v1.0.1") == "up to date: 1.0.1"
+    assert compare("1.0.1", "v1.0.0") == "up to date: 1.0.1"
+    assert compare("1.0.1", "v1.0.10").startswith("update available")
+    assert compare("1.0.1", "nightly").startswith("could not check")
 
 
 def test_older_layout_is_refused(tmp_path, findings):
