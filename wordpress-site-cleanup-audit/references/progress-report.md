@@ -52,7 +52,7 @@ It gives the overall score and grade now (from today's ticks, and whether it is 
 
 **Format.** Make a Word file the reader can open without the spreadsheet (use the Word or docx skill if one is available), or a PDF if the owner prefers. Offer slides if it will be presented at a meeting. Keep the one-page version to one page. Before saving, check every number against `progress.json`.
 
-**Credit.** End the report with a small footer line: "Prepared with the WordPress site cleanup audit skill by Marc D. Anderson, Sympraxis Consulting." Leave it out only if the owner asks.
+**Credit.** End the report with a small footer line: "Prepared with the WordPress site cleanup audit skill v<skill_version> by Marc D. Anderson, Sympraxis Consulting.", using `skill_version` from the script's output. Leave it out only if the owner asks.
 
 **Save it with the audit reports.**
 - Name the file with the date the report was run, and nothing else that varies: `Site progress report YYYY-MM-DD.docx` (or `.pdf`). Use today's date in the owner's time zone, not the start or end of the period it covers; put the period in the report itself.

@@ -24,7 +24,7 @@ from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workbook import DONE, HEADER, PRIORITIES, TABS  # noqa: E402
-from scoring import summarize  # noqa: E402
+from scoring import VERSION, summarize  # noqa: E402
 from update_workbook import older_layout, scorecard_status  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
@@ -144,6 +144,7 @@ def main():
     for f in fixed:
         by_area[f["area"]][f["priority"]] += 1
     out = {
+        "skill_version": VERSION,
         "site": site,
         "report_date": date.today().isoformat(),
         "period_start": a.since or (history[0]["Date"] if history else ""),

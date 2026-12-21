@@ -22,6 +22,15 @@ jobs:
       - name: Install LibreOffice (checks the spreadsheet formulas)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
       - run: pip install openpyxl pytest
+      - name: Check the tag matches the skill's version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v=$(python3 -c "import sys; sys.path.insert(0, 'wordpress-site-cleanup-audit/scripts'); from scoring import VERSION; print(VERSION)")
+          if [ "${TAG#v}" != "$v" ]; then
+            echo "::error::Release tag $TAG doesn't match VERSION $v in scoring.py. Update VERSION, SKILL.md and CHANGELOG.md, then release again."
+            exit 1
+          fi
       - run: pytest -v tests
       - name: Build the skill ZIPs
         run: tools/package.sh
