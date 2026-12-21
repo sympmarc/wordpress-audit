@@ -4,7 +4,7 @@
 """Gather the facts for a plain-language progress report from an audit spreadsheet.
 
 Usage:
-  python3 -I progress_report.py "Site cleanup audit.xlsx" --out progress.json [--since YYYY-MM-DD]
+  python3 -I progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD]
 
 Reads the Scorecard, History, Summary, Archive and detail tabs. Scores "now" are
 worked out from the rows as they are ticked today, with the same rule as the

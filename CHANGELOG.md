@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 (2026-12-21)
+
+- One file-name pattern for every audit: `<Site> site cleanup audit YYYY-MM-DD.xlsx`, with the site and the day it ran. The first audit had no date and re-checks had only the month, so two runs in one month got the same name. Progress reports follow suit: `<Site> site progress report YYYY-MM-DD.docx`. Existing files keep their names.
+
 ## 1.0.1 (2026-12-20)
 
 - The skill has a version number. It gives it when asked and in the first-run note, and records it in spreadsheets (credit line, History tab, file properties) and progress reports.

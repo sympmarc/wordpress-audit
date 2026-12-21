@@ -5,7 +5,7 @@
 
 Usage:
   python3 -I update_workbook.py OLD.xlsx findings.json merged.json --resolved archive|purge|keep
-  python3 -I build_workbook.py merged.json "Site cleanup audit YYYY-MM.xlsx"
+  python3 -I build_workbook.py merged.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 
 What it does, row by row on each detail tab:
 - Found again: keeps Done, Owner, Date fixed and First found from the old file.

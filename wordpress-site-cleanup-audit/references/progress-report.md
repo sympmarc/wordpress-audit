@@ -15,7 +15,7 @@ A short report that people who aren't technical can read: what has improved, wha
 **Gather the facts.** Use the latest spreadsheet, with this month's ticks:
 
 ```
-python3 -I <skill folder>/scripts/progress_report.py "Site cleanup audit.xlsx" --out progress.json [--since YYYY-MM-DD]
+python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD]
 ```
 
 It gives the overall score and grade now (from today's ticks, and whether it is capped), work done, high-priority problems fixed out of those found, the grade at the start of the period, each area's grade then and now, the history of checks, every fix in the period, the open high-priority items, and the next Summary steps. Only checks scored with the current rules are compared (`checks_with_earlier_scoring` says how many older ones were left out). With fewer than two such checks, lead with work done and fixes rather than a trend. If `fixed_without_date_left_out` is not zero, say that some fixes had no date and were left out of the period.
@@ -55,7 +55,7 @@ It gives the overall score and grade now (from today's ticks, and whether it is 
 **Credit.** End the report with a small footer line: "Prepared with the WordPress site cleanup audit skill v<skill_version> by Marc D. Anderson, Sympraxis Consulting.", using `skill_version` from the script's output. Leave it out only if the owner asks.
 
 **Save it with the audit reports.**
-- Name the file with the date the report was run, and nothing else that varies: `Site progress report YYYY-MM-DD.docx` (or `.pdf`). Use today's date in the owner's time zone, not the start or end of the period it covers; put the period in the report itself.
+- Name the file with the date the report was run, and nothing else that varies: `<Site> site progress report YYYY-MM-DD.docx` (or `.pdf`), with the same site name as the audit spreadsheets. Use today's date in the owner's time zone, not the start or end of the period it covers; put the period in the report itself.
 - Save it in the same folder as the audit spreadsheets. If that folder is not known, look where the latest spreadsheet came from; if it is still unclear, ask. If the spreadsheets are in Google Drive or another connected app, save it there beside them.
 - If a progress report with today's date is already there, overwrite it: one report per day, the latest version. Never overwrite a report from another day, and never overwrite an audit spreadsheet.
 - If no folder on the owner's computer or in a connected app can be reached, send the file and say where it belongs, with its name.
