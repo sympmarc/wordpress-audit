@@ -393,7 +393,9 @@ def test_package_layout(tmp_path):
         flat = z.namelist()
     assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
     assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
-    assert "scripts/vendor.zip" in flat and "scripts/vendor-licenses.txt" in flat
+    assert "scripts/openpyxl_bundle.py" in flat and "references/third-party-licenses.md" in flat
+    allowed = (".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash")
+    assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/") and not n.endswith("/"))
     # Copilot refuses files nested more than three folders deep; stay well inside that.
     assert max(n.rstrip("/").count("/") for n in flat) <= 2, max(flat, key=lambda n: n.count("/"))
 
@@ -421,8 +423,7 @@ def test_skill_md_fits_and_references_exist():
     assert len(text) < 20000  # Microsoft's recommended maximum for SKILL.md
     import re
     for ref in set(re.findall(r"`((?:references|scripts|assets)/[\w./-]+)`", text)):
-        if ref != "scripts/vendor.zip":  # added to the release ZIPs by tools/package.sh
-            assert (SKILL / ref).exists(), ref
+        assert (SKILL / ref).exists(), ref
     for f in (SKILL / "references").glob("*.md"):
         assert "Sympraxis" in f.read_text()
     front = text.split("---")[1]

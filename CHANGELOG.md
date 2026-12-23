@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-12-23)
+
+- Microsoft 365 Copilot Chat refused the 1.1.2 ZIP too: it accepts only script files (`.py`, `.js`, `.sh` and similar) in `scripts/`. openpyxl and et_xmlfile now ship inside `scripts/openpyxl_bundle.py`, written to a temporary folder on first use, and their licences are in `references/third-party-licenses.md`. The packaging script and a test now check Copilot's file-type and folder-depth rules.
+
 ## 1.1.2 (2026-12-23)
 
 - Microsoft 365 Copilot Chat refused the 1.1.1 ZIP: files may be nested no more than three folders deep, and the bundled openpyxl went deeper. The library now ships as one file, `scripts/vendor.zip`, which Python imports from directly, with the licences in `scripts/vendor-licenses.txt`. A test keeps every file within two folders.
