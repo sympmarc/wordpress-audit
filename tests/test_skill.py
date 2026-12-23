@@ -393,6 +393,25 @@ def test_package_layout(tmp_path):
         flat = z.namelist()
     assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
     assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
+    assert "scripts/vendor/openpyxl/__init__.py" in flat and "scripts/vendor/licenses/openpyxl-LICENCE.rst" in flat
+
+
+def test_packaged_scripts_need_no_installed_packages(tmp_path, findings):
+    """Microsoft 365 Copilot Chat runs scripts without openpyxl: the bundled copy must be enough."""
+    if not (ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip").exists():
+        subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
+    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip") as z:
+        z.extractall(tmp_path / "skill")
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    out = tmp_path / "a.xlsx"
+    # -S: no site-packages, so an installed openpyxl can't be used
+    p = subprocess.run([sys.executable, "-I", "-S", str(tmp_path / "skill" / "scripts" / "build_workbook.py"), f, out],
+                       capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    wb = load_workbook(out)
+    assert str(wb["Scorecard"]["B4"].value).startswith("=")
+    assert wb.calculation.fullCalcOnLoad
 
 
 def test_skill_md_fits_and_references_exist():
@@ -400,7 +419,8 @@ def test_skill_md_fits_and_references_exist():
     assert len(text) < 20000  # Microsoft's recommended maximum for SKILL.md
     import re
     for ref in set(re.findall(r"`((?:references|scripts|assets)/[\w./-]+)`", text)):
-        assert (SKILL / ref).exists(), ref
+        if ref != "scripts/vendor":  # added to the release ZIPs by tools/package.sh
+            assert (SKILL / ref).exists(), ref
     for f in (SKILL / "references").glob("*.md"):
         assert "Sympraxis" in f.read_text()
     front = text.split("---")[1]

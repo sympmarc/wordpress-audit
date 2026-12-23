@@ -24,7 +24,10 @@ import re
 import sys
 from datetime import date, datetime
 
-from openpyxl import load_workbook
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
+from openpyxl import load_workbook  # noqa: E402
 
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 from scoring import TABS, summarize  # noqa: E402

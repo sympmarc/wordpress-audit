@@ -114,6 +114,7 @@ def main():
         fixes = json.load(f)
     done, skipped = apply(wb, fixes)
     if done:
+        wb.calculation.fullCalcOnLoad = True  # Excel works out the new grades on opening
         wb.save(a.out)
     print(f"Ticked {len(done)}:")
     for line in done:

@@ -19,11 +19,13 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
                      VERSION, archive_weight, clean_kind, summarize)
+import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
 from openpyxl import Workbook
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.workbook.properties import CalcProperties
 from openpyxl.worksheet.datavalidation import DataValidation
 
 COLUMNS = [("Done", 7), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
@@ -393,6 +395,8 @@ def build(data, out, blank):
     wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WordPress site cleanup audit skill)"
     wb.properties.title = f"Site cleanup audit: {site}"
     wb.properties.version = VERSION
+    # Excel and Excel Online work the formulas out on opening, even if nothing recalculated the file.
+    wb.calculation = CalcProperties(fullCalcOnLoad=True)
     wb.properties.description = f"WordPress site cleanup audit skill v{VERSION}"
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),

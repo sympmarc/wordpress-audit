@@ -10,3 +10,6 @@ merged*.json
 progress*.json
 *.wxr
 .DS_Store
+
+# Added to the ZIPs by tools/package.sh
+wordpress-site-cleanup-audit/scripts/vendor/
