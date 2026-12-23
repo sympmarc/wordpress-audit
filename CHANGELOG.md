@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.4 (2026-12-23)
+
+Fixes from the first complete audits in Microsoft 365 Copilot Chat (#1) and the ChatGPT test (#2).
+
+**How a run starts**
+- **First-run note** (#33): shown word for word, including the line with the credit.
+- **All seven task choices** (#34): offered as written, with the re-check first when there is an earlier audit.
+- **What can't be checked** (#35): named before the owner agrees to go ahead, with what would fill the gap.
+- **Defaults and folders** (#36): the skill's own defaults are shown beside the questions, and earlier audits are looked for before asking.
+- **An audit from today** (#38): asks whether to continue from it, re-check it or run a new one, and never replaces it with a run that checked less. If something found later changes the plan, the skill stops and asks.
+- **Exports in storage** (#43): offered only if they can be opened; otherwise the skill asks for the file to be attached.
+
+**What you get**
+- **The real spreadsheet, or a plain "it couldn't be delivered"** (#37): never a shortened or rebuilt copy. `build_workbook.py --verify` checks a file for every tab and row. In Copilot Chat, files go to OneDrive, Documents > Copilot > Created. `find_audits.py` no longer suggests working from an incomplete file.
+- **`http://` links in one row** (#39): counted apart from links that may be broken. Re-checks combine the old rows for each page without counting them as fixed.
+- **Series, category and tag pages** (#40): recognized from the terms in the export, so working listing pages aren't reported as broken.
+- **Email addresses** (#41): replaced wherever they appear in file names, titles and links, except on the User accounts tab. Files with an address in their name get their own row, because the public web address shows it.
+- **Priorities** (#42): reviewing the script's starting priorities is a required step. Until it is done, the grades are marked provisional. The build warns when the Summary and the detail tabs disagree.
+
+`SKILL.md` stays under Copilot's 20,000 characters: advice on connecting a site moved to `references/connections.md`, and building without the script to `references/scorecard.md`.
+
 ## 1.1.3 (2026-12-23)
 
 - Microsoft 365 Copilot Chat refused the 1.1.2 ZIP too: it accepts only script files (`.py`, `.js`, `.sh` and similar) in `scripts/`. openpyxl and et_xmlfile now ship inside `scripts/openpyxl_bundle.py`, written to a temporary folder on first use, and their licences are in `references/third-party-licenses.md`. The packaging script and a test now check Copilot's file-type and folder-depth rules.

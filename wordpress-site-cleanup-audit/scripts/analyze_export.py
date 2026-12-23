@@ -12,16 +12,21 @@ Usage:
       [--include-store]                add totals for orders and list coupons
 
 Standard library only. Makes no network requests. Comments, form entries and
-customer fields are never written out; those records are only counted.
+customer fields are never written out; those records are only counted. Email
+addresses in file names, titles and links are replaced (see privacy.py).
 """
 import argparse
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from privacy import has_email, redact  # noqa: E402
 
 PRIVATE_TYPES = re.compile(
     r"^(shop_order.*|shop_subscription|feedback|flamingo_.*|.*_entry|.*_entries|"
@@ -65,6 +70,10 @@ RISKY_FILE = re.compile(
 MEDIA_KEY = re.compile(
     r"thumb|image|img|logo|icon|gallery|attach|photo|banner|background|file|media|picture|video|audio|pdf",
     re.I)
+# Taxonomies whose usual address differs from their name.
+TERM_BASES = {"post_tag": "tag", "product_cat": "product-category", "product_tag": "product-tag"}
+HTTP_KIND = "http:// links to this site"
+POSSIBLE_ARCHIVE = "Possibly a listing page for a category, tag or similar term"
 ARCHIVE_PATH = re.compile(
     r"/(category|tag|author|feed|page|product-category|product-tag|wp-admin|wp-json|"
     r"wp-includes|wp-login\.php|wp-content|comments|search|xmlrpc\.php|sitemap[^/]*)(/|$)|"
@@ -105,7 +114,7 @@ def text(el):
 
 def load(paths):
     site, items, private, orders, problems = {}, {}, Counter(), [], []
-    dates = []
+    dates, terms = [], defaultdict(set)
     for path in paths:
         seen, dated = 0, False
         src = CleanXML(path)
@@ -120,6 +129,8 @@ def load(paths):
                 elif name == "pubDate" and not seen and not dated and text(el):
                     dated = True  # the first one is the export's own date
                     dates.append(text(el))
+                elif name in ("category", "tag", "term"):
+                    read_term(el, terms)
                 if name != "item":
                     continue
                 seen += 1
@@ -141,7 +152,19 @@ def load(paths):
             problems.append(f"{path}: {e}")
         if not seen:
             problems.append(f"{path}: no content items found")
-    return site, items, private, orders, problems, dates
+    return site, items, private, orders, problems, dates, terms
+
+
+def read_term(el, terms):
+    """Note a category, tag, series or other term: {slug: {taxonomy, ...}}."""
+    if el.get("domain"):  # on an item
+        slug, tax = el.get("nicename") or "", el.get("domain")
+    else:  # in the export's own list
+        f = {local(c.tag): text(c) for c in el}
+        slug = f.get("category_nicename") or f.get("tag_slug") or f.get("term_slug") or ""
+        tax = f.get("term_taxonomy") or ("category" if "category_nicename" in f else "post_tag")
+    if slug and tax != "nav_menu":
+        terms[unquote(slug).lower()].add(tax.lower())
 
 
 def read_item(el):
@@ -270,8 +293,9 @@ def examples(values, n=3):
 
 
 class Audit:
-    def __init__(self, site, items, aliases, live_links):
+    def __init__(self, site, items, aliases, live_links, terms=None):
         self.items = items
+        self.terms = terms or {}
         base = site.get("base_blog_url") or site.get("base_site_url") or ""
         self.base = base.rstrip("/")
         self.hosts = {self.host(self.base)} | {self.host(a) for a in aliases}
@@ -315,9 +339,12 @@ class Audit:
 
     def add(self, tab, priority, item, link, problem, fix, evidence, kind=None):
         """kind groups rows that are the same problem on different pages; it is scored once."""
-        self.tabs[tab].append({"priority": priority, "item": item or "(no title)",
-                               "link": link, "problem": problem, "fix": fix,
-                               "evidence": evidence, "kind": kind or item or "(no title)"})
+        row = {"priority": priority, "item": item or "(no title)", "link": link, "problem": problem,
+               "fix": fix, "evidence": evidence, "kind": kind or item or "(no title)"}
+        if has_email(link):
+            row["link"] = ""  # a changed address would lead nowhere
+            row["evidence"] = f"{evidence} The link is left out: it contains an email address.".strip()
+        self.tabs[tab].append({k: redact(v) for k, v in row.items()})
 
     def edit(self, it):
         return f"{self.base}/wp-admin/post.php?post={it['id']}&action=edit"
@@ -357,8 +384,20 @@ class Audit:
         slug = path.rsplit("/", 1)[-1]
         if slug in self.hidden_slug:
             return self.target(self.hidden_slug[slug], full, source)
-        self.suspect(full, "No published item in the export has this address", source)
+        archive = self.archive_page(path)
+        if archive != "yes":
+            self.suspect(full, POSSIBLE_ARCHIVE if archive == "maybe" else
+                         "No published item in the export has this address", source)
         return None
+
+    def archive_page(self, path):
+        """Whether an address is the listing for a term in the export (a category, tag, series and so on)."""
+        parts = [p for p in path.split("/") if p]
+        taxes = self.terms.get(parts[-1], ()) if parts else ()
+        if not taxes:
+            return "no"
+        bases = {b for t in taxes for b in (t, t.replace("_", "-"), TERM_BASES.get(t, t))}
+        return "yes" if bases & set(parts[:-1]) else "maybe"
 
     def target(self, pid, url, source):
         st = self.items[pid]["status"]
@@ -522,19 +561,27 @@ class Audit:
 
     def broken(self, types):
         for url, s in sorted(self.suspects.items()):
-            hidden = "not public" in s["why"]
-            self.add("Broken links", "High" if hidden else "Medium", short(url), url, s["why"] + ".",
+            hidden, archive = "not public" in s["why"], s["why"] == POSSIBLE_ARCHIVE
+            self.add("Broken links", "High" if hidden else "Low" if archive else "Medium", short(url), url,
+                     s["why"] + ".",
                      "Test it on the live site first: old addresses often redirect. If it fails, "
                      "update or remove the link.",
                      f"NOT YET TESTED LIVE. Linked from {len(set(s['from']))}: {examples(s['from'])}"
                      + (f". Pages: {' '.join(sorted(set(s.get('pages', [])))[:5])}" if s.get("pages") else ""),
-                     "Links to items that are not public" if hidden else "Links to addresses not found on the site")
-        for pid, n in self.insecure.most_common():
-            it = self.items.get(pid)
-            if it and it["type"] != "nav_menu_item":
-                self.add("Broken links", "Low", it["title"], it["link"] or self.edit(it),
-                         f"{n} http:// link(s) to this site.", "Change them to https://.", "Found in the export",
-                         "http:// links to this site")
+                     "Links to items that are not public" if hidden else
+                     "Possible listing pages to check" if archive else "Links to addresses not found on the site")
+        # These links normally redirect and work, so they are one row, with the full list in the facts.
+        self.http_links = [{"title": redact(it["title"]), "link": "" if has_email(it["link"]) else it["link"], "links": n}
+                           for it, n in ((self.items.get(pid), n) for pid, n in self.insecure.most_common())
+                           if it and it["type"] != "nav_menu_item"]
+        if self.http_links:
+            total, where = sum(p["links"] for p in self.http_links), len(self.http_links)
+            self.add("Broken links", "Low", "http:// links to this site", self.base + "/",
+                     f"{total} link(s) in {where} page(s) and post(s) use http:// instead of https://. "
+                     "They usually redirect and work.",
+                     "Replace http:// with https:// in one search-and-replace, after a backup.",
+                     f"Found in the export. Most in: {examples([p['title'] for p in self.http_links])}", HTTP_KIND)
+            self.tabs["Broken links"][-1]["groups_kind"] = True
         titles = defaultdict(list)
         for it in self.content.values():
             if it["title"]:
@@ -564,8 +611,14 @@ class Audit:
         unused = 0
         for it in sorted(rows, key=lambda x: x["file"]):
             used = media_key(it["file"]) in self.media_used or it["id"] in self.media_ids
+            if has_email(short(it["file"])):
+                self.add("Store and media", "Medium", short(it["file"]), self.edit(it),
+                         "The file's name contains an email address, so its public web address shows it to anyone.",
+                         "Upload the file again under another name, update pages that use it, and delete this one.",
+                         f"Media item {it['id']}, uploaded {it['date'][:10]}", "Email addresses in file names")
             if RISKY_FILE.search(it["file"]):
-                self.add("Store and media", "High", short(it["file"]), it["file"],
+                self.add("Store and media", "High", short(it["file"]),
+                         self.edit(it) if has_email(it["file"]) else it["file"],
                          "Data file or archive that anyone with the address can download.",
                          "Open it and check for personal or private data. Remove it if it should not be public.",
                          "Linked from the site" if used else "No link found",
@@ -666,7 +719,7 @@ def main():
     ap.add_argument("--include-store", action="store_true")
     a = ap.parse_args()
 
-    site, items, private, orders, problems, dates = load(a.exports)
+    site, items, private, orders, problems, dates, terms = load(a.exports)
     if a.site:
         site["base_blog_url"] = a.site
     if not items:
@@ -676,7 +729,7 @@ def main():
         with open(a.live_links, encoding="utf-8") as f:
             live = [line.strip() for line in f if line.strip()]
 
-    audit = Audit(site, items, a.alias, live)
+    audit = Audit(site, items, a.alias, live, terms)
     audit.scan()
     types = Counter(it["type"] for it in items.values())
     counts = audit.unlinked(bool(types["nav_menu_item"]))
@@ -713,22 +766,36 @@ def main():
             "posts_events_products_reached_only_through_listings": len(audit.listing_only),
             "media_files": total_media, "media_possibly_unused": unused,
             "library_images_without_alt_text": lib_no_alt,
+            "possibly_broken_links": sum(1 for r in audit.tabs.get("Broken links", []) if "NOT YET TESTED" in r["evidence"]),
+            "working_http_links": sum(p["links"] for p in audit.http_links),
+            "pages_and_posts_with_http_links": len(audit.http_links),
+            "http_links_by_page": audit.http_links,
             "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
         },
+        # Set to true once each kind's starting priority has been reviewed for this site (SKILL.md, section 5).
+        "priorities_reviewed": False,
         "listing_only": audit.listing_only,
         "summary": [], "coverage": [],
         "tabs": dict(audit.tabs),
     }
     if a.include_store:
         result["facts"]["orders_by_month"] = order_totals(orders)
+    for part in ("facts", "listing_only"):
+        result[part] = json.loads(redact(json.dumps(result[part], ensure_ascii=False)))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1, ensure_ascii=False)
 
     print(f"Site: {audit.base}\nExport dates: {', '.join(dates) or 'unknown'}")
     for k, v in result["facts"].items():
+        if k == "http_links_by_page":
+            continue  # long; it is in the output file
         print(f"{k}: {json.dumps(v, ensure_ascii=False)[:1500]}")
     for tab, rows in result["tabs"].items():
         print(f"tab {tab}: {len(rows)} rows")
+    print("Priorities are starting points. Review them, one kind of problem at a time:")
+    kinds = Counter((tab, r["priority"], r["kind"]) for tab, rows in result["tabs"].items() for r in rows)
+    for (tab, priority, kind), n in sorted(kinds.items(), key=lambda kv: (rank[kv[0][1]], kv[0])):
+        print(f"  {priority}: {kind} ({tab}, {n} row{'s' if n != 1 else ''})")
     for p in problems:
         print("WARNING:", p)
 

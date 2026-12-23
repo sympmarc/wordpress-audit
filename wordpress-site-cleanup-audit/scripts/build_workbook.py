@@ -5,6 +5,7 @@
 
 Usage:
   python3 -I build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
+  python3 -I build_workbook.py --verify findings.json AUDIT.xlsx   check a file before delivering it
   python3 -I build_workbook.py --blank audit-template.xlsx
 
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
@@ -19,9 +20,10 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
                      VERSION, archive_weight, clean_kind, summarize)
+from privacy import KEEP_TABS, redact  # noqa: E402
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -151,7 +153,9 @@ def scorecard(wb, data, site, when, blank):
     first = 16
     last_row = first + len(TABS) - 1
     put(ws, 1, 1, f"Scorecard: {site}").font = Font(name=FONT, size=15, bold=True)
-    put(ws, 2, 1, f"{when}. Grades update as you tick items Done.", color="5A6570")
+    put(ws, 2, 1, f"{when}. " + ("Provisional grades: the starting priorities haven't been reviewed for "
+                                "this site. " if data.get("priorities_reviewed") is False else "")
+        + "Grades update as you tick items Done.", color="5A6570")
     for c in (1, 2):
         ws.cell(c, 1).alignment = Alignment(wrap_text=False)
     rng = lambda col: f"${col}${first}:${col}${last_row}"
@@ -312,6 +316,10 @@ def check(data):
         for key in ("action", "why"):
             if not str(s.get(key) or "").strip():
                 bad.append(f"summary step {n}: '{key}' is empty")
+        known = {clean_kind(r.get("kind") or r.get("item")) for r in tabs.get(s.get("tab"), [])}
+        for k in s.get("kinds") or []:
+            if clean_kind(k) not in known:
+                bad.append(f"summary step {n}: no rows of kind '{k}' on tab '{s.get('tab', '')}'")
         if s.get("tab") and not tabs.get(s["tab"]):
             bad.append(f"summary step {n}: points to '{s['tab']}', which has no rows")
     for n, c in enumerate(data.get("coverage", []), 1):
@@ -329,6 +337,76 @@ def check(data):
         bad.append("summary is empty: add the numbered steps")
     if not data.get("coverage"):
         bad.append("coverage is empty: say what was and was not checked")
+    return bad
+
+
+def no_emails(data):
+    """Replace email addresses everywhere except the User accounts tab. Returns where they were."""
+    where = []
+
+    def walk(value, place):
+        if isinstance(value, dict):
+            return {k: walk(v, place) for k, v in value.items()}
+        if isinstance(value, list):
+            return [walk(v, place) for v in value]
+        new = redact(value)
+        if new != value:
+            where.append(place)
+            if re.match(r"https?://\S+$", value):
+                return ""  # a changed address would lead nowhere
+        return new
+
+    for part in ("summary", "coverage", "lighthouse"):
+        if data.get(part):
+            data[part] = walk(data[part], part)
+    for tab in data.get("tabs", {}):
+        if tab not in KEEP_TABS:
+            data["tabs"][tab] = walk(data["tabs"][tab], tab)
+    if data.get("archive"):
+        data["archive"] = [a if a.get("tab") in KEEP_TABS else walk(a, "Archive") for a in data["archive"]]
+    return where
+
+
+def priority_notes(data):
+    """Places where the Summary and the detail tabs disagree about how serious a problem is."""
+    out = []
+    steps = [s for s in data.get("summary", []) if not s.get("done")]
+    for tab, rows in data.get("tabs", {}).items():
+        kinds = {}
+        for r in rows:
+            if r["priority"] in STEP_PRIORITIES and not r.get("done"):
+                k = clean_kind(r.get("kind") or r["item"])
+                kinds[k] = min(kinds.get(k, 9), STEP_PRIORITIES.index(r["priority"]))
+        here = [s for s in steps if s.get("tab") == tab]
+        for s in here:
+            levels = [kinds[clean_kind(k)] for k in s.get("kinds") or [] if clean_kind(k) in kinds]
+            if levels and STEP_PRIORITIES[min(levels)] != s["priority"]:
+                out.append(f"Summary step \"{s['action'][:60]}\" is {s['priority']}, but its rows on {tab} are "
+                           f"{STEP_PRIORITIES[min(levels)]}")
+        high = sorted(k for k, level in kinds.items() if level == 0)
+        if high and not any(s["priority"] == "High" for s in here):
+            out.append(f"{tab} has High rows ({', '.join(high[:3])}), but no High step in the Summary points to it")
+    return out
+
+
+def verify(data, path):
+    """Problems with a finished file: missing tabs, or fewer rows than the findings."""
+    try:
+        wb = load_workbook(path)
+    except Exception as e:
+        return [f"can't open the file ({type(e).__name__})"]
+    bad = [f"tab missing: {t}" for t in ["Scorecard", "Summary", *TABS, "What was checked", "History"]
+           if t not in wb.sheetnames]
+    expected = {t: len(data.get("tabs", {}).get(t, [])) for t in TABS}
+    expected["Summary"] = len(data.get("summary", []))
+    for tab, n in expected.items():
+        if tab in wb.sheetnames:
+            col = 4 if tab == "Summary" else 3
+            got = sum(1 for r in range(HEADER + 1, wb[tab].max_row + 1) if wb[tab].cell(r, col).value)
+            if got != n:
+                bad.append(f"{tab}: {got} rows in the file, {n} in the findings")
+    if "Scorecard" in wb.sheetnames and wb["Scorecard"]["B4"].value in (None, ""):
+        bad.append("the Scorecard has no overall score")
     return bad
 
 
@@ -403,10 +481,23 @@ def build(data, out, blank):
                       key=lambda h: str(h["date"]))
         history_sheet(wb, past + [history_row(data, when)])
     wb.save(out)
-    print(f"Saved {out}: {len(steps)} summary steps, {total} detail rows")
+    if blank:
+        return print(f"Saved {out}")
+    s = summarize(data.get("tabs", {}), data.get("area_status", {}), data.get("archive") or [])
+    print(f"Saved {out}: {len(wb.sheetnames)} tabs, {len(steps)} summary steps, {total} detail rows, "
+          f"{round(os.path.getsize(out) / 1024)} KB")
+    print(f"Grade: {s['score']} ({s['grade']})" + (", held down by urgent problems" if s["capped"] else "")
+          + (", provisional" if data.get("priorities_reviewed") is False else "")
+          + ". Deliver this file itself; never a shortened or rebuilt copy.")
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--verify":
+        with open(sys.argv[2], encoding="utf-8") as f:
+            bad = verify(json.load(f), sys.argv[3])
+        if bad:
+            sys.exit("Not a complete audit; don't deliver it:\n- " + "\n- ".join(bad))
+        return print("Complete: every tab is there, and the row counts match the findings.")
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     if sys.argv[1] == "--blank":
@@ -416,6 +507,15 @@ def main():
     bad = check(data)
     if bad:
         sys.exit("Fix these first:\n- " + "\n- ".join(bad[:40]))
+    where = no_emails(data)
+    if where:
+        print(f"WARNING: replaced {len(where)} email address(es) with a placeholder, in: "
+              f"{', '.join(sorted(set(where)))}. Tell the owner if they are in public file names.")
+    for note in priority_notes(data):
+        print(f"WARNING: {note}. Change one of them so they agree.")
+    if data.get("priorities_reviewed") is False:
+        print("WARNING: priorities_reviewed is false, so the grades are marked provisional. Review each kind's "
+              "priority for this site, set it to true and build again.")
     build(data, sys.argv[2], False)
 
 

@@ -15,6 +15,8 @@ What it does, row by row on each detail tab:
   even as an empty list): treated as resolved, then archived, deleted (purge) or kept
   ticked on its tab (keep), as chosen.
 - On a tab that was not rechecked: old rows are kept as they were.
+- Now reported as one row for the whole site (http:// links): the old rows for each page
+  are replaced by it, not counted as resolved.
 Rows ticked Done are resolved too. Summary steps keep their ticks, owners, dates and
 notes when the step's wording is unchanged. Earlier Archive rows are always kept.
 Prints what changed. Needs openpyxl.
@@ -30,6 +32,7 @@ import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not 
 from openpyxl import load_workbook  # noqa: E402
 
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from privacy import KEEP_TABS, redact  # noqa: E402
 from scoring import TABS, summarize  # noqa: E402
 
 DONE = "\u2611"
@@ -37,6 +40,8 @@ HEADER = 4
 
 
 def key(tab, item, link, problem):
+    if tab not in KEEP_TABS:  # older files may hold addresses that are now replaced
+        item, link, problem = redact(item), redact(link), redact(problem)
     words = re.sub(r"\d+", "#", (problem or "").lower())
     words = " ".join(words.split()[:8])
     return (tab, (item or "").strip().lower(), (link or "").strip().lower(), words)
@@ -141,12 +146,21 @@ def main():
             if ws.title in old_rows:
                 old_rows[ws.title].append(rec)
 
-    count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0}
+    count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0,
+             "combined into one row": 0}
     matched = set()
     for tab, found in tabs.items():
         for r in found:
             k = key(tab, r.get("item"), r.get("link"), r.get("problem"))
             prev = old.get(k)
+            if r.pop("groups_kind", False) and not prev:
+                same = {o: p for o, p in old.items() if p["tab"] == tab and p["kind"] == r.get("kind") and not p["done"]}
+                if same:
+                    matched.update(same)
+                    r["first_found"] = min((p["first_found"] for p in same.values() if p["first_found"]), default=today)
+                    r["owner"] = r.get("owner") or next((p["owner"] for p in same.values() if p["owner"]), "")
+                    count["combined into one row"] += len(same)
+                    continue
             if not prev:
                 r["first_found"] = today
                 count["new"] += 1
