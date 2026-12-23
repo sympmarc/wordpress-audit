@@ -258,6 +258,13 @@ def test_verify_refuses_a_partial_file(findings, tmp_path):
     wb["Unused media"].delete_rows(5)
     wb.save(short)
     assert "Unused media" in run("build_workbook.py", "--verify", f, short, check=False).stderr
+    changed = tmp_path / "changed.xlsx"  # Copilot replaced the boxes with Yes and No
+    wb = load_workbook(out)
+    wb["Unused media"]["A5"] = "No"
+    wb.save(changed)
+    assert "Done boxes were changed" in run("build_workbook.py", "--verify", f, changed, check=False).stderr
+    with zipfile.ZipFile(out) as z:  # links between tabs stay inside the workbook
+        assert not any(b'Target="#' in z.read(n) for n in z.namelist() if n.endswith(".rels"))
     stub = tmp_path / "stub.xlsx"  # what Copilot once delivered instead of the audit
     wb = Workbook()
     wb.active.title = "Audit overview"

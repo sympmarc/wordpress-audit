@@ -13,7 +13,7 @@ Fixes from the first complete audits in Microsoft 365 Copilot Chat (#1) and the 
 - **Exports in storage** (#43): offered only if they can be opened; otherwise the skill asks for the file to be attached.
 
 **What you get**
-- **The real spreadsheet, or a plain "it couldn't be delivered"** (#37): never a shortened or rebuilt copy. `build_workbook.py --verify` checks a file for every tab and row. In Copilot Chat, files go to OneDrive, Documents > Copilot > Created. `find_audits.py` no longer suggests working from an incomplete file.
+- **The real spreadsheet, or a plain "it couldn't be delivered"** (#37): never a shortened or rebuilt copy. `build_workbook.py --verify` checks a file for every tab and row, and that the Done boxes still work. In Copilot Chat, files go to OneDrive, Documents > Copilot > Created, and only the final one should be saved, because each save there makes another copy. Links between tabs are now stored as links inside the workbook, not as outside addresses. `find_audits.py` no longer suggests working from an incomplete file.
 - **`http://` links in one row** (#39): counted apart from links that may be broken. Re-checks combine the old rows for each page without counting them as fixed.
 - **Series, category and tag pages** (#40): recognized from the terms in the export, so working listing pages aren't reported as broken.
 - **Email addresses** (#41): replaced wherever they appear in file names, titles and links, except on the User accounts tab. Files with an address in their name get their own row, because the public web address shows it.

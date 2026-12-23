@@ -149,7 +149,7 @@ python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site c
 ```
 
 **File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
-- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time. Use only letters, digits, spaces and `. _ -`.
+- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time.
 - The date is the day the audit was run, in the owner's time zone.
 - Save it once, in the folder from question 5. If that day's file already exists, ask before replacing it, and never replace it with a run that checked less: add what is different to the new name (`... YYYY-MM-DD export only.xlsx`). Never overwrite a file from another day, and never save numbered copies (" 1", " 2").
 - Older files keep their names. To pick the file to work from, compare them by content with `find_audits.py` (see `references/monthly-recheck.md`), never by name.
@@ -162,7 +162,7 @@ soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup 
 
 Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's B4 holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
 
-**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`; it checks for every tab and row. Never rebuild, shorten or recreate the spreadsheet to get around a problem saving it, and never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered at all, say so plainly; the audit isn't finished.
+**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished.
 
 The first tab is a **Scorecard**: a grade for each area from its worst open problems, an overall score weighted towards security and money and held down while urgent problems are open, and a "work done" figure, all formulas that update as items are ticked. `references/scorecard.md` explains the rules for when the user asks; `scripts/scoring.py` holds them. It reflects only what was checked; never call it a security rating or a guarantee.
 

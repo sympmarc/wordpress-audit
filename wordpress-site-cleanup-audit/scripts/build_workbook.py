@@ -29,6 +29,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.hyperlink import Hyperlink
 
 COLUMNS = [("Done", 7), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
            ("Suggested fix", 42), ("Evidence", 42), ("Owner", 16), ("Date fixed", 13),
@@ -66,6 +67,11 @@ def put(ws, row, col, value, **font):
     c.font = Font(name=FONT, size=11, **font)
     c.alignment = Alignment(wrap_text=True, vertical="top")
     return c
+
+
+def link_to_tab(cell, tab):
+    """A link inside the workbook. Written as "#'Tab name'!A1" it would be stored as an outside address."""
+    cell.hyperlink = Hyperlink(ref=cell.coordinate, location=f"'{tab}'!A1")
 
 
 def sheet(wb, title, columns, rows, heading, note, spare):
@@ -207,7 +213,7 @@ def scorecard(wb, data, site, when, blank):
     put(ws, first - 2, 3, "Kinds of open problem", color="5A6570").alignment = Alignment(wrap_text=False)
     for r, tab in enumerate(TABS, first):
         q = f"'{tab}'!"
-        put(ws, r, 1, tab).hyperlink = f"#'{tab}'!A1"
+        link_to_tab(put(ws, r, 1, tab), tab)
         ws.cell(r, 1).font = Font(name=FONT, size=11, color="0B5CAD", underline="single")
         put(ws, r, 2, status.get(tab) or ("Not checked" if blank or tab not in tabs else "Checked"))
         for i, level in enumerate(("High", "Medium", "Low"), 3):
@@ -254,7 +260,7 @@ def scorecard(wb, data, site, when, blank):
         c.value = (f'="Lighthouse accessibility for live pages: median "&MEDIAN({col})&", lowest "&MIN({col})'
                    f'&" ("&COUNT({col})&" pages, see Page scores). Lighthouse scores each page with automated '
                    f'checks; the Accessibility grade counts open problems, so the two can differ."')
-        c.hyperlink = f"#'{PAGE_SCORES_TAB}'!A1"
+        link_to_tab(c, PAGE_SCORES_TAB)
         ws.merge_cells(start_row=last_row + 3, start_column=1, end_row=last_row + 3, end_column=9)
         ws.row_dimensions[last_row + 3].height = 32
     put(ws, last_row + 4, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
@@ -390,7 +396,7 @@ def priority_notes(data):
 
 
 def verify(data, path):
-    """Problems with a finished file: missing tabs, or fewer rows than the findings."""
+    """Problems with a finished file: missing tabs, fewer rows than the findings, or changed Done boxes."""
     try:
         wb = load_workbook(path)
     except Exception as e:
@@ -405,6 +411,8 @@ def verify(data, path):
             got = sum(1 for r in range(HEADER + 1, wb[tab].max_row + 1) if wb[tab].cell(r, col).value)
             if got != n:
                 bad.append(f"{tab}: {got} rows in the file, {n} in the findings")
+            if any(wb[tab].cell(r, 1).value not in (OPEN, DONE) for r in range(HEADER + 1, HEADER + 1 + got)):
+                bad.append(f"{tab}: the Done boxes were changed, so ticking items won't update the scores")
     if "Scorecard" in wb.sheetnames and wb["Scorecard"]["B4"].value in (None, ""):
         bad.append("the Scorecard has no overall score")
     return bad
@@ -426,7 +434,7 @@ def build(data, out, blank):
     for r, s in enumerate(steps, HEADER + 1):
         if s["Details tab"]:
             c = ws.cell(r, 6)
-            c.hyperlink = f"#'{s['Details tab']}'!A1"
+            link_to_tab(c, s["Details tab"])
             c.font = Font(name=FONT, size=11, color="0B5CAD", underline="single")
         ws.cell(r, 2).alignment = Alignment(horizontal="center", vertical="top")
     total = 0
