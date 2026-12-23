@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The accessibility checks mention Google Lighthouse: what it is, how to use it for live pages, and its limits, with links to Google's overview and scoring pages.
+
 ## 1.0.2 (2026-12-21)
 
 - One file-name pattern for every audit: `<Site> site cleanup audit YYYY-MM-DD.xlsx`, with the site and the day it ran. The first audit had no date and re-checks had only the month, so two runs in one month got the same name. Progress reports follow suit: `<Site> site progress report YYYY-MM-DD.docx`. Existing files keep their names.

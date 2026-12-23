@@ -26,6 +26,7 @@ Do only the areas in scope.
 **Accessibility.**
 - In content (script): missing or blank alt text, linked images with no description, heading order, vague or raw-address links, tables without headers, frames without titles.
 - On live pages: unnamed buttons and links, unlabeled form fields, contrast, keyboard menus and skip link, overlapping text, phone width. Check the home page and one page of each main type.
+- Google Lighthouse helps here: an automated, open-source checker in Chrome DevTools and behind PageSpeed Insights that scores one page at a time for performance, accessibility, best practices and SEO ([overview](https://developer.chrome.com/docs/lighthouse/overview)). Run its accessibility audit on the home page and the main page types, or every page on a small site, and record each page's score and the problems it names. Explain its limits to the owner: each check is pass or fail, so one pale word costs as much as a page of them; it doesn't always say which element failed; and it leaves out manual checks such as tab order and focus traps ([how the score works](https://developer.chrome.com/docs/lighthouse/accessibility/scoring)). A score of 100 means no automated check failed, not that the page is accessible, so still do the keyboard and phone-width checks by hand.
 - List what was not tested (screen reader, checkout, forms, PDFs, captions).
 
 **Security and server** (read-only).
