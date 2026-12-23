@@ -32,7 +32,7 @@ If your sidebar still shows **Customize**, go to **Customize > Skills**, click *
 
 **Microsoft 365 Copilot Chat** (testing; this is the Copilot in Microsoft 365, not GitHub Copilot; needs a Microsoft Copilot Premium license): download `wordpress-site-cleanup-audit-m365-copilot.zip` instead. It has `SKILL.md` at the top level, which Microsoft requires. In Microsoft 365 Copilot, select **Plugins > Add > Upload** and choose the ZIP. See Microsoft's [Build skills for Microsoft 365 Copilot Chat](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills).
 
-**GitHub Copilot** (testing; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wordpress-site-cleanup-audit-claude.zip` into your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wordpress-site-cleanup-audit/SKILL.md`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wordpress-site-cleanup-audit`. To call it directly, start your prompt with `/wordpress-site-cleanup-audit`. Install Python 3 and `pip install openpyxl` first. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
+**GitHub Copilot** (testing; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wordpress-site-cleanup-audit-claude.zip` into your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wordpress-site-cleanup-audit/SKILL.md`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wordpress-site-cleanup-audit`. To call it directly, start your prompt with `/wordpress-site-cleanup-audit`. Install Python 3 first; the ZIP includes openpyxl. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
 
 **OpenAI (ChatGPT desktop, Codex):** supports the same Agent Skills format, but the skill has not been tested there yet.
 
@@ -69,7 +69,7 @@ wordpress-site-cleanup-audit/
 │   └── audit-template.xlsx  blank spreadsheet
 ├── references/              detail loaded only when needed: checks, scorecard rules,
 │                            monthly re-check, progress report, fixing, recording fixes
-└── scripts/                 Python 3, standard library plus openpyxl
+└── scripts/                 Python 3, standard library plus openpyxl (bundled in the release ZIPs)
     ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
     ├── build_workbook.py    builds the spreadsheet and Scorecard
     ├── update_workbook.py   merges a monthly re-check into last month's file

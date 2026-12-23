@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 (2026-12-23)
+
+Fixes from the first test in Microsoft 365 Copilot Chat (#1).
+
+- **Ask first** (#27): a rule at the top of the instructions says to show the first-run note and ask the questions before reading an export or running anything, and that an attached export isn't a go-ahead. The first-run note keeps all five points. A first run is one with no earlier audit attached, mentioned or found in a connected drive. "Where should the spreadsheet go?" is now asked up front, files are saved once, and numbered copies (" 1", " 2") are never made.
+- **Spreadsheets that update in Copilot** (#28): the release ZIPs include openpyxl 3.1.5 and et_xmlfile 2.0.0 (pure Python, MIT; notices in `scripts/vendor/licenses`), used only when openpyxl isn't installed. Spreadsheets ask Excel to work the formulas out on opening, so the Scorecard shows grades even where the file couldn't be recalculated. If a spreadsheet still has to be built by hand, its Scorecard says the grades are fixed as of that date.
+
 ## 1.1.0 (2026-12-23)
 
 - **Converting older spreadsheets** (#12): `convert_workbook.py` turns a spreadsheet made by an earlier version into the current layout, keeping ticks, owners, dates, Summary steps, Archive and History. It adds kinds, marks notes as Info on request, and moves "Not yet checked" rows to What was checked. The re-check script, progress report and fix recording now point to it instead of failing.
