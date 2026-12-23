@@ -25,7 +25,7 @@ from datetime import date, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workbook import DONE, HEADER, PRIORITIES, TABS  # noqa: E402
 from scoring import VERSION, summarize  # noqa: E402
-from update_workbook import older_layout, scorecard_status  # noqa: E402
+from update_workbook import earlier_version, older_layout, rows_any, scorecard_status  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
 
@@ -57,6 +57,32 @@ def rows(ws):
         rec = dict(zip(names, line))
         if rec.get("Item") or rec.get("What to do") or rec.get("Date"):
             yield rec
+
+
+def shown_score(path):
+    """The overall score and grade the spreadsheet itself shows (its last calculated values), if any."""
+    try:
+        ws = load_workbook(path, data_only=True, read_only=True)["Scorecard"]
+    except Exception:
+        return None, None
+    found = {}
+    for label, value in ws.iter_rows(min_row=1, max_row=20, max_col=2, values_only=True):
+        if label in ("Overall score", "Grade") and label not in found:
+            found[label] = value
+    score = found.get("Overall score")
+    return (score if isinstance(score, (int, float)) else None), found.get("Grade")
+
+
+def score_note(shown, grade, current):
+    """One plain line when the spreadsheet shows a different score from today's rules, else ''."""
+    if shown is None or round(shown) == current["score"]:
+        return ""
+    why = (f"capped at {current['score']} while {current['urgent']} urgent security, money or privacy "
+           f"problems are open" if current["capped"] else "worked out with the current rules")
+    return (f"The spreadsheet shows {round(shown)} ({grade}). This report uses {current['score']} "
+            f"({current['grade']}): {why}. The difference means the spreadsheet was last calculated before "
+            f"recent ticks, or was made by an earlier version of the skill; opening it in Excel, or "
+            f"converting it with convert_workbook.py, brings the two into line.")
 
 
 def main():
@@ -127,6 +153,8 @@ def main():
     order = {"public": 0, "admin": 1, "file": 2}
     changed_pages = sorted(pages.values(), key=lambda p: (order[p["kind"]], p["item"] or ""))
     current = summarize(tab_rows, status, archive)
+    shown, shown_grade = shown_score(a.workbook)
+    note = score_note(shown, shown_grade, current)
     now, overall = current["grades"], current["score"]
     history = []
     if "History" in wb.sheetnames:
@@ -140,6 +168,12 @@ def main():
         base = before[-1] if before else base
 
     steps = [r for r in rows(wb["Summary"])] if "Summary" in wb.sheetnames else []
+    lighthouse = []
+    if "Page scores" in wb.sheetnames:
+        lighthouse = [{"page": r.get("Page"), "link": r.get("Link"), "score": r.get("Score"),
+                       "date": day(r.get("Date checked")), "issues": r.get("Main issues")}
+                      for r in rows_any(wb["Page scores"]) if isinstance(r.get("Score"), (int, float))]
+    scores = sorted(p["score"] for p in lighthouse)
     by_area = defaultdict(lambda: Counter())
     for f in fixed:
         by_area[f["area"]][f["priority"]] += 1
@@ -150,6 +184,9 @@ def main():
         "period_start": a.since or (history[0]["Date"] if history else ""),
         "score_now": overall, "grade_now": current["grade"], "capped": current["capped"],
         "urgent_open_now": current["urgent"],
+        "spreadsheet_shows": {"score": shown, "grade": shown_grade},
+        "score_note": note,
+        "made_by_earlier_version": earlier_version(wb),
         "work_done_percent": current["work_done"],
         "high_priority_fixed": {"fixed": current["high_fixed"], "of": current["high_total"]},
         "baseline": base,
@@ -172,12 +209,21 @@ def main():
         "summary_steps": {"done": sum(1 for s in steps if s.get("Done") == DONE), "total": len(steps),
                           "next": [s.get("What to do") for s in steps if s.get("Done") != DONE][:5]},
         "not_checked": [t for t in TABS if t not in checked],
+        "lighthouse": {"pages": len(scores),
+                       "median": (scores[len(scores) // 2] if len(scores) % 2 else
+                                  (scores[len(scores) // 2 - 1] + scores[len(scores) // 2]) / 2) if scores else None,
+                       "lowest": scores[0] if scores else None,
+                       "below_90": [p for p in lighthouse if p["score"] < 90]},
     }
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False, default=str)
     b = out["baseline"] or {}
     print(f"{site}: score now {overall} ({out['grade_now']}){' (capped)' if current['capped'] else ''}; "
           f"at {b.get('Date', 'baseline')}: {b.get('Overall', 'n/a')} ({b.get('Grade', '')})")
+    if note:
+        print("SCORES DIFFER: " + note)
+    if earlier_version(wb):
+        print("Made by an earlier version of the skill: suggest converting it with convert_workbook.py.")
     print(f"work done: {current['work_done']}%; high-priority problems fixed: {current['high_fixed']} of "
           f"{current['high_total']}; urgent security, money or privacy problems open: {current['urgent']}")
     print(f"fixed in period: {len(fixed)} {out['fixed_by_priority']}; undated left out: {undated}")

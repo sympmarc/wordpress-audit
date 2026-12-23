@@ -80,6 +80,21 @@ def older_layout(wb):
     return False
 
 
+def rows_any(ws):
+    names = [c.value for c in ws[HEADER]]
+    for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
+        if any(v not in (None, "") for v in line):
+            yield dict(zip(names, line))
+
+
+def earlier_version(wb):
+    """True for current-layout spreadsheets made before kinds and the urgent-problem cap (convert_workbook.py)."""
+    for t in TABS:
+        if t in wb.sheetnames and "Kind" not in [c.value for c in wb[t][HEADER]]:
+            return True
+    return not any(r[0] == "Capped" for r in wb["Scorecard"].iter_rows(max_col=1, values_only=True))
+
+
 def main():
     if len(sys.argv) != 6 or sys.argv[4] != "--resolved" or sys.argv[5] not in ("archive", "purge", "keep"):
         sys.exit(__doc__)
@@ -88,8 +103,12 @@ def main():
     wb = load_workbook(old_path)
     if older_layout(wb):
         sys.exit("This spreadsheet uses an older layout (no Scorecard, or tabs without Priority and Item columns), "
-                 "so it can't be merged automatically. Convert it first: see 'Older spreadsheets' in the skill's "
-                 "monthly re-check section.")
+                 "so it can't be merged automatically. Convert it by hand first: see 'Older spreadsheets' in "
+                 "references/monthly-recheck.md.")
+    if earlier_version(wb):
+        sys.exit("This spreadsheet was made by an earlier version of the skill (no Kind column or no score cap). "
+                 "Convert it first with convert_workbook.py, build it with build_workbook.py, then merge into "
+                 "that: see 'Older spreadsheets' in references/monthly-recheck.md.")
     with open(new_path, encoding="utf-8") as f:
         new = json.load(f)
     tabs = new.setdefault("tabs", {})
@@ -98,7 +117,7 @@ def main():
     old_status = scorecard_status(wb)
     old_rows = {t: [] for t in TABS}
     for ws in wb.worksheets:
-        if ws.title in ("Summary", "What was checked", "Scorecard", "History"):
+        if ws.title in ("Summary", "What was checked", "Scorecard", "History", "Page scores"):
             continue
         if ws.title == "Archive":
             for r in rows(ws):
@@ -207,6 +226,18 @@ def main():
         history.append({"date": prev.get("_overall_date"), "overall": last["score"], "grade": last["grade"],
                         "urgent": last["urgent"], "work_done": last["work_done"], **last["grades"]})
     new["history"] = history
+    # Lighthouse page scores: keep earlier pages, and let this check's results replace them page by page.
+    pages = {}
+    if "Page scores" in wb.sheetnames:
+        for r in rows_any(wb["Page scores"]):
+            if r.get("Page") and isinstance(r.get("Score"), (int, float)):
+                pages[r.get("Link") or r["Page"]] = {"page": r["Page"], "link": r.get("Link") or "",
+                                                     "score": r["Score"], "date": day(r.get("Date checked")),
+                                                     "issues": r.get("Main issues") or ""}
+    for s in new.get("lighthouse") or []:
+        pages[s.get("link") or s["page"]] = s
+    if pages:
+        new["lighthouse"] = list(pages.values())
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(new, f, indent=1, ensure_ascii=False)
     for k, v in count.items():

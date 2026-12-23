@@ -9,3 +9,5 @@ The first tab is a **Scorecard** (rules in `scripts/scoring.py`, explained on th
 - It also shows how many areas and checks were covered, the open problems, and the urgent count. After a monthly re-check it shows last month's grades.
 
 Everything is a formula, so grades and work done update as the owner ticks items Done. Do not describe the grade as a security rating or a guarantee: it only reflects what was checked.
+
+**Page scores.** If Lighthouse accessibility scores were recorded, a Page scores tab lists each live page's score, and the Scorecard shows the median and lowest under the area table. Lighthouse scores each page with automated pass-or-fail checks; the Accessibility grade counts open problems across the site, including low-priority ones on pages waiting to be unpublished. So a site can have high page scores and a low Accessibility grade. Neither is a compliance review.

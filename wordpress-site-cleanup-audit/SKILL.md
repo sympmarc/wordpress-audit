@@ -7,12 +7,12 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.0.2** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
+**Version 1.1.0** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
 
 **Check for a newer version at the start of every run**, before the questions:
 - Run `python3 -I scripts/check_version.py`. It prints "up to date", "update available" or "could not check".
 - If the script can't reach the internet, fetch https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest with a web tool if you have one and compare its `tag_name` with this version.
-- If neither works (Microsoft 365 Copilot Chat scripts have no network, for example), carry on without mentioning it.
+- If neither works (Microsoft 365 Copilot Chat scripts have no network, for example), say once per conversation, in one line, which version this is and that new versions are posted at https://github.com/sympmarc/wordpress-audit/releases/latest.
 - If a newer version exists, say so in one or two lines: this version, the new one, and https://github.com/sympmarc/wordpress-audit/releases/latest, where the release notes say what changed and the README says how to install it in each assistant. Ask whether to update first or carry on with this version. Never download or install it yourself.
 
 The result is one spreadsheet that a site owner can work through.
@@ -25,7 +25,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit spreadsheet with a Scorecard tab is attached or mentioned, and nothing in the conversation or memory shows they have used it before), open with this note before any questions, in your own words and briefly:
 
-> This audit skill (version 1.0.2) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.1.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -43,6 +43,7 @@ Ask before doing anything else. Use a multiple-choice question tool if there is 
    - Specific areas only
    - Monthly re-check: update an earlier audit spreadsheet
    - Work through fixes from an earlier audit
+   - Record fixes already made (in another chat, by staff or by the host)
    - Progress report: what has improved, written for people who aren't technical
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
 3. **Is this assistant connected to the site?** Check the tools available in this session before asking, and say which you found.
@@ -57,9 +58,10 @@ Get the site address too, and confirm it is the live site, not staging.
 
 **Second round (only what applies)**
 - *Specific areas:* which ones? Unlinked pages, broken links, drafts, users, plugins, store, media, accessibility, security and server.
-- *Monthly re-check:* ask for the latest audit spreadsheet and a fresh export, and whether resolved items should go to an Archive tab (default), be deleted, or stay on their tab ticked. Then read `references/monthly-recheck.md`.
+- *Monthly re-check:* ask for the latest audit spreadsheet (or the folder of them) and a fresh export, and whether resolved items should go to an Archive tab (default), be deleted, or stay on their tab ticked. Then read `references/monthly-recheck.md`.
 - *Working through fixes:* ask for that spreadsheet, and whether to start at the top or with particular steps. Then read `references/fixing.md`.
 - *Progress report:* read `references/progress-report.md`. It needs only the latest spreadsheet, not a new audit.
+- *Recording fixes:* read `references/record-fixes.md`.
 - *Site has a store, donations or bookings:* should these be checked? It means reading order data, reported as totals only.
 - Is anything off limits, or known to be odd on purpose (hidden pages, old event pages kept for the record)?
 - Who will do the work? Use the names for the Owner column.
@@ -140,6 +142,7 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `area_status`: for each tab, Checked, Partly checked, Not checked or Not applicable. Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. Set this honestly: an area with no rows because it was not checked must not get an A.
 - **A check you could not do is not a row.** "Security scan: not checked" belongs in `coverage` with status Not checked, not as a High row. The Scorecard shows how many checks were not done beside the grade.
 - `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable) and `note`.
+- `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
 
 ```
 python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
@@ -149,9 +152,9 @@ python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site c
 - `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time. Use only letters, digits, spaces and `. _ -`.
 - The date is the day the audit was run, in the owner's time zone.
 - Save it in the same folder as earlier audits. A second run on the same day replaces that day's file; its ticks and notes come across in the merge. Never overwrite a file from another day.
-- Older files keep their names. Recognize them by content (a Scorecard or Summary tab), not by name.
+- Older files keep their names. To pick the file to work from, compare them by content with `find_audits.py` (see `references/monthly-recheck.md`), never by name.
 
-**Then recalculate the file before sending it.** openpyxl saves formulas without their results, so phone previews, file cards and some viewers show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice, keeping the output in a separate folder, and send the recalculated copy:
+**Then recalculate the file before sending it.** openpyxl saves formulas without results, so previews show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice into a separate folder, and send that copy:
 
 ```
 soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup audit YYYY-MM-DD.xlsx"
@@ -179,8 +182,8 @@ The script's priorities are starting points. Change them to fit this site.
 - Confirm the file you send is the recalculated copy, so the Scorecard shows numbers rather than zeros.
 - Tell the user the overall grade (and whether it is capped, and why), the weakest areas, and the work done so far, then the top three things to do, what was corrected in this review, and what remains untested.
 - Ask which step they want to start with, if they wanted help fixing things.
-- **Suggest checking the site monthly.** Sites drift: plugins go out of date, links break, new pages go up unlinked. Offer to re-run the audit next month and update this spreadsheet rather than start over (`references/monthly-recheck.md`). If scheduling tools are available, offer a monthly reminder or scheduled task. Explain that a fresh export is needed each time, so an unattended run can only redo the checks that use connected tools, and that the export-based checks wait for the owner.
-- **Also suggest running it sooner after a big change**, on top of the monthly check: a PHP or WordPress upgrade, a redesign, a move to a new host, or several plugins added or removed; a security scare or edits nobody recognizes; before a launch, fundraising drive or event that brings more visitors. On a busy store, failed orders and coupons can be checked weekly while the rest stays monthly. Explain that more frequent full runs rarely help a small site: little changes in a week, fixes take time, each run costs usage and a fresh export, and urgent problems such as downtime or malware need the host's or Jetpack's monitoring rather than an audit.
+- **Exports with personal data:** list any the audit used (orders, form entries, comments, users, database dumps) and where they are, and suggest deleting them or moving them somewhere restricted now. Never delete them yourself.
+- **Suggest checking the site monthly,** and sooner after a big change (see `references/monthly-recheck.md` for when and why). Offer to set a reminder for the next re-check about a month out, with whatever this assistant has (reminders, calendar, a scheduled task), naming the spreadsheet to start from. Create it only if they say yes. A fresh export is needed each time, so an unattended run can only redo checks that use connected tools.
 
 ## 7. Other tasks
 
@@ -188,3 +191,5 @@ Read the matching file before starting:
 - **Monthly re-check** (update last month's spreadsheet): `references/monthly-recheck.md`
 - **Progress report** for people who aren't technical: `references/progress-report.md`
 - **Fixing things** with the owner's approval: `references/fixing.md`
+- **Recording fixes** made elsewhere: `references/record-fixes.md`
+- **Which spreadsheet to start from**, when there are several: `references/monthly-recheck.md`
