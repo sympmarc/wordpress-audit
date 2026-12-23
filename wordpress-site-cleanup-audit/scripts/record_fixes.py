@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting
+# SPDX-License-Identifier: MIT
+"""Record fixes the owner made elsewhere (another chat, staff, a host) in the audit spreadsheet.
+
+Step 1, list what is still open, to match against what the owner says was fixed:
+  python3 -I record_fixes.py list "<Site> site cleanup audit YYYY-MM-DD.xlsx" [--search "words"]
+
+Step 2, after the owner approves the matches, tick them:
+  python3 -I record_fixes.py apply "<Site> ... .xlsx" fixes.json "<Site> ... .xlsx"
+
+fixes.json is a list of {"tab": "Store and media", "row": 7, "date": "YYYY-MM-DD",
+"owner": "optional", "note": "optional"}, using the tab and row numbers that "list" printed.
+For Summary steps use "tab": "Summary". The note goes in the Notes column of Summary steps
+and is added to Evidence on detail rows. Rows already ticked are left alone. Nothing else
+in the file changes. Recalculate the saved file (SKILL.md, section 5) so the Scorecard
+shows the new grades. Needs openpyxl.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import date
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_workbook import DONE, HEADER, OPEN  # noqa: E402
+from scoring import TABS  # noqa: E402
+from update_workbook import earlier_version, older_layout  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+
+SHEETS = ["Summary"] + TABS
+
+
+def columns(ws):
+    return {c.value: c.column for c in ws[HEADER] if c.value}
+
+
+def open_rows(wb, search=""):
+    words = [w for w in re.split(r"\s+", search.lower()) if w]
+    for tab in SHEETS:
+        if tab not in wb.sheetnames:
+            continue
+        ws, col = wb[tab], columns(wb[tab])
+        title = "What to do" if tab == "Summary" else "Item"
+        for r in range(HEADER + 1, ws.max_row + 1):
+            text = ws.cell(r, col[title]).value
+            if not text or ws.cell(r, col["Done"]).value == DONE:
+                continue
+            rec = {"tab": tab, "row": r, "priority": ws.cell(r, col["Priority"]).value, "text": str(text)}
+            if tab != "Summary":
+                rec["problem"] = str(ws.cell(r, col["Problem"]).value or "")[:160]
+                rec["link"] = ws.cell(r, col["Link"]).value or ""
+            if tab == "Unused media":
+                continue  # hundreds of rows; tick those with a fresh export instead
+            blob = " ".join(str(v) for v in rec.values()).lower()
+            if all(w in blob for w in words):
+                yield rec
+
+
+def apply(wb, fixes):
+    done, skipped = [], []
+    for f in fixes:
+        tab, r = f.get("tab"), f.get("row")
+        if tab not in SHEETS or tab not in wb.sheetnames or not isinstance(r, int) or r <= HEADER:
+            skipped.append(f"{tab} row {r}: no such tab or row")
+            continue
+        ws, col = wb[tab], columns(wb[tab])
+        if ws.cell(r, col["Done"]).value == DONE:
+            skipped.append(f"{tab} row {r}: already ticked")
+            continue
+        if ws.cell(r, col["Done"]).value != OPEN:
+            skipped.append(f"{tab} row {r}: not a finding")
+            continue
+        when = f.get("date") or date.today().isoformat()
+        if not re.match(r"\d{4}-\d{2}-\d{2}$", when):
+            skipped.append(f"{tab} row {r}: date must be YYYY-MM-DD")
+            continue
+        ws.cell(r, col["Done"]).value = DONE
+        ws.cell(r, col["Date fixed"]).value = when
+        if f.get("owner") and "Owner" in col:
+            ws.cell(r, col["Owner"]).value = f["owner"]
+        if f.get("note"):
+            target = col.get("Notes") or col.get("Evidence")
+            old = str(ws.cell(r, target).value or "").strip()
+            ws.cell(r, target).value = (old + " " if old and old != "-" else "") + f"Fixed {when}: {f['note']}"
+        title = "What to do" if tab == "Summary" else "Item"
+        done.append(f"{tab} row {r}: {ws.cell(r, col[title]).value}")
+    return done, skipped
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    ls = sub.add_parser("list")
+    ls.add_argument("workbook")
+    ls.add_argument("--search", default="")
+    ap_ = sub.add_parser("apply")
+    ap_.add_argument("workbook")
+    ap_.add_argument("fixes")
+    ap_.add_argument("out")
+    a = ap.parse_args()
+    wb = load_workbook(a.workbook)
+    if older_layout(wb) or earlier_version(wb):
+        sys.exit("This spreadsheet was made by an earlier version of the skill. Convert it first: see "
+                 "'Older spreadsheets' in references/monthly-recheck.md.")
+    if a.cmd == "list":
+        found = list(open_rows(wb, a.search))
+        for rec in found:
+            print(json.dumps(rec, ensure_ascii=False))
+        print(f"{len(found)} open rows" + (f" matching '{a.search}'" if a.search else ""), file=sys.stderr)
+        return
+    with open(a.fixes, encoding="utf-8") as f:
+        fixes = json.load(f)
+    done, skipped = apply(wb, fixes)
+    if done:
+        wb.save(a.out)
+    print(f"Ticked {len(done)}:")
+    for line in done:
+        print(f"  - {line}")
+    if skipped:
+        print(f"Skipped {len(skipped)}:")
+        for line in skipped:
+            print(f"  - {line}")
+    if done:
+        print(f"Saved {a.out}. Recalculate it so the Scorecard shows the new grades.")
+
+
+if __name__ == "__main__":
+    main()

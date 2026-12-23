@@ -8,11 +8,13 @@ Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.
 
 ## What it does
 
-- **Asks first.** What you want (full audit, quick check, specific areas, monthly re-check, fixes or a progress report), what prompted it, what access you can give, and what should happen afterwards.
+- **Asks first.** What you want (full audit, quick check, specific areas, monthly re-check, fixes, recording fixes made elsewhere, or a progress report), what prompted it, what access you can give, and what should happen afterwards.
 - **Checks the site.** Unlinked pages, broken links, drafts and private items, user accounts, plugins, store and coupons, media, accessibility, security and server health, plus domain, legal pages and other housekeeping.
 - **Builds a spreadsheet.** A Scorecard first, then a Summary of numbered steps in priority order, then a tab for each area, with checkboxes, owners and dates.
 - **Grades fairly.** Each area is graded by its worst open problems, counting each kind of problem once, however many pages it affects. The overall grade is weighted towards security and money, and it is held down while urgent problems are open. A separate "work done" figure shows progress as items are ticked.
-- **Keeps going.** Monthly re-checks merge new findings into the latest file, keep your ticks and notes, and archive what was fixed. Each run is saved as `<Site> site cleanup audit YYYY-MM-DD.xlsx`.
+- **Keeps going.** Monthly re-checks merge new findings into the latest file, keep your ticks and notes, and archive what was fixed. Each run is saved as `<Site> site cleanup audit YYYY-MM-DD.xlsx`. With several copies around, it works out which is latest from what's inside them. Spreadsheets from earlier versions are converted, keeping your ticks and notes.
+- **Records fixes made elsewhere.** Tell it what was fixed in another chat, by staff or by your host; it finds the matching rows and ticks them once you agree.
+- **Shows page scores.** Optional Google Lighthouse accessibility scores for live pages, on their own tab, with the median and lowest beside the grades.
 - **Reports.** Plain-language progress reports for a board, staff, volunteers or funders, with links to the pages that changed and nothing that would be unsafe to forward.
 - **Stays read-only.** It changes nothing on the site without your approval of each specific change.
 
@@ -66,12 +68,15 @@ wordpress-site-cleanup-audit/
 ├── assets/
 │   └── audit-template.xlsx  blank spreadsheet
 ├── references/              detail loaded only when needed: checks, scorecard rules,
-│                            monthly re-check, progress report, fixing
+│                            monthly re-check, progress report, fixing, recording fixes
 └── scripts/                 Python 3, standard library plus openpyxl
     ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
     ├── build_workbook.py    builds the spreadsheet and Scorecard
     ├── update_workbook.py   merges a monthly re-check into last month's file
     ├── progress_report.py   gathers the facts for a progress report
+    ├── convert_workbook.py  converts spreadsheets made by earlier versions
+    ├── find_audits.py       compares audit spreadsheets to find the latest
+    ├── record_fixes.py      ticks off fixes made elsewhere
     ├── check_version.py     checks GitHub for a newer release
     └── scoring.py           grading rules shared by the scripts
 ```

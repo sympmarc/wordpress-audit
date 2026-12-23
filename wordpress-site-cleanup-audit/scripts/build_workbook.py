@@ -29,6 +29,8 @@ from openpyxl.worksheet.datavalidation import DataValidation
 COLUMNS = [("Done", 7), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
            ("Suggested fix", 42), ("Evidence", 42), ("Owner", 16), ("Date fixed", 13),
            ("First found", 13), ("Kind", 26)]
+PAGE_SCORES = [("Page", 34), ("Link", 44), ("Score", 8), ("Date checked", 13), ("Main issues", 60)]
+PAGE_SCORES_TAB = "Page scores"
 HELPERS = ["Counted", "Weight"]  # hidden formula columns L and M on each detail tab
 ARCHIVE = [("Original tab", 18), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
            ("Evidence", 42), ("Owner", 16), ("First found", 13), ("Date fixed", 13),
@@ -240,6 +242,15 @@ def scorecard(wb, data, site, when, blank):
     put(ws, last_row + 2, 1, note, color="5A6570")
     ws.merge_cells(start_row=last_row + 2, start_column=1, end_row=last_row + 2, end_column=9)
     ws.row_dimensions[last_row + 2].height = 110
+    if data.get("lighthouse"):
+        col = f"'{PAGE_SCORES_TAB}'!$C${HEADER + 1}:$C${HEADER + len(data['lighthouse'])}"
+        c = put(ws, last_row + 3, 1, None, color="5A6570")
+        c.value = (f'="Lighthouse accessibility for live pages: median "&MEDIAN({col})&", lowest "&MIN({col})'
+                   f'&" ("&COUNT({col})&" pages, see Page scores). Lighthouse scores each page with automated '
+                   f'checks; the Accessibility grade counts open problems, so the two can differ."')
+        c.hyperlink = f"#'{PAGE_SCORES_TAB}'!A1"
+        ws.merge_cells(start_row=last_row + 3, start_column=1, end_row=last_row + 3, end_column=9)
+        ws.row_dimensions[last_row + 3].height = 32
     put(ws, last_row + 4, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
     ws.sheet_view.showGridLines = False
     ws.page_setup.orientation = "landscape"
@@ -307,6 +318,11 @@ def check(data):
     for tab, st in data.get("area_status", {}).items():
         if tab not in TABS or st not in STATUSES:
             bad.append(f"area_status '{tab}': use a tab name and one of {', '.join(STATUSES)}")
+    for n, s in enumerate(data.get("lighthouse") or [], 1):
+        if not str(s.get("page") or "").strip():
+            bad.append(f"lighthouse row {n}: 'page' is empty")
+        if not isinstance(s.get("score"), (int, float)) or not 0 <= s["score"] <= 100:
+            bad.append(f"lighthouse row {n}: 'score' must be a number from 0 to 100")
     if not data.get("summary"):
         bad.append("summary is empty: add the numbered steps")
     if not data.get("coverage"):
@@ -348,6 +364,17 @@ def build(data, out, blank):
         total += len(rows)
         if not blank:
             print(f"{tab}: {len(rows)} rows")
+    pages = data.get("lighthouse") or []
+    if pages:
+        prow = [{"Page": s["page"], "Link": s.get("link", ""), "Score": s["score"],
+                 "Date checked": s.get("date", when), "Main issues": s.get("issues", "")}
+                for s in sorted(pages, key=lambda s: (s["score"], s["page"]))]
+        ws = sheet(wb, PAGE_SCORES_TAB, PAGE_SCORES, prow, "Page scores (Google Lighthouse accessibility)",
+                   "Each live page's Lighthouse accessibility score (0-100, automated checks only). "
+                   "The Accessibility grade counts open problems instead, so the two can differ.", 10)
+        for r in range(HEADER + 1, HEADER + len(prow) + 1):
+            ws.cell(r, 3).alignment = Alignment(horizontal="center", vertical="top")
+        wb.move_sheet(ws, offset=wb.sheetnames.index("Accessibility") + 1 - wb.sheetnames.index(PAGE_SCORES_TAB))
     cov = [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
            for c in data.get("coverage", [])]
     sheet(wb, "What was checked", COVERAGE, cov, "What was checked", "Anything not listed here was not checked.", 30)

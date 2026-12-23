@@ -12,13 +12,17 @@ A short report that people who aren't technical can read: what has improved, wha
 4. Should it say what is needed from the readers, such as a decision, budget or volunteer time? [yes, if anything is]
 5. Should it credit the people who did the work? Use the Owner column only with permission.
 
-**Gather the facts.** Use the latest spreadsheet, with this month's ticks:
+**Gather the facts.** Use the latest spreadsheet, with this month's ticks. If there are several, pick it as in `monthly-recheck.md` (Which spreadsheet to start from).
 
 ```
 python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD]
 ```
 
 It gives the overall score and grade now (from today's ticks, and whether it is capped), work done, high-priority problems fixed out of those found, the grade at the start of the period, each area's grade then and now, the history of checks, every fix in the period, the open high-priority items, and the next Summary steps. Only checks scored with the current rules are compared (`checks_with_earlier_scoring` says how many older ones were left out). With fewer than two such checks, lead with work done and fixes rather than a trend. If `fixed_without_date_left_out` is not zero, say that some fixes had no date and were left out of the period.
+
+If `lighthouse.pages` is not zero, give the median and lowest page score in one line, and explain that Lighthouse scores each live page with automated checks while the Accessibility grade counts open problems, so the two can differ.
+
+Use `score_now` as the one score in the report. If `score_note` is not empty, the spreadsheet itself shows a different number (`spreadsheet_shows`): say so in one plain sentence based on the note, so a reader who opens the spreadsheet isn't confused, and suggest converting older spreadsheets (see `monthly-recheck.md`).
 
 **Write it for the reader.**
 - Open with one or two sentences: how much of the work is done, how many urgent problems were fixed, and the grade now. For example: "Since September, just over half of the work the audit found is done, including 9 of the 12 most urgent problems. The site's grade is a C, held there until the last two urgent problems are fixed."

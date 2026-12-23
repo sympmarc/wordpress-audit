@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-23)
 
-- The accessibility checks mention Google Lighthouse: what it is, how to use it for live pages, and its limits, with links to Google's overview and scoring pages.
+- **Converting older spreadsheets** (#12): `convert_workbook.py` turns a spreadsheet made by an earlier version into the current layout, keeping ticks, owners, dates, Summary steps, Archive and History. It adds kinds, marks notes as Info on request, and moves "Not yet checked" rows to What was checked. The re-check script, progress report and fix recording now point to it instead of failing.
+- **Finding the latest spreadsheet** (#11): `find_audits.py` compares audit files by the site, date and ticks inside them, says which to work from, and warns about duplicates, an older copy with more ticks, and mistyped names such as `.xlsx.xlsx`. It never renames or deletes anything.
+- **Recording fixes made elsewhere** (#13): a new task in the first question. `record_fixes.py` lists open rows to match against what the owner says, then ticks only the approved ones with the date fixed and a note.
+- **Lighthouse page scores** (#17, #18): the accessibility checks explain Google Lighthouse and its limits. Scores recorded under `lighthouse` go on a Page scores tab after Accessibility, with the median and lowest on the Scorecard and in progress reports. Re-checks keep earlier pages and replace those checked again.
+- **Progress report scores** (#16): when the spreadsheet itself shows a different score from the report (it was made by an earlier version, or not recalculated since recent ticks), the report says so in one plain line instead of leaving readers with two numbers.
+- **Exports with personal data** (#19): at the end of an audit, the skill lists the exports it used that may hold personal data and suggests deleting them or moving them somewhere restricted.
+- **Reminder for the next re-check** (#20): the skill offers to set one, with whatever the assistant has, only with the owner's yes. The advice on re-checking sooner after big changes moved to `references/monthly-recheck.md`.
+- **Update notice without a check** (#14): where the update check can't run (Microsoft 365 Copilot Chat), the skill says once which version this is and where new versions are posted.
 
 ## 1.0.2 (2026-12-21)
 

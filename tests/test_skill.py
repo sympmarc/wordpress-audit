@@ -218,6 +218,143 @@ def test_older_layout_is_refused(tmp_path, findings):
     assert p.returncode and "older layout" in (p.stdout + p.stderr)
 
 
+def earlier_version_workbook(findings, tmp_path):
+    """A spreadsheet like those made before 1.0.0: no Kind column, no score cap, a "Not yet checked" row."""
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    built = tmp_path / "built.xlsx"
+    run("build_workbook.py", f, built)
+    wb = load_workbook(built)
+    for t in ("Accessibility", "Unlinked pages", "Broken links", "Drafts and private", "User accounts", "Plugins",
+              "Store and media", "Unused media", "Security and server", "Other checks"):
+        ws = wb[t]
+        ws.delete_cols(11, 3)  # Kind and the hidden helpers
+    ws = wb["Accessibility"]
+    ws.append([None, "Medium", "Not yet checked: a pass with a screen reader", None, "-"])
+    ws = wb["Store and media"]
+    ws.cell(5, 1).value = DONE
+    ws.cell(5, 8).value = "Pat"
+    for row in wb["Scorecard"].iter_rows(max_col=1):
+        if row[0].value == "Capped":
+            row[0].value = None
+    old = tmp_path / "old.xlsx"
+    wb.save(old)
+    return old, wb["Store and media"].cell(5, 3).value
+
+
+def test_convert_earlier_version(findings, tmp_path):
+    old, ticked_item = earlier_version_workbook(findings, tmp_path)
+    p = run("update_workbook.py", old, tmp_path / "x.json", tmp_path / "m.json", "--resolved", "archive", check=False)
+    assert p.returncode and "convert_workbook.py" in (p.stdout + p.stderr)
+    conv = tmp_path / "conv.json"
+    out = run("convert_workbook.py", old, conv, "--date", "2026-12-21", "--info", "Unused upload").stdout
+    data = json.loads(conv.read_text())
+    assert "moved to What was checked: 1" in out
+    assert any(c["check"] == "Accessibility: a pass with a screen reader" and c["status"] == "Not checked"
+               for c in data["coverage"])
+    assert not any(r["item"].startswith("Not yet checked") for r in data["tabs"]["Accessibility"])
+    assert all(r["kind"] for rows in data["tabs"].values() for r in rows)
+    row = next(r for r in data["tabs"]["Store and media"] if r["item"] == ticked_item)
+    assert row["done"] and row["owner"] == "Pat"
+    assert len(data["summary"]) == 2
+    rebuilt = tmp_path / "rebuilt.xlsx"
+    run("build_workbook.py", conv, rebuilt)
+    wb = load_workbook(rebuilt)
+    assert "Kind" in [c.value for c in wb["Plugins"][4]]
+    from update_workbook import earlier_version
+    assert not earlier_version(wb)
+
+
+def test_progress_report_flags_score_mismatch(findings, tmp_path):
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    wb_path = tmp_path / "a.xlsx"
+    run("build_workbook.py", f, wb_path)
+    from progress_report import score_note
+    current = {"score": 54, "grade": "D", "capped": True, "urgent": 4}
+    assert "capped at 54 while 4 urgent" in score_note(64, "C", current)
+    assert score_note(54, "D", current) == ""
+    assert score_note(None, None, current) == ""
+    out = tmp_path / "p.json"
+    run("progress_report.py", wb_path, "--out", out)
+    data = json.loads(out.read_text())
+    assert "spreadsheet_shows" in data and data["made_by_earlier_version"] is False
+
+
+def test_record_fixes(findings, tmp_path):
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    wb_path = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, wb_path)
+    listed = [json.loads(line) for line in run("record_fixes.py", "list", wb_path, "--search", "FREE100").stdout.splitlines()]
+    assert listed and all(r["tab"] in ("Store and media", "Summary") for r in listed)
+    fixes = [{"tab": r["tab"], "row": r["row"], "date": "2026-12-05", "note": "Coupon deleted"} for r in listed]
+    fixes.append({"tab": "Plugins", "row": 2})  # not a finding row
+    fx = tmp_path / "fixes.json"
+    fx.write_text(json.dumps(fixes))
+    out = tmp_path / "out.xlsx"
+    res = run("record_fixes.py", "apply", wb_path, fx, out).stdout
+    assert f"Ticked {len(listed)}" in res and "Skipped 1" in res
+    wb = load_workbook(out)
+    for r in listed:
+        ws = wb[r["tab"]]
+        col = {c.value: c.column for c in ws[4]}
+        assert ws.cell(r["row"], 1).value == DONE
+        assert ws.cell(r["row"], col["Date fixed"]).value == "2026-12-05"
+    again = run("record_fixes.py", "list", out, "--search", "FREE100").stdout
+    assert again.strip() == ""
+
+
+def test_find_audits(findings, tmp_path):
+    f = tmp_path / "f.json"
+    data = complete(findings, "2026-12-01")
+    f.write_text(json.dumps(data))
+    a = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, a)
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    b = tmp_path / "Example site cleanup audit 2026-12-15.xlsx.xlsx"
+    run("build_workbook.py", f, b)
+    other = tmp_path / "notes.xlsx"
+    Workbook().save(other)
+    out = json.loads(run("find_audits.py", a, b, other, "--json").stdout)
+    assert out["use"] == str(b)
+    assert [x["date"] for x in out["files"]][:2] == ["2026-12-15", "2026-12-01"]
+    assert out["files"][-1]["layout"] == "not an audit"
+    assert any("appears twice" in w for w in out["warnings"])
+
+
+def test_lighthouse_page_scores(findings, tmp_path):
+    data = complete(findings)
+    data["lighthouse"] = [{"page": "Home", "link": "https://example.org/", "score": 98, "date": "2026-12-01"},
+                          {"page": "Events", "link": "https://example.org/events/", "score": 81,
+                           "issues": "Buttons without names"}]
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(data))
+    wb_path = tmp_path / "a.xlsx"
+    run("build_workbook.py", f, wb_path)
+    wb = load_workbook(wb_path)
+    assert wb.sheetnames.index("Page scores") == wb.sheetnames.index("Accessibility") + 1
+    assert [wb["Page scores"].cell(r, 3).value for r in (5, 6)] == [81, 98]
+    assert any("MEDIAN(" in str(c.value) for row in wb["Scorecard"].iter_rows() for c in row)
+    # A re-check keeps earlier pages and replaces those checked again.
+    data["lighthouse"] = [{"page": "Events", "link": "https://example.org/events/", "score": 95, "date": "2026-12-15"}]
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    m = tmp_path / "m.json"
+    run("update_workbook.py", wb_path, f, m, "--resolved", "archive")
+    merged = {p["page"]: p["score"] for p in json.loads(m.read_text())["lighthouse"]}
+    assert merged == {"Home": 98, "Events": 95}
+    bad = complete(findings)
+    bad["lighthouse"] = [{"page": "Home", "score": 140}]
+    f.write_text(json.dumps(bad))
+    assert "score" in run("build_workbook.py", f, tmp_path / "b.xlsx", check=False).stderr
+    out = tmp_path / "p.json"
+    run("progress_report.py", wb_path, "--out", out)
+    lh = json.loads(out.read_text())["lighthouse"]
+    assert lh["pages"] == 2 and lh["lowest"] == 81 and lh["median"] == 89.5
+
+
 @pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice not installed")
 def test_formulas_match_scoring(findings, tmp_path):
     data = complete(findings)
