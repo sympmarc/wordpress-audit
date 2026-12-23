@@ -393,12 +393,14 @@ def test_package_layout(tmp_path):
         flat = z.namelist()
     assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
     assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
-    assert "scripts/vendor/openpyxl/__init__.py" in flat and "scripts/vendor/licenses/openpyxl-LICENCE.rst" in flat
+    assert "scripts/vendor.zip" in flat and "scripts/vendor-licenses.txt" in flat
+    # Copilot refuses files nested more than three folders deep; stay well inside that.
+    assert max(n.rstrip("/").count("/") for n in flat) <= 2, max(flat, key=lambda n: n.count("/"))
 
 
 def test_packaged_scripts_need_no_installed_packages(tmp_path, findings):
     """Microsoft 365 Copilot Chat runs scripts without openpyxl: the bundled copy must be enough."""
-    if not (ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip").exists():
+    if True:  # always rebuild, so the test checks the current packaging
         subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
     with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip") as z:
         z.extractall(tmp_path / "skill")
@@ -419,7 +421,7 @@ def test_skill_md_fits_and_references_exist():
     assert len(text) < 20000  # Microsoft's recommended maximum for SKILL.md
     import re
     for ref in set(re.findall(r"`((?:references|scripts|assets)/[\w./-]+)`", text)):
-        if ref != "scripts/vendor":  # added to the release ZIPs by tools/package.sh
+        if ref != "scripts/vendor.zip":  # added to the release ZIPs by tools/package.sh
             assert (SKILL / ref).exists(), ref
     for f in (SKILL / "references").glob("*.md"):
         assert "Sympraxis" in f.read_text()

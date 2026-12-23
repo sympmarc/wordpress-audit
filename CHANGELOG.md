@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-23)
+
+- Microsoft 365 Copilot Chat refused the 1.1.1 ZIP: files may be nested no more than three folders deep, and the bundled openpyxl went deeper. The library now ships as one file, `scripts/vendor.zip`, which Python imports from directly, with the licences in `scripts/vendor-licenses.txt`. A test keeps every file within two folders.
+
 ## 1.1.1 (2026-12-23)
 
 Fixes from the first test in Microsoft 365 Copilot Chat (#1).
