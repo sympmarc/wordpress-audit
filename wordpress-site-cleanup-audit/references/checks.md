@@ -7,7 +7,9 @@ Do only the areas in scope.
 
 **Unlinked pages.** The script groups them: no links at all; linked only from unlinked pages; test, draft or template pages that are published; cart, checkout and other system pages. Posts, events and products count as reachable through their listings. Before calling a page unlinked, open a few on the live site, and look for links the script cannot see: widgets, sliders, pop-ups, theme options, page lists built automatically, and page builders that store content in their own tables. Remove false results. A page can be unlinked on purpose (a campaign, a QR code, an email link), so ask rather than assume.
 
-**Broken links and content.** Test each suspect on the live site; old addresses often redirect. Delete rows that work and replace "NOT YET TESTED LIVE" with what happened. If there are too many, test the most-linked ones and say how many were tested. Also check duplicate titles, menu items that go nowhere or to an outdated copy, http:// links, and shortcodes: compare the list in `facts` with active plugins, and look at a page to see whether raw `[code]` shows.
+**Broken links and content.** Test each suspect on the live site; old addresses often redirect. Delete rows that work and replace "NOT YET TESTED LIVE" with what happened. If there are too many, test the most-linked ones and say how many were tested. Also check duplicate titles, menu items that go nowhere or to an outdated copy, and shortcodes: compare the list in `facts` with active plugins, and look at a page to see whether raw `[code]` shows.
+
+`http://` links to the site usually redirect and work, so they are one Low row; the pages are listed in `facts` under `http_links_by_page`. Give their total separately from links that may be broken. Category, tag, series and similar listing pages count as working when the term is in the export under its usual address; "Possible listing pages to check" are the ones that couldn't be matched.
 
 **Drafts and private items.** Type, status, last edit and editor link.
 
@@ -21,7 +23,7 @@ Do only the areas in scope.
 - Coupons: 100% off, no expiry, no usage limit, expired. Check which products each applies to and whether they are still published.
 - Enabled payment options that orders never use.
 
-**Media.** Unused files are only "possibly unused": theme settings, widgets and sliders may not be covered. Check every spreadsheet, CSV and archive that anyone with the address can download, without copying its contents anywhere.
+**Media.** Unused files are only "possibly unused": theme settings, widgets and sliders may not be covered. Check every spreadsheet, CSV and archive that anyone with the address can download, without copying its contents anywhere. If a file's name contains an email address, the script hides the address and adds a row: the file's public address shows it to anyone. Never repeat the address.
 
 **Accessibility.**
 - In content (script): missing or blank alt text, linked images with no description, heading order, vague or raw-address links, tables without headers, frames without titles.

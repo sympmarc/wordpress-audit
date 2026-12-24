@@ -27,7 +27,8 @@ from update_workbook import earlier_version, older_layout  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
-NAME = re.compile(r"^.+ site cleanup audit \d{4}-\d{2}-\d{2}\.xlsx$")
+INCOMPLETE = "incomplete: no Summary or detail tabs"
+NAME = re.compile(r"^.+ site cleanup audit \d{4}-\d{2}-\d{2}( [\w -]+)?\.xlsx$")
 
 
 def describe(path):
@@ -56,6 +57,8 @@ def describe(path):
                 info["date"] = m.group(1)
     info["layout"] = ("older (convert by hand)" if older_layout(wb) else
                       "earlier version (convert_workbook.py)" if earlier_version(wb) else "current")
+    if "Scorecard" in wb.sheetnames and ("Summary" not in wb.sheetnames or not any(t in wb.sheetnames for t in TABS)):
+        info["layout"] = INCOMPLETE
     info["version"] = str(wb.properties.version or "")
     if "Summary" in wb.sheetnames:
         ws = wb["Summary"]
@@ -69,9 +72,13 @@ def describe(path):
     return info
 
 
+def usable(f):
+    return bool(f["date"]) and f["layout"] != INCOMPLETE
+
+
 def warnings(found):
     out = []
-    audits = [f for f in found if f["date"]]
+    audits = [f for f in found if usable(f)]
     by_site = {}
     for f in audits:
         by_site.setdefault(f["site"].lower(), []).append(f)
@@ -87,6 +94,8 @@ def warnings(found):
                 out.append(f"'{other['name']}' is older but has more ticks than '{newest['name']}'; fixes may have "
                            "been recorded in the wrong file. Compare them before going on.")
     for f in found:
+        if f["layout"] == INCOMPLETE:
+            out.append(f"'{f['name']}' is not a complete audit; don't work from it. Suggest deleting it.")
         if f["name_problem"]:
             out.append(f"'{f['name']}': {f['name_problem']}. Suggest a rename; don't rename it yourself.")
     return out
@@ -100,14 +109,13 @@ def main():
     found = sorted((describe(p) for p in a.files), key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
     warn = warnings(found)
     if a.json:
-        print(json.dumps({"files": found, "warnings": warn, "use": found[0]["file"] if found and found[0]["date"]
-                          else None}, indent=1, ensure_ascii=False))
+        print(json.dumps({"files": found, "warnings": warn, "use": next((f["file"] for f in found if usable(f)), None)}, indent=1, ensure_ascii=False))
         return
     for f in found:
         steps = f"{f['steps_done']} of {f['steps']} steps" if f["steps"] is not None else "no Summary"
         print(f"{f['date'] or '----------'}  {f['site'] or '?'}  [{f['layout']}]  {steps}, {f['ticked']} rows ticked"
               f"{', v' + f['version'] if f['version'] else ''}  {f['name']}")
-    latest = next((f for f in found if f["date"]), None)
+    latest = next((f for f in found if usable(f)), None)
     if latest:
         print(f"\nWork from: {latest['name']} ({latest['date']})")
     for w in warn:

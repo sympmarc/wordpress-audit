@@ -13,5 +13,5 @@ progress*.json
 
 # Added to the ZIPs by tools/package.sh
 wordpress-site-cleanup-audit/scripts/vendor/
-wordpress-site-cleanup-audit/scripts/vendor.zip
-wordpress-site-cleanup-audit/scripts/vendor-licenses.txt
+wordpress-site-cleanup-audit/scripts/openpyxl_bundle.py
+wordpress-site-cleanup-audit/references/third-party-licenses.md

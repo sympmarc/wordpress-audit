@@ -9,7 +9,7 @@ The goal is one spreadsheet that stays current: same tabs, ticks and notes kept,
 
 Copies pile up: renamed files, a copy in another folder, an older audit beside a newer one. Before a re-check, a progress report, recording fixes or working through fixes, find the right one by what's inside it, not by its name or modified date.
 
-1. Gather every audit spreadsheet in the owner's audit folder, and any other folder they mention. With a cloud drive connector, list the folder and download each one.
+1. Gather every audit spreadsheet in the owner's audit folder, and any other folder they mention. Copilot Chat saves its own in OneDrive Documents > Copilot > Created, so look there too. With a cloud drive connector, list the folder and download each one.
 2. Run `python3 -I <skill folder>/scripts/find_audits.py FILE.xlsx [FILE.xlsx ...]`. It lists each file's site, recorded date, steps done, rows ticked and layout, newest first, and says which to work from.
 3. Act on its warnings. If two files for the same site look current (same date, or an older one with more ticks), show the owner both and ask which to use, or offer to copy the missing ticks and notes across with `record_fixes.py`. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
 
@@ -28,6 +28,8 @@ python3 -I <skill folder>/scripts/update_workbook.py "LATEST AUDIT.xlsx" finding
 python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
+   `http://` links are now one row for the whole site. Rows for single pages in an older file are combined into it, not counted as resolved.
+
    Then recalculate the new file as described in SKILL.md, section 5 before sending it.
 
    The merge keeps Done, Owner, Date fixed, Notes and First found for anything found again. It treats rows that are ticked, or no longer found on a rechecked tab, as resolved. If a row was ticked but the problem is still there, it unticks it and says so in Evidence.
@@ -45,4 +47,4 @@ python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cle
 
 Monthly suits most sites: plugins go out of date, links break, and new pages go up unlinked. Suggest a re-check sooner after a big change: a PHP or WordPress upgrade, a redesign, a move to a new host, or several plugins added or removed; a security scare or edits nobody recognizes; or before a launch, fundraising drive or event that brings more visitors. On a busy store, failed orders and coupons can be checked weekly while the rest stays monthly.
 
-More frequent full runs rarely help a small site: little changes in a week, fixes take time, each run costs usage and a fresh export, and urgent problems such as downtime or malware need the host's or Jetpack's monitoring rather than an audit.
+More frequent full runs rarely help a small site: little changes in a week, fixes take time, each run costs usage and a fresh export (so an unattended run can only redo checks that use connected tools), and urgent problems such as downtime or malware need the host's or Jetpack's monitoring rather than an audit.

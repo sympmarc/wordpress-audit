@@ -1,5 +1,6 @@
 """Tests for the WordPress site cleanup audit skill's scripts. Run with: pytest tests"""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -97,6 +98,41 @@ def test_cut_off_export_warns(tmp_path):
     assert "cut short" in p.stdout
 
 
+def test_listing_pages_are_recognized(findings):
+    links = {r["link"]: r for r in rows(findings, "Broken links")}
+    assert "https://www.example.org/series/garden-notes/" not in links  # a series in the export
+    assert links["https://www.example.org/series/no-such-series/"]["priority"] == "Medium"
+    maybe = links["https://www.example.org/plants/roses/"]  # a known term under an unknown base
+    assert maybe["priority"] == "Low" and maybe["kind"] == "Possible listing pages to check"
+
+
+def test_http_links_are_one_row(findings):
+    found = rows(findings, "Broken links", "http:// links to this site")
+    assert len(found) == 1 and found[0]["priority"] == "Low"
+    facts = findings["facts"]
+    assert facts["working_http_links"] == sum(p["links"] for p in facts["http_links_by_page"]) >= 3
+    assert facts["possibly_broken_links"] == sum("NOT YET TESTED" in r["evidence"] for r in rows(findings, "Broken links"))
+
+
+def test_email_addresses_are_replaced(findings, tmp_path):
+    text = json.dumps(findings)
+    for secret in ("pat.smith", "lee@", "lee%40", "@example.org"):
+        assert secret not in text, secret
+    assert "logo@2x.png" in text  # an image size, not an address
+    assert len(rows(findings, "Store and media", "Email addresses in file names")) == 2
+    data = complete(findings)
+    data["coverage"][0]["note"] = "Asked kim@example.org"
+    data["tabs"]["Accessibility"][0]["link"] = "https://www.example.org/kim@example.org.jpg"
+    data["tabs"]["User accounts"] = [{"priority": "Low", "item": "editor", "problem": "Old account",
+                                      "fix": "Remove", "evidence": "staff@example.org"}]
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(data))
+    out = tmp_path / "a.xlsx"
+    assert "replaced 2 email address(es)" in run("build_workbook.py", f, out).stdout
+    cells = [str(c.value) for ws in load_workbook(out) for row in ws.iter_rows() for c in row if c.value]
+    assert not any("kim@" in c for c in cells) and any("staff@example.org" in c for c in cells)
+
+
 # --- scoring --------------------------------------------------------------
 
 def r(priority, kind, done=False):
@@ -189,6 +225,87 @@ def test_full_cycle(findings, tmp_path):
     versions = [row[names.index("Skill version")] for row in wb2["History"].iter_rows(min_row=5, values_only=True) if row[0]]
     assert versions[-1] == VERSION
     assert wb2.properties.version == VERSION
+
+
+def test_unreviewed_and_mismatched_priorities(findings, tmp_path):
+    data = complete(findings)
+    data["summary"][1]["priority"] = "Medium"  # the coupon rows are High
+    data["summary"][1]["kinds"] = ["Coupon: FREE100"]
+    f, out = tmp_path / "f.json", tmp_path / "a.xlsx"
+    f.write_text(json.dumps(data))
+    said = run("build_workbook.py", f, out).stdout
+    assert "is Medium, but its rows on Store and media are High" in said
+    assert "Store and media has High rows" in said and "marked provisional" in said
+    assert "Provisional grades" in load_workbook(out)["Scorecard"]["A2"].value
+    data["priorities_reviewed"] = True
+    data["summary"][1]["priority"] = "High"
+    f.write_text(json.dumps(data))
+    said = run("build_workbook.py", f, out).stdout
+    assert "provisional" not in said and "Summary step" not in said
+    assert "Provisional" not in load_workbook(out)["Scorecard"]["A2"].value
+    data["summary"][1]["kinds"] = ["No such kind"]
+    f.write_text(json.dumps(data))
+    assert "no rows of kind" in run("build_workbook.py", f, out, check=False).stderr
+
+
+def test_verify_refuses_a_partial_file(findings, tmp_path):
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(complete(findings)))
+    run("build_workbook.py", f, out)
+    assert "Complete" in run("build_workbook.py", "--verify", f, out).stdout
+    short = tmp_path / "short.xlsx"
+    wb = load_workbook(out)
+    wb["Unused media"].delete_rows(5)
+    wb.save(short)
+    assert "Unused media" in run("build_workbook.py", "--verify", f, short, check=False).stderr
+    changed = tmp_path / "changed.xlsx"  # Copilot replaced the boxes with Yes and No
+    wb = load_workbook(out)
+    wb["Unused media"]["A5"] = "No"
+    wb.save(changed)
+    assert "Done boxes were changed" in run("build_workbook.py", "--verify", f, changed, check=False).stderr
+    with zipfile.ZipFile(out) as z:  # links between tabs stay inside the workbook
+        assert not any(b'Target="#' in z.read(n) for n in z.namelist() if n.endswith(".rels"))
+    stub = tmp_path / "stub.xlsx"  # what Copilot once delivered instead of the audit
+    wb = Workbook()
+    wb.active.title = "Audit overview"
+    sc = wb.create_sheet("Scorecard")
+    sc["A1"], sc["A2"] = "example.org | Audit scorecard", "Export of 2026-12-02"
+    wb.save(stub)
+    assert "tab missing: Summary" in run("build_workbook.py", "--verify", f, stub, check=False).stderr
+    found = json.loads(run("find_audits.py", stub, out, "--json").stdout)
+    assert found["use"] == str(out) and any("not a complete audit" in w for w in found["warnings"])
+    only = json.loads(run("find_audits.py", stub, "--json").stdout)
+    assert only["use"] is None
+
+
+def test_recheck_combines_old_http_rows(findings, tmp_path):
+    kind = "http:// links to this site"
+    old = complete(json.loads(json.dumps(findings)))
+    old["tabs"]["Broken links"] = [r for r in old["tabs"]["Broken links"] if r["kind"] != kind] + [
+        {"priority": "Low", "item": f"Post {n}", "link": f"https://www.example.org/{n}/", "problem": "2 http:// link(s) to this site.",
+         "fix": "Change them.", "evidence": "Export", "kind": kind, "owner": "Pat", "first_found": "2026-11-01"} for n in range(5)]
+    f, book, m = tmp_path / "f.json", tmp_path / "old.xlsx", tmp_path / "m.json"
+    f.write_text(json.dumps(old))
+    run("build_workbook.py", f, book)
+    f.write_text(json.dumps(complete(findings, "2026-12-15")))
+    said = run("update_workbook.py", book, f, m, "--resolved", "archive").stdout
+    assert "combined into one row: 5" in said and "resolved: 0" in said
+    data = json.loads(m.read_text())
+    row = [r for r in data["tabs"]["Broken links"] if r["kind"] == kind]
+    assert len(row) == 1 and row[0]["owner"] == "Pat" and row[0]["first_found"] == "2026-11-01"
+    # The next re-check matches the single row itself.
+    run("build_workbook.py", m, book)
+    f.write_text(json.dumps(complete(json.loads(json.dumps(findings)), "2026-12-20")))
+    again = run("update_workbook.py", book, f, m, "--resolved", "archive").stdout
+    assert "combined into one row: 0" in again and "resolved: 0" in again
+
+
+def test_instructions():
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    assert len(text) < 20000  # Microsoft 365 Copilot Chat's limit
+    for ref in set(re.findall(r"`(references/[\w-]+\.md)`", text)):
+        assert (SKILL / ref).is_file(), ref
+    assert "word for word" in text and "Offer all seven" in text
 
 
 def test_version_is_consistent():
@@ -393,7 +510,9 @@ def test_package_layout(tmp_path):
         flat = z.namelist()
     assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
     assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
-    assert "scripts/vendor.zip" in flat and "scripts/vendor-licenses.txt" in flat
+    assert "scripts/openpyxl_bundle.py" in flat and "references/third-party-licenses.md" in flat
+    allowed = (".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash")
+    assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/") and not n.endswith("/"))
     # Copilot refuses files nested more than three folders deep; stay well inside that.
     assert max(n.rstrip("/").count("/") for n in flat) <= 2, max(flat, key=lambda n: n.count("/"))
 
@@ -421,8 +540,7 @@ def test_skill_md_fits_and_references_exist():
     assert len(text) < 20000  # Microsoft's recommended maximum for SKILL.md
     import re
     for ref in set(re.findall(r"`((?:references|scripts|assets)/[\w./-]+)`", text)):
-        if ref != "scripts/vendor.zip":  # added to the release ZIPs by tools/package.sh
-            assert (SKILL / ref).exists(), ref
+        assert (SKILL / ref).exists(), ref
     for f in (SKILL / "references").glob("*.md"):
         assert "Sympraxis" in f.read_text()
     front = text.split("---")[1]
