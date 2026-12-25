@@ -20,6 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install LibreOffice (checks the spreadsheet formulas)
+        timeout-minutes: 5
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
       - run: pip install openpyxl pytest
       - name: Check the tag matches the skill's version
