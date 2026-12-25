@@ -4,7 +4,7 @@
 
 Fixes often happen outside the spreadsheet: in another chat, by staff, or by the host. This task ticks them off so the Scorecard, re-checks and progress reports know about them. It doesn't check the site, so it is quick and cheap.
 
-1. Find the latest spreadsheet (see `monthly-recheck.md`, Which spreadsheet to start from). `record_fixes.py` refuses a file when a newer audit for the same site is beside it, so fixes don't go into a copy the next re-check won't use. If it refuses, record the fixes in the newer file; use `--not-latest-ok` only if the owner says that file is right.
+1. Find the latest spreadsheet (see `spreadsheets.md`, Which spreadsheet to start from). `record_fixes.py` refuses a file when a newer audit for the same site is beside it, so fixes don't go into a copy the next re-check won't use. If it refuses, record the fixes in the newer file; use `--not-latest-ok` only if the owner says that file is right.
 2. Ask what was fixed, and roughly when. Pasted notes, an email or a summary from another chat all work.
 3. List the open rows and match them to what the owner said:
 
@@ -23,4 +23,4 @@ python3 -I <skill folder>/scripts/record_fixes.py apply "<Site> site cleanup aud
    Save over the same file: this records fixes in today's spreadsheet rather than starting a new audit. Notes go in the Notes column of Summary steps and are added to Evidence on other rows.
 6. Recalculate the file (SKILL.md, section 5) and tell the owner the new grade and work done. Mention that a ticked row that is still found at the next re-check is unticked again, so ticking is safe.
 
-If the spreadsheet was made by an earlier version of the skill, convert it first (`monthly-recheck.md`, Older spreadsheets).
+If the spreadsheet was made by an earlier version of the skill, convert it first (`spreadsheets.md`, Older spreadsheets).

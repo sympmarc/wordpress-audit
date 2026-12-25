@@ -21,7 +21,7 @@ prefix become Info (notes and passed checks, never scored). Theme settings store
 are dropped from Drafts and private. Prints what it changed, for the owner to review.
 
 Spreadsheets with no Scorecard, or tabs without Item and Priority columns, are older still:
-convert those by hand (see references/monthly-recheck.md). Needs openpyxl.
+convert those by hand (see references/spreadsheets.md). Needs openpyxl.
 """
 import argparse
 import json
@@ -88,7 +88,7 @@ def convert(path, when, info, not_checked):
     reason = too_old(wb)
     if reason:
         raise SystemExit(f"Can't convert {path}: {reason}. Convert it by hand "
-                         "(see 'Older spreadsheets' in references/monthly-recheck.md).")
+                         "(see 'Older spreadsheets' in references/spreadsheets.md).")
     values = load_workbook(path, data_only=True)
     status = area_status(values)
     report = {"rows": 0, "to_info": [], "to_coverage": [], "dropped": [], "kinds_added": 0, "priority_set": 0}

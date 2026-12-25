@@ -1,6 +1,6 @@
 <!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
 
-# If no connection is set up
+# Connecting to the site
 
 Not for assistants that can't use connectors or MCP servers, such as Microsoft 365 Copilot Chat.
 

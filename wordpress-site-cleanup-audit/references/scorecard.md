@@ -11,9 +11,3 @@ The first tab is a **Scorecard** (rules in `scripts/scoring.py`, explained on th
 Everything is a formula, so grades and work done update as the owner ticks items Done. Do not describe the grade as a security rating or a guarantee: it only reflects what was checked.
 
 **Page scores.** If Lighthouse accessibility scores were recorded, a Page scores tab lists each live page's score, and the Scorecard shows the median and lowest under the area table. Lighthouse scores each page with automated pass-or-fail checks; the Accessibility grade counts open problems across the site, including low-priority ones on pages waiting to be unpublished. So a site can have high page scores and a low Accessibility grade. Neither is a compliance review.
-
-## Without the build script
-
-Only when `build_workbook.py` can't run at all (no openpyxl, installed or bundled). A problem saving or sending a finished file is not a reason to do this.
-
-Build the same tabs and columns with your own spreadsheet tools, including every row in `findings.json`. Take the grades from `scripts/scoring.py`, write them as values, and replace the line under the Scorecard title with "Grades as of YYYY-MM-DD; they won't change as items are ticked until the file is rebuilt with build_workbook.py". Tell the owner.

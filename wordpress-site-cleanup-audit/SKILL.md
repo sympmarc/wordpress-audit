@@ -148,25 +148,9 @@ Add the results of the other checks to `findings.json`, then fill in:
 python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
-**File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
-- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time.
-- The date is the day the audit was run, in the owner's time zone.
-- Save it once, in the folder from question 5. If that day's file already exists, ask before replacing it, and never replace it with a run that checked less: add what is different to the new name (`... YYYY-MM-DD export only.xlsx`). Never overwrite a file from another day, and never save numbered copies (" 1", " 2").
-- Older files keep their names. To pick the file to work from, compare them by content with `find_audits.py` (see `references/monthly-recheck.md`), never by name.
-
-**Then recalculate the file before sending it.** openpyxl saves formulas without results, so previews show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice into a separate folder, and send that copy:
-
-```
-soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup audit YYYY-MM-DD.xlsx"
-```
-
-Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's B4 holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
-
-**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished.
+**Then name, recalculate, check and deliver it** as `references/spreadsheets.md` says. In short: name it `<Site> site cleanup audit YYYY-MM-DD.xlsx` (the owner's short name for the site, the day it ran); save it once, in the folder from question 5, never over another day's file and never as a numbered copy; recalculate it with LibreOffice; run `build_workbook.py --verify`; and deliver that exact file. If it can't be delivered, say so; the audit isn't finished.
 
 The first tab is a **Scorecard**: a grade for each area from its worst open problems, an overall score weighted towards security and money and held down while urgent problems are open, and a "work done" figure, all formulas that update as items are ticked. `references/scorecard.md` explains the rules for when the user asks; `scripts/scoring.py` holds them. It reflects only what was checked; never call it a security rating or a guarantee.
-
-It needs `openpyxl`; if it isn't installed, the scripts use the copy bundled in the release ZIPs. If `build_workbook.py` can't run at all, see "Without the build script" in `references/scorecard.md`. For Google Sheets, upload the Excel file; don't write cells one by one. If the owner has an audit spreadsheet already, update it and keep their ticks, owners and notes.
 
 **Priority**
 - **High:** puts money, private data or the whole site at risk, or stops visitors doing something important. Fix this week. Keep it for real risks: a dead link on an old page is not High.
@@ -190,7 +174,8 @@ It needs `openpyxl`; if it isn't installed, the scripts use the copy bundled in 
 ## 7. Other tasks
 
 Read the matching file before starting:
-- **Monthly re-check,** or which of several spreadsheets to start from: `references/monthly-recheck.md`
+- **Monthly re-check:** `references/monthly-recheck.md`
+- **Audit spreadsheets** (names, which to start from, converting older ones, delivering): `references/spreadsheets.md`
 - **Progress report** for people who aren't technical: `references/progress-report.md`
 - **Fixing things** with the owner's approval: `references/fixing.md`
 - **Recording fixes** made elsewhere: `references/record-fixes.md`

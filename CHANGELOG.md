@@ -8,6 +8,8 @@
 - **Block settings** (#24): addresses inside block settings (`<!-- wp:... -->` comments) are no longer treated as links, so they don't hide unlinked pages or show up as broken links. Images named there still count as used.
 - **Ticking the wrong file** (#26): `record_fixes.py` refuses a spreadsheet when a newer audit for the same site is in the same folder.
 - **Quiet periods** (#45): the progress report notices when nothing was ticked and no re-check ran in the period, and suggests recording fixes or skipping the report.
+- **Tidier instructions:** the rules for audit spreadsheets (names and saving, recalculating and delivering, which file to start from, converting older ones, building without the script) are now in one file, `references/spreadsheets.md`, instead of spread across SKILL.md, the re-check guide and the Scorecard notes. SKILL.md keeps a short summary and drops from 19,961 to about 18,000 characters, leaving room under Copilot's 20,000 limit. `connections.md` is headed "Connecting to the site", since it covers every option. Jetpack backups and scans are noted as needing those services active.
+- **Release builds** (#15, #47): the LibreOffice install step in the test and release workflows stops after 5 minutes, so a slow package server fails quickly and the run can be retried.
 - **ChatGPT** (#32): README install steps for ChatGPT (Plugins > Skills > Add > Upload from your computer) and notes from testing. A test checks that every file in the ZIPs is readable, which ChatGPT needs.
 
 **Re-running:** not needed. The navigation-block and block-settings fixes can move a few pages between Unlinked pages and Broken links at the next monthly re-check.

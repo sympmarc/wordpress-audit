@@ -70,7 +70,9 @@ wordpress-site-cleanup-audit/
 ├── assets/
 │   └── audit-template.xlsx  blank spreadsheet
 ├── references/              detail loaded only when needed: checks, scorecard rules,
-│                            connections, monthly re-check, progress report, fixing, recording fixes
+│                            connections, audit spreadsheets (names, finding the latest,
+│                            converting, delivering), monthly re-check, progress report,
+│                            fixing, recording fixes
 └── scripts/                 Python 3, standard library plus openpyxl (bundled in the release ZIPs)
     ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
     ├── build_workbook.py    builds the spreadsheet and Scorecard

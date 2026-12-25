@@ -94,7 +94,7 @@ def main():
     wb = load_workbook(a.workbook)
     if older_layout(wb):
         sys.exit("This spreadsheet uses an older layout, so it can't be scored. Convert it first: see "
-                 "'Older spreadsheets' in the skill's monthly re-check section.")
+                 "'Older spreadsheets' in references/spreadsheets.md.")
     sc = wb["Scorecard"]
     site = str(sc["A1"].value or "").replace("Scorecard: ", "")
     status = scorecard_status(wb)

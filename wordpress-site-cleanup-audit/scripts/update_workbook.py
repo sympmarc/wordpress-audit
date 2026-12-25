@@ -115,11 +115,11 @@ def main():
     if older_layout(wb):
         sys.exit("This spreadsheet uses an older layout (no Scorecard, or tabs without Priority and Item columns), "
                  "so it can't be merged automatically. Convert it by hand first: see 'Older spreadsheets' in "
-                 "references/monthly-recheck.md.")
+                 "references/spreadsheets.md.")
     if earlier_version(wb):
         sys.exit("This spreadsheet was made by an earlier version of the skill (no Kind column or no score cap). "
                  "Convert it first with convert_workbook.py, build it with build_workbook.py, then merge into "
-                 "that: see 'Older spreadsheets' in references/monthly-recheck.md.")
+                 "that: see 'Older spreadsheets' in references/spreadsheets.md.")
     with open(new_path, encoding="utf-8") as f:
         new = json.load(f)
     tabs = new.setdefault("tabs", {})

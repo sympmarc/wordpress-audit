@@ -129,7 +129,7 @@ def main():
     wb = load_workbook(a.workbook)
     if older_layout(wb) or earlier_version(wb):
         sys.exit("This spreadsheet was made by an earlier version of the skill. Convert it first: see "
-                 "'Older spreadsheets' in references/monthly-recheck.md.")
+                 "'Older spreadsheets' in references/spreadsheets.md.")
     if a.cmd == "list":
         found = list(open_rows(wb, a.search))
         for rec in found:
