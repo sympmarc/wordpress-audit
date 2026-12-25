@@ -25,7 +25,7 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_workbook import DONE, HEADER, OPEN  # noqa: E402
+from build_workbook import DONE, HEADER, OPEN, glance_charts  # noqa: E402
 from scoring import TABS  # noqa: E402
 from update_workbook import earlier_version, older_layout  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
@@ -141,6 +141,8 @@ def main():
     done, skipped = apply(wb, fixes)
     if done:
         wb.calculation.fullCalcOnLoad = True  # Excel works out the new grades on opening
+        if "Scorecard" in wb.sheetnames:
+            glance_charts(wb)  # opening the file dropped the charts; put them back
         wb.save(a.out)
     print(f"Ticked {len(done)}:")
     for line in done:

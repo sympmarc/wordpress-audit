@@ -15,7 +15,7 @@ A short report that people who aren't technical can read: what has improved, wha
 **Gather the facts.** Use the latest spreadsheet, with this month's ticks. If there are several, pick it as in `spreadsheets.md` (Which spreadsheet to start from).
 
 ```
-python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD]
+python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD] [--chart trend.png]
 ```
 
 It gives the overall score and grade now (from today's ticks, and whether it is capped), work done, high-priority problems fixed out of those found, the grade at the start of the period, each area's grade then and now, the history of checks, every fix in the period, the open high-priority items, and the next Summary steps. Only checks scored with the current rules are compared (`checks_with_earlier_scoring` says how many older ones were left out). With fewer than two such checks, lead with work done and fixes rather than a trend. If `fixed_without_date_left_out` is not zero, say that some fixes had no date and were left out of the period.
@@ -55,6 +55,12 @@ Use `score_now` as the one score in the report. If `score_note` is not empty, th
 | 5xx errors, fatal errors | times the site failed to load |
 
 **Keep it safe to forward.** Reports get passed around. Do not name a security weakness that is still open, or the add-on or version it is in: say "an urgent security update is pending". Leave out staff account names and roles, customer or member details, links to private files, and admin links. Describe fixed security problems in general terms only.
+
+**Visuals.** Readers take in a picture faster than a table of numbers, so open with three, from `visuals` in `progress.json`:
+- **Grade tiles:** a small table with one cell per area, each holding the area name, its grade now and, if it changed, the grade at the start of the period ("C, was D"). Shade each cell by grade (A and B green, C amber, D and F red, not checked gray), and always show the letter, so the tiles still read in black and white and to someone who can't tell the colors apart.
+- **Work done:** `work_done_bar`, a line of blocks with the percentage, under the headline sentence. Keep its font, so the blocks line up.
+- **Score over time:** rerun the script with `--chart trend.png` and insert the image, with `trend_alt` as its alt text. If the chart can't be drawn (`chart` is empty: fewer than two checks, or no drawing library), give `trend_text` as a line instead ("55 (D) → 62 (C) → 69 (C)").
+Put the visuals near the top, before the lists of fixes. They show only numbers already in the report: never let a chart suggest a trend the numbers don't support, and with a single check, show the tiles and the bar but no trend.
 
 **Format.** Make a Word file the reader can open without the spreadsheet (use the Word or docx skill if one is available), or a PDF if the owner prefers. Offer slides if it will be presented at a meeting. Keep the one-page version to one page. Before saving, check every number against `progress.json`.
 

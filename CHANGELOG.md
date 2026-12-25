@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (2026-12-25)
+
+Visuals for the Scorecard and the progress report, plus everything listed under 1.1.5, which wasn't published on its own.
+
+- **Scorecard visuals:** grades are shaded green, amber or red (now in a form Excel shows, not only LibreOffice). A bar beside Work done shows the share fixed. Under the area table, a chart shows each area's problems fixed and still open, weighted by importance like Work done, with "nothing to fix" or "not checked" beside areas that have no bar, and a second chart plots the score at each check (after the second check). The "How grades work" note and the credit follow the charts. The charts update as items are ticked, and `record_fixes.py` keeps them.
+- **Progress report visuals:** `progress_report.py` gives grade tiles by area, the work-done bar and the score trend, and `--chart trend.png` draws the trend as a picture, with alt text.
+- **Partial re-checks** (fix to #25 in 1.1.5): area statuses for areas that weren't re-checked are now kept.
+
+**Re-running:** not needed. The visuals appear the next time each spreadsheet is built, at the monthly re-check.
+
+
 ## 1.1.5 (2026-12-25)
 
 - **Partial re-checks keep their context** (#25): when `findings.json` has no Summary, What was checked rows or area statuses, the merge keeps the spreadsheet's, marking checks that weren't redone with the date they were last done. It says how many Summary steps a new Summary would drop.

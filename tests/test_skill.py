@@ -16,7 +16,7 @@ SCRIPTS = SKILL / "scripts"
 FIXTURES = Path(__file__).parent / "fixtures"
 DONE = "\u2611"
 sys.path.insert(0, str(SCRIPTS))
-from scoring import VERSION, area_grade, summarize  # noqa: E402
+from scoring import TABS, VERSION, area_grade, summarize  # noqa: E402
 
 
 def run(script, *args, check=True):
@@ -476,7 +476,9 @@ def test_partial_recheck_keeps_summary_and_coverage(findings, tmp_path):
     assert len(merged["summary"]) == len(full["summary"]) and "kept all" in out
     backups = next(c for c in merged["coverage"] if c["check"] == "Backups")
     assert backups["status"] == "Checked" and "from the 2026-12-01 check" in backups["note"]
-    assert "Broken links" not in merged["area_status"] and merged["area_status"]
+    assert "Broken links" not in merged["area_status"]
+    assert set(merged["area_status"]) == set(TABS) - {"Broken links"}
+    assert merged["area_status"]["Security and server"] == "Not checked"
     run("build_workbook.py", m, tmp_path / "Example site cleanup audit 2026-12-15.xlsx")
 
 
@@ -532,6 +534,65 @@ def test_progress_report_quiet_period(findings, tmp_path):
     assert json.loads(out.read_text())["nothing_changed"] is False
     run("progress_report.py", wb_path, "--out", out)
     assert json.loads(out.read_text())["nothing_changed"] is False
+
+
+def charts_in(path):
+    with zipfile.ZipFile(path) as z:
+        return sorted(n for n in z.namelist() if n.startswith("xl/charts/chart"))
+
+
+def test_at_a_glance_panel(findings, tmp_path):
+    f = tmp_path / "f.json"
+    data = complete(findings, "2026-12-01")
+    f.write_text(json.dumps(data))
+    first = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, first)
+    ws = load_workbook(first)["Scorecard"]
+    assert ws["A4"].value == "Overall score" and ws["B4"].value.startswith("=")  # layout unchanged
+    assert ws["A16"].value == "Accessibility"
+    assert "B8" in ws["C8"].value and "REPT(" in ws["C8"].value               # work-done bar beside the figure
+    assert len(charts_in(first)) == 1 and "after the second check" in str(ws["E28"].value)
+    # A re-check adds a History row, so the trend chart appears.
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    m = tmp_path / "m.json"
+    run("update_workbook.py", first, f, m, "--resolved", "archive")
+    second = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    run("build_workbook.py", m, second)
+    assert len(charts_in(second)) == 2
+    # Recording fixes opens and saves the file; the charts must survive.
+    fx = tmp_path / "fixes.json"
+    fx.write_text(json.dumps([{"tab": "Summary", "row": 5, "date": "2026-12-16"}]))
+    out = tmp_path / "ticked.xlsx"
+    run("record_fixes.py", "apply", second, fx, out)
+    assert len(charts_in(out)) == 2
+
+
+def test_progress_report_visuals(findings, tmp_path):
+    f = tmp_path / "f.json"
+    data = complete(findings, "2026-12-01")
+    f.write_text(json.dumps(data))
+    first = tmp_path / "a.xlsx"
+    run("build_workbook.py", f, first)
+    out = tmp_path / "p.json"
+    res = run("progress_report.py", first, "--out", out, "--chart", tmp_path / "t.png").stdout
+    v = json.loads(out.read_text())["visuals"]
+    assert len(v["tiles"]) == 10 and v["work_done_bar"].endswith("%") and v["chart"] == ""
+    assert "needs two checks" in res
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    m = tmp_path / "m.json"
+    run("update_workbook.py", first, f, m, "--resolved", "archive")
+    second = tmp_path / "b.xlsx"
+    run("build_workbook.py", m, second)
+    run("progress_report.py", second, "--out", out, "--chart", tmp_path / "t.png")
+    v = json.loads(out.read_text())["visuals"]
+    assert len(v["trend"]) == 2 and "\u2192" in v["trend_text"] and v["trend_alt"].startswith("Line chart")
+    try:
+        import matplotlib  # noqa: F401
+        assert v["chart"] and (tmp_path / "t.png").stat().st_size > 1000
+    except ImportError:
+        assert v["chart"] == ""
 
 
 def test_find_audits(findings, tmp_path):

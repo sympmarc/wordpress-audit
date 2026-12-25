@@ -66,7 +66,7 @@ def shown_score(path):
     except Exception:
         return None, None
     found = {}
-    for label, value in ws.iter_rows(min_row=1, max_row=20, max_col=2, values_only=True):
+    for label, value in ws.iter_rows(min_row=1, max_row=40, max_col=2, values_only=True):
         if label in ("Overall score", "Grade") and label not in found:
             found[label] = value
     score = found.get("Overall score")
@@ -85,11 +85,57 @@ def score_note(shown, grade, current):
             f"converting it with convert_workbook.py, brings the two into line.")
 
 
+def trend_chart(points, path):
+    """Draw the overall score at each check as a small PNG. Returns '' or why it couldn't."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception:
+        return "matplotlib isn't available here"
+    fig, ax = plt.subplots(figsize=(6.4, 2.6), dpi=200)
+    xs = [p["date"] for p in points]
+    ys = [p["score"] for p in points]
+    ax.plot(xs, ys, color="#534AB7", linewidth=2.2, marker="o", markersize=6)
+    for x, y in zip(xs, ys):
+        ax.annotate(str(y), (x, y), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=9)
+    ax.set_ylim(0, 100)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.grid(axis="y", color="#E7EAEE")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(labelsize=8)
+    ax.set_title("Overall score at each check", fontsize=10, loc="left")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return ""
+
+
+def visuals(out, history, current):
+    """What the report's visuals show, as data and as plain-text fallbacks."""
+    points = [{"date": str(h.get("Date") or "")[:10], "score": h.get("Overall"), "grade": h.get("Grade")}
+              for h in history if isinstance(h.get("Overall"), (int, float))]
+    pct = current.get("work_done") or 0
+    blocks = round(pct / 5)
+    tiles = [{"area": a["area"], "then": a.get("grade_at_baseline") or "", "now": a.get("grade_now") or ""}
+             for a in out["areas"]]
+    return {
+        "tiles": tiles,
+        "work_done_bar": "\u2588" * blocks + "\u2591" * (20 - blocks) + f"  {pct}%",
+        "trend": points,
+        "trend_text": " \u2192 ".join(f"{p['score']} ({p['grade']})" for p in points),
+        "trend_alt": ("Line chart of the overall score at each check: "
+                      + ", ".join(f"{p['score']} on {p['date']}" for p in points) + ".") if points else "",
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("workbook")
     ap.add_argument("--out", required=True)
     ap.add_argument("--since", default="")
+    ap.add_argument("--chart", default="", help="also draw the score over time as a PNG here (needs matplotlib)")
     a = ap.parse_args()
     wb = load_workbook(a.workbook)
     if older_layout(wb):
@@ -219,6 +265,15 @@ def main():
                        "lowest": scores[0] if scores else None,
                        "below_90": [p for p in lighthouse if p["score"] < 90]},
     }
+    out["visuals"] = visuals(out, history, current)
+    if a.chart:
+        if len(out["visuals"]["trend"]) >= 2:
+            why = trend_chart(out["visuals"]["trend"], a.chart)
+            out["visuals"]["chart"] = "" if why else a.chart
+            print(f"chart: {why or 'saved ' + a.chart}")
+        else:
+            out["visuals"]["chart"] = ""
+            print("chart: needs two checks scored with the current rules; use trend_text instead")
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False, default=str)
     b = out["baseline"] or {}
