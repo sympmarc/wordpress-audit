@@ -1,0 +1,48 @@
+<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
+
+# Audit spreadsheets: naming, finding, converting, delivering
+
+Every task that reads or writes an audit spreadsheet (a new audit, a re-check, a progress report, fixing, recording fixes) follows this file.
+
+## Naming and saving
+
+**File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
+- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time.
+- The date is the day the audit was run, in the owner's time zone.
+- Save it once, in the folder from question 5. If that day's file already exists, ask before replacing it, and never replace it with a run that checked less: add what is different to the new name (`... YYYY-MM-DD export only.xlsx`). Never overwrite a file from another day, and never save numbered copies (" 1", " 2").
+- Older files keep their names. To pick the file to work from, compare them by content with `find_audits.py` (see Which spreadsheet to start from, below), never by name.
+
+## Recalculating and delivering
+
+**Recalculate the file before sending it.** openpyxl saves formulas without results, so previews show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice into a separate folder, and send that copy:
+
+```
+soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup audit YYYY-MM-DD.xlsx"
+```
+
+Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's B4 holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
+
+**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished.
+
+**openpyxl.** The build script needs it; if it isn't installed, the scripts use the copy bundled in the release ZIPs. If `build_workbook.py` can't run at all, see Without the build script, below. For Google Sheets, upload the Excel file; don't write cells one by one. If the owner has an audit spreadsheet already, update it and keep their ticks, owners and notes.
+
+## Which spreadsheet to start from
+
+Copies pile up: renamed files, a copy in another folder, an older audit beside a newer one. Before a re-check, a progress report, recording fixes or working through fixes, find the right one by what's inside it, not by its name or modified date.
+
+1. Gather every audit spreadsheet in the owner's audit folder, and any other folder they mention. Copilot Chat saves its own in OneDrive Documents > Copilot > Created, so look there too. With a cloud drive connector, list the folder and download each one.
+2. Run `python3 -I <skill folder>/scripts/find_audits.py FILE.xlsx [FILE.xlsx ...]`. It lists each file's site, recorded date, steps done, rows ticked and layout, newest first, and says which to work from.
+3. Act on its warnings. If two files for the same site look current (same date, or an older one with more ticks), show the owner both and ask which to use, or offer to copy the missing ticks and notes across with `record_fixes.py`. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
+
+## Older spreadsheets
+
+The merge script and `record_fixes.py` stop if the file was made by an earlier version of the skill, and the progress report says so.
+- If it has a Scorecard and its tabs have Item and Priority columns (no Kind column, or a points-based Scorecard), run `python3 -I <skill folder>/scripts/convert_workbook.py OLD.xlsx findings.json`. Add `--info "Item prefix|..."` for notes and passed checks that should not count as problems. It keeps ticks, owners, dates, Summary steps, Archive and History, gives rows a kind, and moves "Not yet checked" rows to What was checked. Show the owner what it reports, build with `build_workbook.py`, then merge this month's results into the new file.
+- If it has no Scorecard, or its tabs lack Item and Priority columns, convert it by hand: read each tab, write every finding into `findings.json` with a priority, kind and Done state (ticked or marked done becomes `"done": true`), carry Summary steps over the same way, and mark notes and passes as Info. Then build as in SKILL.md, section 5, and name, recalculate and deliver it as above.
+- Either way, tell the owner the file was converted, and that its grades start from this check.
+
+## Without the build script
+
+Only when `build_workbook.py` can't run at all (no openpyxl, installed or bundled). A problem saving or sending a finished file is not a reason to do this.
+
+Build the same tabs and columns with your own spreadsheet tools, including every row in `findings.json`. Take the grades from `scripts/scoring.py`, write them as values, and replace the line under the Scorecard title with "Grades as of YYYY-MM-DD; they won't change as items are ticked until the file is rebuilt with build_workbook.py". Tell the owner.

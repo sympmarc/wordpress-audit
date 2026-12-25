@@ -2,7 +2,7 @@
 
 A skill for AI assistants that audits a WordPress site and turns the results into a prioritized tracking spreadsheet that a site owner can work through, check off and re-check each month.
 
-It follows the open [Agent Skills](https://agentskills.io) format. It is built and tested with Claude; Microsoft 365 Copilot Chat, GitHub Copilot and OpenAI (ChatGPT desktop, Codex) are being tested (see the [issues](../../issues)).
+It follows the open [Agent Skills](https://agentskills.io) format. It is built and tested with Claude, and tested in ChatGPT; Microsoft 365 Copilot Chat and GitHub Copilot are being tested (see the [issues](../../issues)).
 
 Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.com). Released under the [MIT License](LICENSE).
 
@@ -34,7 +34,9 @@ If your sidebar still shows **Customize**, go to **Customize > Skills**, click *
 
 **GitHub Copilot** (testing; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wordpress-site-cleanup-audit-claude.zip` into your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wordpress-site-cleanup-audit/SKILL.md`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wordpress-site-cleanup-audit`. To call it directly, start your prompt with `/wordpress-site-cleanup-audit`. Install Python 3 first; the ZIP includes openpyxl. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
 
-**OpenAI (ChatGPT desktop, Codex):** supports the same Agent Skills format, but the skill has not been tested there yet.
+**OpenAI (ChatGPT, Codex):** tested in ChatGPT ([issue #2](../../issues/2)). Skills are available on ChatGPT Business, Enterprise, Healthcare and Edu, subject to workspace settings. To install: in the sidebar, select **Plugins**, open the **Skills** tab, then **Add > Upload from your computer**, and choose `wordpress-site-cleanup-audit-claude.zip`. Skills added on the desktop app and on the web or mobile don't sync, so add it on each. Notes from testing:
+- If ChatGPT can't open a file you attached, put the ZIP (or the installed skill) and the site export in its working folder; it can read them there.
+- Its scripts may have no internet access. Suspect links then stay unconfirmed unless ChatGPT checks them in its browser, and the skill says which.
 
 Testing is tracked in the issues for [Microsoft 365 Copilot Chat](../../issues/1), [OpenAI](../../issues/2) and [GitHub Copilot](../../issues/4).
 
@@ -57,7 +59,7 @@ Ask your assistant something like:
 
 The first time, the skill introduces itself and explains its limits, then asks a few questions.
 
-**Works best with** a connection to the site: WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete), built in as a connector in Claude and ChatGPT or added as an MCP server elsewhere, or a plugin that connects a self-hosted site to your assistant over MCP, such as WPVibe. Microsoft 365 Copilot Chat has no WordPress connection. Without one, it works from a site export (wp-admin > **Tools > Export**) and the public site, and marks what it could not check.
+**Works best with** a connection to the site: WordPress.com (WordPress.com sites, or self-hosted sites connected through Jetpack; Jetpack's documentation says any plan, including Free, with MCP access turned on under **Jetpack > Jetpack AI > Settings**), built in as a connector in Claude and ChatGPT or added as an MCP server elsewhere; or, for other self-hosted sites, a plugin that connects the site over MCP, such as WPVibe, or the WordPress MCP Adapter. Microsoft 365 Copilot Chat has no WordPress connection. Without one, it works from a site export (wp-admin > **Tools > Export**) and the public site, and marks what it could not check.
 
 ## What's in the skill
 
@@ -68,7 +70,9 @@ wordpress-site-cleanup-audit/
 ├── assets/
 │   └── audit-template.xlsx  blank spreadsheet
 ├── references/              detail loaded only when needed: checks, scorecard rules,
-│                            connections, monthly re-check, progress report, fixing, recording fixes
+│                            connections, audit spreadsheets (names, finding the latest,
+│                            converting, delivering), monthly re-check, progress report,
+│                            fixing, recording fixes
 └── scripts/                 Python 3, standard library plus openpyxl (bundled in the release ZIPs)
     ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
     ├── build_workbook.py    builds the spreadsheet and Scorecard

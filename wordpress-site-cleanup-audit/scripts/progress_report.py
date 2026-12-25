@@ -94,7 +94,7 @@ def main():
     wb = load_workbook(a.workbook)
     if older_layout(wb):
         sys.exit("This spreadsheet uses an older layout, so it can't be scored. Convert it first: see "
-                 "'Older spreadsheets' in the skill's monthly re-check section.")
+                 "'Older spreadsheets' in references/spreadsheets.md.")
     sc = wb["Scorecard"]
     site = str(sc["A1"].value or "").replace("Scorecard: ", "")
     status = scorecard_status(wb)
@@ -197,6 +197,10 @@ def main():
                    "open_now": dict(open_now[t]), "fixed_in_period": dict(by_area.get(t, {}))}
                   for t in TABS],
         "fixed_in_period": len(fixed),
+        # A quiet period: nothing ticked, no Summary step done and no check run since --since.
+        "nothing_changed": bool(a.since) and not fixed and not any(
+            day(s.get("Date fixed")) >= a.since for s in steps if s.get("Done") == DONE) and not any(
+            str(h.get("Date") or "") >= a.since for h in history),
         "fixed_by_priority": dict(Counter(f["priority"] for f in fixed)),
         "fixed_without_date_left_out": undated,
         "fixed": sorted(fixed, key=lambda f: (PRIORITIES.index(f["priority"]) if f["priority"] in PRIORITIES else 3,
@@ -232,6 +236,9 @@ def main():
           f"{kinds.get('file', 0)} private-looking files; fixes with no link: {out['fixes_without_link']}")
     print(f"open high now: {len(out['open_high_now'])}; summary steps {out['summary_steps']['done']} of "
           f"{out['summary_steps']['total']}; checks in history: {len(history)}")
+    if out["nothing_changed"]:
+        print(f"NOTHING CHANGED since {a.since}: no fixes ticked, no Summary steps done and no re-check. "
+              "Suggest recording fixes first, or skipping this report.")
     if len(comparable) < 2:
         print("Fewer than two checks with the current scoring: lead with work done and fixes, not a score trend.")
 

@@ -11,7 +11,8 @@ Step 2, after the owner approves the matches, tick them:
 
 fixes.json is a list of {"tab": "Store and media", "row": 7, "date": "YYYY-MM-DD",
 "owner": "optional", "note": "optional"}, using the tab and row numbers that "list" printed.
-For Summary steps use "tab": "Summary". The note goes in the Notes column of Summary steps
+For Summary steps use "tab": "Summary". It refuses a spreadsheet when a newer audit for the
+same site is in the same folder, so fixes don't go into a file the next re-check won't use. The note goes in the Notes column of Summary steps
 and is added to Evidence on detail rows. Rows already ticked are left alone. Nothing else
 in the file changes. Recalculate the saved file (SKILL.md, section 5) so the Scorecard
 shows the new grades. Needs openpyxl.
@@ -89,21 +90,46 @@ def apply(wb, fixes):
     return done, skipped
 
 
+def newer_copies(path):
+    """Audit spreadsheets for the same site, in the same folder, that record a later date."""
+    from find_audits import describe
+    here = describe(path)
+    if not here["date"]:
+        return []
+    folder = os.path.dirname(os.path.abspath(path))
+    out = []
+    for name in sorted(os.listdir(folder)):
+        other = os.path.join(folder, name)
+        if name.lower().endswith(".xlsx") and os.path.abspath(other) != os.path.abspath(path):
+            d = describe(other)
+            if d["date"] > here["date"] and d["site"].lower() == here["site"].lower():
+                out.append(f"'{name}' ({d['date']})")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     ls = sub.add_parser("list")
     ls.add_argument("workbook")
     ls.add_argument("--search", default="")
+    ls.add_argument("--not-latest-ok", action="store_true", help=argparse.SUPPRESS)
     ap_ = sub.add_parser("apply")
     ap_.add_argument("workbook")
     ap_.add_argument("fixes")
     ap_.add_argument("out")
+    ap_.add_argument("--not-latest-ok", action="store_true",
+                     help="tick this file even though a newer audit for the site is beside it")
     a = ap.parse_args()
+    if not a.not_latest_ok:
+        newer = newer_copies(a.workbook)
+        if newer:
+            sys.exit("This isn't the latest audit for the site: " + "; ".join(newer) + ". Record fixes in the "
+                     "latest one (see find_audits.py), or rerun with --not-latest-ok if the owner says to.")
     wb = load_workbook(a.workbook)
     if older_layout(wb) or earlier_version(wb):
         sys.exit("This spreadsheet was made by an earlier version of the skill. Convert it first: see "
-                 "'Older spreadsheets' in references/monthly-recheck.md.")
+                 "'Older spreadsheets' in references/spreadsheets.md.")
     if a.cmd == "list":
         found = list(open_rows(wb, a.search))
         for rec in found:

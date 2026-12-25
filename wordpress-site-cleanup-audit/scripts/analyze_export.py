@@ -79,6 +79,9 @@ ARCHIVE_PATH = re.compile(
     r"wp-includes|wp-login\.php|wp-content|comments|search|xmlrpc\.php|sitemap[^/]*)(/|$)|"
     r"^(/blog)?/\d{4}(/\d{1,2}){0,2}$", re.I)
 URL_RE = re.compile(r"https?://[^\s\"'<>\\\])}|]+")
+# Block settings live in HTML comments (<!-- wp:name {...} -->). Addresses there aren't links
+# visitors see, but media named there (backgrounds, galleries) is still in use.
+HTML_COMMENT = re.compile(r"(?s)<!--.*?-->")
 CODE_BLOCK = re.compile(r"(?is)<(pre|code|script|style)\b.*?</\1>")
 CODE_SHORTCODE = re.compile(r"(?is)\[(sourcecode|code|source|sh|php|js|javascript|html|css|xml|sql|csharp|"
                             r"powershell|bash|text)\b[^\]]*\].*?\[/\1\]")
@@ -293,7 +296,7 @@ def examples(values, n=3):
 
 
 class Audit:
-    def __init__(self, site, items, aliases, live_links, terms=None):
+    def __init__(self, site, items, aliases, live_links, terms=None, classic_theme=False):
         self.items = items
         self.terms = terms or {}
         base = site.get("base_blog_url") or site.get("base_site_url") or ""
@@ -302,6 +305,9 @@ class Audit:
         self.hosts.discard("")
         self.home = self.path(self.base + "/")
         self.live_links = live_links
+        # A navigation block (wp_navigation post) shows only on block themes. With a classic theme,
+        # or when the live header and footer were checked, it can't be counted as a way in.
+        self.nav_not_shown = classic_theme or bool(live_links)
         self.tabs = defaultdict(list)
         self.by_path, self.hidden_path = {}, {}
         for it in items.values():
@@ -432,6 +438,9 @@ class Audit:
                              and k not in ("_edit_lock", "_wp_attached_file")]
             urls = set(page.hrefs)
             blob[0] = CODE_BLOCK.sub(" ", CODE_SHORTCODE.sub(" ", blob[0]))
+            in_settings = {u for c in HTML_COMMENT.findall(blob[0])
+                           for u in URL_RE.findall(c.replace("\\/", "/"))}
+            blob[0] = HTML_COMMENT.sub(" ", blob[0])
             for part in blob:
                 flat = part.replace("\\/", "/")
                 urls.update(u for u in URL_RE.findall(flat) if "/wp-json/" not in u)
@@ -439,7 +448,7 @@ class Audit:
             # Media used by drafts counts as used; it is wanted by someone.
             if t == "attachment":
                 continue
-            for u in list(urls) + page.srcs:
+            for u in list(urls) + page.srcs + list(in_settings):
                 if re.search(r"/(uploads|files)/", u):
                     self.media_used.add(media_key(u))
             self.media_refs(it, body)
@@ -507,12 +516,18 @@ class Audit:
         home_id = self.by_path.get(self.home)
         if home_id:
             roots.add(home_id)
-        reached, queue = set(roots), list(roots)
-        while queue:
-            for nxt in self.edges.get(queue.pop(), ()):
-                if nxt not in reached:
-                    reached.add(nxt)
-                    queue.append(nxt)
+        nav = {i for i, it in self.items.items() if it["type"] == "wp_navigation"}
+
+        def reach(start):
+            seen, queue = set(start), list(start)
+            while queue:
+                for nxt in self.edges.get(queue.pop(), ()):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        queue.append(nxt)
+            return seen
+        reached = reach(roots - nav)
+        via_nav = reach(roots) - reached
         inbound = defaultdict(set)
         for src, targets in self.edges.items():
             for t in targets:
@@ -540,6 +555,21 @@ class Audit:
                          f"Published, but the name suggests a test, draft, copy or template. {linked}",
                          "Confirm with the owner, then unpublish if it is not needed.", dated,
                          "Published test, draft or template pages")
+            elif i in via_nav:
+                counts["only_from_nav_block"] += 1
+                if self.nav_not_shown:
+                    self.add("Unlinked pages", "Medium", it["title"], it["link"],
+                             "Linked only from a navigation block the theme doesn't show "
+                             "(left over from the Site Editor or a block theme), so visitors can't reach it.",
+                             "Link it from a page or menu people use, or unpublish it if it is out of date.",
+                             dated, "Pages linked only from a navigation block the theme doesn't show")
+                else:
+                    self.add("Unlinked pages", "Low", it["title"], it["link"],
+                             "Linked only from a navigation block (a Site Editor menu). Fine if the theme "
+                             "shows that menu; with a classic theme, nothing links to it.",
+                             "Check the live header and footer. If the page isn't there, link it from a page "
+                             "or menu, or rerun with --classic-theme.", dated,
+                             "Pages linked only from a navigation block")
             elif i not in reached:
                 if inbound[i]:
                     counts["only_from_unlinked"] += 1
@@ -717,6 +747,8 @@ def main():
     ap.add_argument("--alias", action="append", default=[])
     ap.add_argument("--live-links")
     ap.add_argument("--include-store", action="store_true")
+    ap.add_argument("--classic-theme", action="store_true",
+                    help="the theme is a classic (non-block) theme, so navigation blocks aren't shown")
     a = ap.parse_args()
 
     site, items, private, orders, problems, dates, terms = load(a.exports)
@@ -729,7 +761,7 @@ def main():
         with open(a.live_links, encoding="utf-8") as f:
             live = [line.strip() for line in f if line.strip()]
 
-    audit = Audit(site, items, a.alias, live, terms)
+    audit = Audit(site, items, a.alias, live, terms, classic_theme=a.classic_theme)
     audit.scan()
     types = Counter(it["type"] for it in items.values())
     counts = audit.unlinked(bool(types["nav_menu_item"]))

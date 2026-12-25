@@ -3,7 +3,7 @@
 # Fixing things
 
 
-Start from the latest spreadsheet (if there are several, see `monthly-recheck.md`, Which spreadsheet to start from). Ask which steps to work on, then go one step or one batch at a time: say exactly what will change, get approval, make the change, check the live page.
+Start from the latest spreadsheet (if there are several, see `spreadsheets.md`, Which spreadsheet to start from). Ask which steps to work on, then go one step or one batch at a time: say exactly what will change, get approval, make the change, check the live page.
 
 - Confirm a recent backup before the first change and before any bulk deletion. Published edits go live immediately.
 - **PHP, WordPress or major plugin updates:** try them on a staging site first. If staging breaks after a PHP update, deactivate plugins one at a time there to find the cause, then update, replace or remove that plugin before changing the live site. After a live change, confirm the version, load key pages, reread the error log, and ask the owner to test checkout and forms.

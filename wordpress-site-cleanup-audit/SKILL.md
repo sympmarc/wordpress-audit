@@ -7,7 +7,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.1.4** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
+**Version 1.1.5** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
 
 **Check for a newer version at the start of every run**, before the questions:
 - Run `python3 -I scripts/check_version.py`. It prints "up to date", "update available" or "could not check".
@@ -31,7 +31,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> This audit skill (version 1.1.4) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.1.5) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -53,8 +53,8 @@ Ask before doing anything else. Use a multiple-choice question tool if there is 
    - Progress report: what has improved, written for people who aren't technical
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
 3. **Is this assistant connected to the site?** Check the tools available in this session before asking, and say which you found.
-   - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete). Claude and ChatGPT offer it as a ready-made connector; assistants that accept MCP servers, such as GitHub Copilot in VS Code, can add it as one.
-   - WPVibe, or another WordPress MCP server for a self-hosted site
+   - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack). Claude and ChatGPT offer it as a connector; assistants that accept MCP servers can add it as one.
+   - WPVibe, the WordPress MCP Adapter, or another MCP server for a self-hosted site
    - Neither: I can use wp-admin in a browser, an export file, or just the public address
 
    If neither is set up, read `references/connections.md`, explain before the audit starts why one helps, and let them choose. If this assistant cannot use MCP servers or connectors at all (Microsoft 365 Copilot Chat, for example, has no WordPress connector), don't suggest setting one up: ask for the export (section 3), use the public site, and mark the checks that need a connection "Not checked".
@@ -119,7 +119,7 @@ python3 -I <skill folder>/scripts/analyze_export.py EXPORT.xml [MORE.xml ...] \
   --live-links links.txt --out findings.json
 ```
 
-Add `--include-store` only if the user agreed to store checks, `--alias old.example.org` if the site had another hostname, and `--site https://...` if the address in the export is wrong.
+Add `--include-store` only if the user agreed to store checks, `--alias old.example.org` if the site had another hostname, `--site https://...` if the export's address is wrong, and `--classic-theme` for a classic (non-block) theme.
 
 3. Read the printed warnings first. They say when results are incomplete.
 
@@ -148,25 +148,9 @@ Add the results of the other checks to `findings.json`, then fill in:
 python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
-**File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
-- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time.
-- The date is the day the audit was run, in the owner's time zone.
-- Save it once, in the folder from question 5. If that day's file already exists, ask before replacing it, and never replace it with a run that checked less: add what is different to the new name (`... YYYY-MM-DD export only.xlsx`). Never overwrite a file from another day, and never save numbered copies (" 1", " 2").
-- Older files keep their names. To pick the file to work from, compare them by content with `find_audits.py` (see `references/monthly-recheck.md`), never by name.
-
-**Then recalculate the file before sending it.** openpyxl saves formulas without results, so previews show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice into a separate folder, and send that copy:
-
-```
-soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup audit YYYY-MM-DD.xlsx"
-```
-
-Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's B4 holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
-
-**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished.
+**Then name, recalculate, check and deliver it** as `references/spreadsheets.md` says. In short: name it `<Site> site cleanup audit YYYY-MM-DD.xlsx` (the owner's short name for the site, the day it ran); save it once, in the folder from question 5, never over another day's file and never as a numbered copy; recalculate it with LibreOffice; run `build_workbook.py --verify`; and deliver that exact file. If it can't be delivered, say so; the audit isn't finished.
 
 The first tab is a **Scorecard**: a grade for each area from its worst open problems, an overall score weighted towards security and money and held down while urgent problems are open, and a "work done" figure, all formulas that update as items are ticked. `references/scorecard.md` explains the rules for when the user asks; `scripts/scoring.py` holds them. It reflects only what was checked; never call it a security rating or a guarantee.
-
-It needs `openpyxl`; if it isn't installed, the scripts use the copy bundled in the release ZIPs. If `build_workbook.py` can't run at all, see "Without the build script" in `references/scorecard.md`. For Google Sheets, upload the Excel file; don't write cells one by one. If the owner has an audit spreadsheet already, update it and keep their ticks, owners and notes.
 
 **Priority**
 - **High:** puts money, private data or the whole site at risk, or stops visitors doing something important. Fix this week. Keep it for real risks: a dead link on an old page is not High.
@@ -190,7 +174,8 @@ It needs `openpyxl`; if it isn't installed, the scripts use the copy bundled in 
 ## 7. Other tasks
 
 Read the matching file before starting:
-- **Monthly re-check,** or which of several spreadsheets to start from: `references/monthly-recheck.md`
+- **Monthly re-check:** `references/monthly-recheck.md`
+- **Audit spreadsheets** (names, which to start from, converting older ones, delivering): `references/spreadsheets.md`
 - **Progress report** for people who aren't technical: `references/progress-report.md`
 - **Fixing things** with the owner's approval: `references/fixing.md`
 - **Recording fixes** made elsewhere: `references/record-fixes.md`

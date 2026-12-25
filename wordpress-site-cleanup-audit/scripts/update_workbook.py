@@ -18,7 +18,10 @@ What it does, row by row on each detail tab:
 - Now reported as one row for the whole site (http:// links): the old rows for each page
   are replaced by it, not counted as resolved.
 Rows ticked Done are resolved too. Summary steps keep their ticks, owners, dates and
-notes when the step's wording is unchanged. Earlier Archive rows are always kept.
+notes when the step's wording is unchanged; if findings.json has no Summary, the
+spreadsheet's steps are kept as they are. What was checked rows and area statuses for
+anything not rechecked are kept, marked with the date they were last checked, so a
+partial re-check never drops them. Earlier Archive rows are always kept.
 Prints what changed. Needs openpyxl.
 """
 import json
@@ -112,11 +115,11 @@ def main():
     if older_layout(wb):
         sys.exit("This spreadsheet uses an older layout (no Scorecard, or tabs without Priority and Item columns), "
                  "so it can't be merged automatically. Convert it by hand first: see 'Older spreadsheets' in "
-                 "references/monthly-recheck.md.")
+                 "references/spreadsheets.md.")
     if earlier_version(wb):
         sys.exit("This spreadsheet was made by an earlier version of the skill (no Kind column or no score cap). "
                  "Convert it first with convert_workbook.py, build it with build_workbook.py, then merge into "
-                 "that: see 'Older spreadsheets' in references/monthly-recheck.md.")
+                 "that: see 'Older spreadsheets' in references/spreadsheets.md.")
     with open(new_path, encoding="utf-8") as f:
         new = json.load(f)
     tabs = new.setdefault("tabs", {})
@@ -201,6 +204,44 @@ def main():
         for r in rows(wb["Summary"]):
             steps[" ".join(str(r.get("What to do") or "").lower().split())] = r
     carried = 0
+    kept = {"summary": 0, "coverage": 0, "area_status": 0}
+    last_date = re.search(r"(\d{4}-\d{2}-\d{2})", str(wb["Summary"]["A2"].value or "")) \
+        if "Summary" in wb.sheetnames else None
+    last_date = last_date.group(1) if last_date else "the last check"
+    if not new.get("summary") and steps:
+        # No new Summary: keep the spreadsheet's steps, with their ticks, owners, dates and notes.
+        new["summary"] = []
+        for r in steps.values():
+            new["summary"].append({"priority": r.get("Priority") or "Medium", "action": r["What to do"],
+                                   "why": r.get("Why") or "-", "tab": r.get("Details tab") or "",
+                                   "owner": r.get("Owner") or "", "notes": r.get("Notes") or "",
+                                   "done": r.get("Done") == DONE, "date_fixed": day(r.get("Date fixed"))})
+        kept["summary"] = len(new["summary"])
+    elif new.get("summary"):
+        dropped = len(set(steps) - {" ".join(s.get("action", "").lower().split()) for s in new["summary"]})
+        if dropped:
+            print(f"NOTE: {dropped} Summary steps in the spreadsheet aren't in the new Summary and will be "
+                  "dropped. Keep any that still apply.")
+    old_cov = []
+    if "What was checked" in wb.sheetnames:
+        for r in rows_any(wb["What was checked"]):
+            if r.get("Check"):
+                old_cov.append({"check": r["Check"], "status": r.get("Status") or "Checked",
+                                "note": r.get("How it was checked, or why not") or ""})
+    have = {c.get("check") for c in new.get("coverage") or []}
+    for c in old_cov:
+        if c["check"] not in have:
+            # Not checked again this time: keep the row, saying when it was last checked.
+            note = c["note"] if f"from the {last_date} check" in c["note"] else \
+                (c["note"] + " " if c["note"] else "") + f"(Not rechecked; from the {last_date} check.)"
+            new.setdefault("coverage", []).append({**c, "note": note})
+            kept["coverage"] += 1
+    rechecked = set(new.get("tabs", {}))
+    status_new = new.setdefault("area_status", {})
+    for t, st in old_status.items():
+        if t not in status_new and t not in rechecked:
+            status_new[t] = st
+            kept["area_status"] += 1
     for s in new.get("summary", []):
         prev = steps.get(" ".join(s.get("action", "").lower().split()))
         if prev:
@@ -260,7 +301,10 @@ def main():
     for k, v in count.items():
         print(f"{k}: {v}")
     print(f"resolved items handled by: {mode}; archive now holds {len(archive)} rows")
-    print(f"summary steps carried over: {carried} of {len(new.get('summary', []))}")
+    print(f"summary steps carried over: {carried} of {len(new.get('summary', []))}"
+          + (f" (none in findings.json: kept all {kept['summary']} from the spreadsheet)" if kept["summary"] else ""))
+    print(f"kept from the spreadsheet: {kept['coverage']} What was checked rows not rechecked, "
+          f"{kept['area_status']} area statuses for tabs not rechecked")
     if count["reopened"]:
         print("Some rows were ticked done but are still found. Mention them to the owner.")
 
