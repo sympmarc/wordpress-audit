@@ -398,6 +398,88 @@ def test_progress_report_flags_score_mismatch(findings, tmp_path):
     assert "spreadsheet_shows" in data and data["made_by_earlier_version"] is False
 
 
+def _item(pid, title, slug, ptype, content, status="publish", attachment=""):
+    att = f"<wp:attachment_url>{attachment}</wp:attachment_url>" if attachment else ""
+    return (f"<item><title>{title}</title><link>https://www.example.org/{slug}/</link>"
+            f"<content:encoded><![CDATA[{content}]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded>"
+            f"<wp:post_id>{pid}</wp:post_id><wp:post_date>2026-01-01 10:00:00</wp:post_date>"
+            f"<wp:post_modified>2026-01-01 10:00:00</wp:post_modified><wp:post_name>{slug}</wp:post_name>"
+            f"<wp:status>{status}</wp:status><wp:post_parent>0</wp:post_parent><wp:post_type>{ptype}</wp:post_type>"
+            f"{att}</item>")
+
+
+def nav_and_settings_export(tmp_path):
+    items = [
+        _item(1, "Home", "home", "page", '<a href="/kits/">Kits</a>').replace(
+            "https://www.example.org/home/", "https://www.example.org/"),
+        _item(2, "Kits", "kits", "page",
+              '<!-- wp:uagb/info-box {"ctaLink":"https://www.example.org/gecko-story/",'
+              '"iconImage":{"url":"https:\\/\\/www.example.org\\/wp-content\\/uploads\\/2026\\/01\\/bg.jpg"}} -->'
+              '<p>No links here.</p><!-- /wp:uagb/info-box -->'),
+        _item(3, "Gecko story", "gecko-story", "page", ""),
+        _item(4, "Hours", "hours", "page", ""),
+        _item(5, "Navigation", "navigation", "wp_navigation",
+              '<!-- wp:navigation-link {"url":"https://www.example.org/hours/"} /-->'
+              '<a href="https://www.example.org/hours/">Hours</a>'),
+        _item(6, "bg", "bg", "attachment", "", status="inherit",
+              attachment="https://www.example.org/wp-content/uploads/2026/01/bg.jpg"),
+    ]
+    xml = ('<?xml version="1.0"?><rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" '
+           'xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">'
+           '<channel><title>T</title><pubDate>Thu, 17 Dec 2026 00:00:00 +0000</pubDate>'
+           '<wp:base_site_url>https://www.example.org</wp:base_site_url>'
+           '<wp:base_blog_url>https://www.example.org</wp:base_blog_url>' + "".join(items) + "</channel></rss>")
+    path = tmp_path / "nav.xml"
+    path.write_text(xml)
+    return path
+
+
+def test_block_settings_and_navigation_blocks(tmp_path):
+    export = nav_and_settings_export(tmp_path)
+
+    def analyze(*extra):
+        out = tmp_path / "f.json"
+        run("analyze_export.py", export, "--out", out, "--site", "https://www.example.org", *extra)
+        data = json.loads(out.read_text())
+        return {r["item"]: r for r in data["tabs"]["Unlinked pages"]}, data
+
+    unlinked, data = analyze()
+    # #24: the address in the block's settings isn't a link, so the page it names is still unlinked...
+    assert unlinked["Gecko story"]["kind"] == "Pages with no links to them"
+    assert not any("gecko-story" in str(r) for r in data["tabs"].get("Broken links", []))
+    # ...but the image named in the settings is in use.
+    assert not any("bg.jpg" in str(r) for r in data["tabs"].get("Unused media", []))
+    # #23: reached only through a navigation block: a Low check by default...
+    assert unlinked["Hours"]["priority"] == "Low"
+    assert unlinked["Hours"]["kind"] == "Pages linked only from a navigation block"
+    # ...and unlinked (Medium) on a classic theme.
+    unlinked, _ = analyze("--classic-theme")
+    assert unlinked["Hours"]["priority"] == "Medium"
+    assert "doesn't show" in unlinked["Hours"]["kind"]
+    assert "Kits" not in unlinked
+
+
+def test_partial_recheck_keeps_summary_and_coverage(findings, tmp_path):
+    full = complete(findings, "2026-12-01")
+    full["coverage"].append({"check": "Backups", "status": "Checked", "note": "Daily, restore tested"})
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(full))
+    wb_path = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, wb_path)
+    # A partial re-check: only Broken links, and no summary, coverage or area_status at all.
+    partial = {"site": full["site"], "audit_date": "2026-12-15", "tabs": {"Broken links": full["tabs"]["Broken links"]}}
+    p = tmp_path / "p.json"
+    p.write_text(json.dumps(partial))
+    m = tmp_path / "m.json"
+    out = run("update_workbook.py", wb_path, p, m, "--resolved", "archive").stdout
+    merged = json.loads(m.read_text())
+    assert len(merged["summary"]) == len(full["summary"]) and "kept all" in out
+    backups = next(c for c in merged["coverage"] if c["check"] == "Backups")
+    assert backups["status"] == "Checked" and "from the 2026-12-01 check" in backups["note"]
+    assert "Broken links" not in merged["area_status"] and merged["area_status"]
+    run("build_workbook.py", m, tmp_path / "Example site cleanup audit 2026-12-15.xlsx")
+
+
 def test_record_fixes(findings, tmp_path):
     f = tmp_path / "f.json"
     f.write_text(json.dumps(complete(findings)))
@@ -420,6 +502,36 @@ def test_record_fixes(findings, tmp_path):
         assert ws.cell(r["row"], col["Date fixed"]).value == "2026-12-05"
     again = run("record_fixes.py", "list", out, "--search", "FREE100").stdout
     assert again.strip() == ""
+
+
+def test_record_fixes_refuses_an_older_copy(findings, tmp_path):
+    f = tmp_path / "f.json"
+    data = complete(findings, "2026-12-01")
+    f.write_text(json.dumps(data))
+    old = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, old)
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, tmp_path / "Example site cleanup audit 2026-12-15.xlsx")
+    fx = tmp_path / "fixes.json"
+    fx.write_text(json.dumps([{"tab": "Summary", "row": 5, "date": "2026-12-16"}]))
+    p = run("record_fixes.py", "apply", old, fx, old, check=False)
+    assert p.returncode and "isn't the latest" in (p.stdout + p.stderr) and "2026-12-15" in (p.stdout + p.stderr)
+    assert "Ticked 1" in run("record_fixes.py", "apply", old, fx, tmp_path / "o.xlsx", "--not-latest-ok").stdout
+
+
+def test_progress_report_quiet_period(findings, tmp_path):
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings, "2026-12-01")))
+    wb_path = tmp_path / "a.xlsx"
+    run("build_workbook.py", f, wb_path)
+    out = tmp_path / "p.json"
+    res = run("progress_report.py", wb_path, "--out", out, "--since", "2026-12-20").stdout
+    assert json.loads(out.read_text())["nothing_changed"] is True and "NOTHING CHANGED" in res
+    run("progress_report.py", wb_path, "--out", out, "--since", "2026-11-01")
+    assert json.loads(out.read_text())["nothing_changed"] is False
+    run("progress_report.py", wb_path, "--out", out)
+    assert json.loads(out.read_text())["nothing_changed"] is False
 
 
 def test_find_audits(findings, tmp_path):
@@ -511,6 +623,12 @@ def test_package_layout(tmp_path):
     assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
     assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
     assert "scripts/openpyxl_bundle.py" in flat and "references/third-party-licenses.md" in flat
+    # ChatGPT ignores uploaded skills whose files only their owner can read.
+    for zpath in (ROOT / "dist" / "wordpress-site-cleanup-audit-claude.zip",
+                  ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip"):
+        for i in zipfile.ZipFile(zpath).infolist():
+            mode = (i.external_attr >> 16) & 0o777
+            assert not mode or mode & 0o044 == 0o044, (zpath.name, i.filename, oct(mode))
     allowed = (".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash")
     assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/") and not n.endswith("/"))
     # Copilot refuses files nested more than three folders deep; stay well inside that.

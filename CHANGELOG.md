@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.5 (2026-12-25)
+
+- **Partial re-checks keep their context** (#25): when `findings.json` has no Summary, What was checked rows or area statuses, the merge keeps the spreadsheet's, marking checks that weren't redone with the date they were last done. It says how many Summary steps a new Summary would drop.
+- **Connection options** (#31): Jetpack's documentation now says agents can connect on every Jetpack site, including the Free plan, once MCP access is turned on under Jetpack > Jetpack AI > Settings. The skill says so (noting that some connector listings still mention Jetpack AI or Complete), suggests Read permissions only for an audit, warns that one WordPress.com connection reaches every site on the account, and adds the WordPress MCP Adapter for self-hosted sites without Jetpack.
+- **Navigation blocks** (#23): pages reached only through a navigation block (a Site Editor menu) are no longer counted as linked. They're reported as a Low check, or as unlinked (Medium) with `--classic-theme` or when the live header and footer were checked.
+- **Block settings** (#24): addresses inside block settings (`<!-- wp:... -->` comments) are no longer treated as links, so they don't hide unlinked pages or show up as broken links. Images named there still count as used.
+- **Ticking the wrong file** (#26): `record_fixes.py` refuses a spreadsheet when a newer audit for the same site is in the same folder.
+- **Quiet periods** (#45): the progress report notices when nothing was ticked and no re-check ran in the period, and suggests recording fixes or skipping the report.
+- **ChatGPT** (#32): README install steps for ChatGPT (Plugins > Skills > Add > Upload from your computer) and notes from testing. A test checks that every file in the ZIPs is readable, which ChatGPT needs.
+
+**Re-running:** not needed. The navigation-block and block-settings fixes can move a few pages between Unlinked pages and Broken links at the next monthly re-check.
+
 ## 1.1.4 (2026-12-23)
 
 Fixes from the first complete audits in Microsoft 365 Copilot Chat (#1) and the ChatGPT test (#2).

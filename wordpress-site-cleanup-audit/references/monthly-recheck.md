@@ -20,7 +20,7 @@ Copies pile up: renamed files, a copy in another folder, an older audit beside a
    - **Archive** (default): move them to an Archive tab, with the date and how each was resolved. Keeps a record of the work done.
    - **Purge:** delete them. Shorter file, no history.
    - **Keep:** leave them on their tab, ticked. Useful when the owner wants to see this month's fixes before they go.
-3. Run the checks again with the same scope, unless the owner wants changes. Write the new results to `findings.json` as in SKILL.md, section 5. Include every rechecked tab, even with no rows (`"Plugins": []`): a tab left out is treated as not rechecked, and its open rows stay as they were.
+3. Run the checks again with the same scope, unless the owner wants changes. Write the new results to `findings.json` as in SKILL.md, section 5. Include every rechecked tab, even with no rows (`"Plugins": []`): a tab left out is treated as not rechecked, and its open rows stay as they were. For a partial re-check, `findings.json` needs only the rechecked tabs and their What was checked rows: the merge keeps the Summary steps, What was checked rows and area statuses it isn't given, marking kept checks with the date they were last done. Pass a new `summary` only when the steps should change, and include every step that still applies (the merge says how many it would drop).
 4. Merge, then build:
 
 ```

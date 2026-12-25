@@ -22,6 +22,8 @@ It gives the overall score and grade now (from today's ticks, and whether it is 
 
 If `lighthouse.pages` is not zero, give the median and lowest page score in one line, and explain that Lighthouse scores each live page with automated checks while the Accessibility grade counts open problems, so the two can differ.
 
+If `nothing_changed` is true, nothing was ticked, no Summary step was done and no re-check ran in the period. Say so, and suggest recording any fixes first (`record-fixes.md`) or skipping this report; write it only if the owner still wants it. Weekly reports work from ticks alone: new problems, and confirmation that fixes worked on the site, come only from a re-check.
+
 Use `score_now` as the one score in the report. If `score_note` is not empty, the spreadsheet itself shows a different number (`spreadsheet_shows`): say so in one plain sentence based on the note, so a reader who opens the spreadsheet isn't confused, and suggest converting older spreadsheets (see `monthly-recheck.md`).
 
 **Write it for the reader.**

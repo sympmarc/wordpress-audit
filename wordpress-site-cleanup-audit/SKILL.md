@@ -7,7 +7,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.1.4** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
+**Version 1.1.5** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
 
 **Check for a newer version at the start of every run**, before the questions:
 - Run `python3 -I scripts/check_version.py`. It prints "up to date", "update available" or "could not check".
@@ -31,7 +31,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> This audit skill (version 1.1.4) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.1.5) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -53,8 +53,8 @@ Ask before doing anything else. Use a multiple-choice question tool if there is 
    - Progress report: what has improved, written for people who aren't technical
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
 3. **Is this assistant connected to the site?** Check the tools available in this session before asking, and say which you found.
-   - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack AI or Jetpack Complete). Claude and ChatGPT offer it as a ready-made connector; assistants that accept MCP servers, such as GitHub Copilot in VS Code, can add it as one.
-   - WPVibe, or another WordPress MCP server for a self-hosted site
+   - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack). Claude and ChatGPT offer it as a connector; assistants that accept MCP servers can add it as one.
+   - WPVibe, the WordPress MCP Adapter, or another MCP server for a self-hosted site
    - Neither: I can use wp-admin in a browser, an export file, or just the public address
 
    If neither is set up, read `references/connections.md`, explain before the audit starts why one helps, and let them choose. If this assistant cannot use MCP servers or connectors at all (Microsoft 365 Copilot Chat, for example, has no WordPress connector), don't suggest setting one up: ask for the export (section 3), use the public site, and mark the checks that need a connection "Not checked".
@@ -119,7 +119,7 @@ python3 -I <skill folder>/scripts/analyze_export.py EXPORT.xml [MORE.xml ...] \
   --live-links links.txt --out findings.json
 ```
 
-Add `--include-store` only if the user agreed to store checks, `--alias old.example.org` if the site had another hostname, and `--site https://...` if the address in the export is wrong.
+Add `--include-store` only if the user agreed to store checks, `--alias old.example.org` if the site had another hostname, `--site https://...` if the export's address is wrong, and `--classic-theme` for a classic (non-block) theme.
 
 3. Read the printed warnings first. They say when results are incomplete.
 

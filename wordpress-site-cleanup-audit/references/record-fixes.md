@@ -4,7 +4,7 @@
 
 Fixes often happen outside the spreadsheet: in another chat, by staff, or by the host. This task ticks them off so the Scorecard, re-checks and progress reports know about them. It doesn't check the site, so it is quick and cheap.
 
-1. Find the latest spreadsheet (see `monthly-recheck.md`, Which spreadsheet to start from).
+1. Find the latest spreadsheet (see `monthly-recheck.md`, Which spreadsheet to start from). `record_fixes.py` refuses a file when a newer audit for the same site is beside it, so fixes don't go into a copy the next re-check won't use. If it refuses, record the fixes in the newer file; use `--not-latest-ok` only if the owner says that file is right.
 2. Ask what was fixed, and roughly when. Pasted notes, an email or a summary from another chat all work.
 3. List the open rows and match them to what the owner said:
 
