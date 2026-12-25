@@ -24,6 +24,11 @@ from privacy import KEEP_TABS, redact  # noqa: E402
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.chart import BarChart, LineChart, Reference
+from openpyxl.chart.layout import Layout, ManualLayout
+from openpyxl.chart.text import RichText
+from openpyxl.chart.title import title_maker
+from openpyxl.drawing.text import CharacterProperties, Paragraph, ParagraphProperties
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -122,7 +127,7 @@ def sheet(wb, title, columns, rows, heading, note, spare):
     if col:
         for level, color in zip(PRIORITIES, ("F8D2CC", "FCE9BF", "E3EDF3", "F1F3F5")):
             ws.conditional_formatting.add(f"{col}{HEADER + 1}:{col}{last}", FormulaRule(
-                formula=[f'${col}{HEADER + 1}="{level}"'], fill=PatternFill("solid", bgColor=color)))
+                formula=[f'${col}{HEADER + 1}="{level}"'], fill=cf_fill(color)))
     choices("Status", STATUSES)
     for name in ("Date fixed", "First found", "Archived"):
         if name in names:
@@ -156,7 +161,7 @@ def scorecard(wb, data, site, when, blank):
     tabs = data.get("tabs", {})
     status = data.get("area_status", {})
     prev = data.get("previous_scores", {})
-    first = 16
+    first = FIRST_AREA_ROW
     last_row = first + len(TABS) - 1
     put(ws, 1, 1, f"Scorecard: {site}").font = Font(name=FONT, size=15, bold=True)
     put(ws, 2, 1, f"{when}. " + ("Provisional grades: the starting priorities haven't been reviewed for "
@@ -173,43 +178,51 @@ def scorecard(wb, data, site, when, blank):
     all_w = "+".join(f"SUM('{t}'!$M${HEADER + 1}:$M${DETAIL_ROWS})" for t in TABS)
     arch = archive_weight(data.get("archive") or [])
     urgent = "+".join(f'IF(F{row_of[t]}="\u2014",0,C{row_of[t]})' for t in URGENT_AREAS)
-    caps = "".join(f"IF(B9>={n},{c}," for n, c in CAPS) + "100" + ")" * len(CAPS)
+    caps = "".join(f"IF({URGENT}>={n},{c}," for n, c in CAPS) + "100" + ")" * len(CAPS)
     grade_of = lambda cell: "".join(f'IF({cell}>={f},"{g}",' for f, g in OVERALL[:-1]) + '"F"' + ")" * (len(OVERALL) - 1)
     head = [
         ("Overall score", f'=IF(SUM({rng("K")})=0,"\u2014",MIN(ROUND(SUMPRODUCT({rng("J")},{rng("K")})/SUM({rng("K")}),0),{caps}))'),
-        ("Grade", f'=IF(ISNUMBER(B4),{grade_of("B4")},"\u2014")'),
+        ("Grade", f'=IF(ISNUMBER({SCORE}),{grade_of(SCORE)},"\u2014")'),
         ("Areas checked", f'=COUNTIF({rng("B")},"Checked")&" fully, "&COUNTIF({rng("B")},"Partly checked")&" partly, "'
                           f'&COUNTIF({rng("B")},"Not checked")&" not checked"&IF(COUNTIF({cov},"Not checked")>0,'
                           f'"; "&COUNTIF({cov},"Not checked")&IF(COUNTIF({cov},"Not checked")=1," check"," checks")&" not done (see What was checked)","")'),
         ("Open problems", f'=SUM({rng("C")})&" high, "&SUM({rng("D")})&" medium and "&SUM({rng("E")})&" low kinds of problem"'),
-        ("Work done", f'=IFERROR(ROUND(100*({done_w}+{arch})/({all_w}+{arch}),0)&"% (weighted by importance)","\u2014")'),
+        ("Work done", f'=IFERROR(ROUND(100*({done_w}+{arch})/({all_w}+{arch}),0)&"%","\u2014")'),
         ("Urgent problems open", f"={urgent}"),
         ("Summary steps done", f'=COUNTIF({steps},"{DONE}")&" of "&(COUNTIF({steps},"{DONE}")+COUNTIF({steps},"{OPEN}"))'),
         ("Last check", prev.get("_overall_date") and f'{prev["_overall"]} on {prev["_overall_date"]}'
          or ("" if blank else "First check")),
         ("Resolved since last check", "" if blank or "resolved_this_check" not in data else data["resolved_this_check"]),
     ]
-    order = [4, 5, 6, 7, 8, 9, 10, 11, 12]
+    order = [HEAD_ROW + i for i in range(9)]
     for n, (label, value) in zip(order, head):
         put(ws, n, 1, label, bold=True)
         c = ws.cell(n, 2)
         c.value = value
-        c.font = Font(name=FONT, size=14 if n < 6 else 11, bold=n < 6)
+        c.font = Font(name=FONT, size=14 if n < HEAD_ROW + 2 else 11, bold=n < HEAD_ROW + 2)
         c.alignment = Alignment(horizontal="left", vertical="top")
-    # B9 holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
-    put(ws, 13, 1, "Capped", bold=True)
-    ws.cell(13, 2).alignment = Alignment(horizontal="left", vertical="top")
-    ws.cell(13, 2).value = (f'=IF(AND(ISNUMBER(B4),B9>0,ROUND(SUMPRODUCT({rng("J")},{rng("K")})/SUM({rng("K")}),0)>B4),'
-                            f'"Yes: held at "&B4&" while "&B9&" urgent security, money or privacy problem"&IF(B9>1,"s","")&" "&IF(B9>1,"are","is")&" open","No")')
+    # URGENT holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
+    put(ws, HEAD_ROW + 9, 1, "Capped", bold=True)
+    ws.cell(HEAD_ROW + 9, 2).alignment = Alignment(horizontal="left", vertical="top")
+    ws.cell(HEAD_ROW + 9, 2).value = (f'=IF(AND(ISNUMBER({SCORE}),{URGENT}>0,ROUND(SUMPRODUCT({rng("J")},{rng("K")})/SUM({rng("K")}),0)>{SCORE}),'
+                            f'"Yes: held at "&{SCORE}&" while "&{URGENT}&" urgent security, money or privacy problem"&IF({URGENT}>1,"s","")&" "&IF({URGENT}>1,"are","is")&" open","No")')
     cols = [("Area", 24), ("Status", 15), ("High", 8), ("Medium", 9), ("Low", 8), ("Grade", 8),
             ("Weight", 8), ("Last check", 11), ("Change", 10), ("Points", 6), ("Counts", 6)]
     for i, (name, width) in enumerate(cols, 1):
         c = put(ws, first - 1, i, name, bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="1F3A4D")
         ws.column_dimensions[get_column_letter(i)].width = width
-    ws.column_dimensions["B"].width = 44
-    for col in ("J", "K"):
+    for letter, width in SCORECARD_WIDTHS.items():
+        ws.column_dimensions[letter].width = width
+    for col in ("J", "K", "L", "M", "N"):
         ws.column_dimensions[col].hidden = True
+    # L and M feed the progress chart: importance fixed and still open in each area, counted the
+    # way Work done counts it (resolved items moved to the Archive count as fixed).
+    for i, name in ((12, "Fixed"), (13, "Still open")):
+        put(ws, first - 1, i, name, bold=True)
+    arch_tab = {}
+    for a in data.get("archive") or []:
+        arch_tab.setdefault(a.get("tab"), []).append(a)
     put(ws, first - 2, 3, "Kinds of open problem", color="5A6570").alignment = Alignment(wrap_text=False)
     for r, tab in enumerate(TABS, first):
         q = f"'{tab}'!"
@@ -228,6 +241,12 @@ def scorecard(wb, data, site, when, blank):
                                f'IF(CODE(F{r})<CODE(H{r}),"better","worse")))')
         ws.cell(r, 10).value = "=" + "".join(f'IF(F{r}="{g}",{p},' for g, p in POINTS.items()) + "0" + ")" * len(POINTS)
         ws.cell(r, 11).value = f'=IF(F{r}="\u2014",0,G{r})'
+        done = f"SUMIFS({q}$M${HEADER + 1}:$M${DETAIL_ROWS},{q}{span},\"{DONE}\")"
+        ws.cell(r, 12).value = f"={done}+{archive_weight(arch_tab.get(tab, []))}"
+        ws.cell(r, 13).value = f"=SUM({q}$M${HEADER + 1}:$M${DETAIL_ROWS})-{done}"
+        # N: the chart's label for the area, saying why an area has no bar.
+        ws.cell(r, 14).value = (f'=A{r}&IF(OR(B{r}="Not checked",B{r}="Not applicable")," (not checked)",'
+                                f'IF(L{r}+M{r}=0," (nothing to fix)",""))')
         for i in range(1, 12):
             c = ws.cell(r, i)
             c.border = LINE
@@ -237,10 +256,10 @@ def scorecard(wb, data, site, when, blank):
     dv = DataValidation(type="list", formula1='"' + ",".join(STATUSES) + '"', allow_blank=True)
     ws.add_data_validation(dv)
     dv.add(f"B{first}:B{last_row}")
-    for target, cell in ((f"F{first}:F{last_row}", f"F{first}"), ("B5", "B5")):
+    for target, cell in ((f"F{first}:F{last_row}", f"F{first}"), (GRADE, GRADE)):
         for letters, color in ((("A", "B"), "D5EDDA"), (("C",), "FCE9BF"), (("D", "F"), "F8D2CC")):
             cond = "OR(" + ",".join(f'{cell}="{x}"' for x in letters) + ")"
-            ws.conditional_formatting.add(target, FormulaRule(formula=[cond], fill=PatternFill("solid", bgColor=color)))
+            ws.conditional_formatting.add(target, FormulaRule(formula=[cond], fill=cf_fill(color)))
     ws.conditional_formatting.add(f"I{first}:I{last_row}", FormulaRule(formula=[f'I{first}="worse"'], font=Font(color="B42318")))
     ws.conditional_formatting.add(f"I{first}:I{last_row}", FormulaRule(formula=[f'I{first}="better"'], font=Font(color="1E7B34")))
     note = ("How grades work. Each area is graded by its worst open problems, counting each kind of problem once "
@@ -251,24 +270,128 @@ def scorecard(wb, data, site, when, blank):
             "69 (C) for one or two and 54 (D) for three or more. Overall grade: A 90+, B 78+, C 63+, D 45+, F below. "
             "Work done counts each kind of problem by importance (high 15, medium 5, low 1) and the share of it that "
             "is fixed. A grade covers only what was checked: see Areas checked and the What was checked tab.")
-    put(ws, last_row + 2, 1, note, color="5A6570")
-    ws.merge_cells(start_row=last_row + 2, start_column=1, end_row=last_row + 2, end_column=9)
-    ws.row_dimensions[last_row + 2].height = 110
+    # Under the table: the two charts (see glance_charts), then this note, the Lighthouse line and the credit.
+    nr = last_row + 2 + CHART_ROWS
+    put(ws, nr, 1, note, color="5A6570")
+    ws.merge_cells(start_row=nr, start_column=1, end_row=nr, end_column=9)
+    ws.row_dimensions[nr].height = 125
     if data.get("lighthouse"):
         col = f"'{PAGE_SCORES_TAB}'!$C${HEADER + 1}:$C${HEADER + len(data['lighthouse'])}"
-        c = put(ws, last_row + 3, 1, None, color="5A6570")
+        c = put(ws, nr + 1, 1, None, color="5A6570")
         c.value = (f'="Lighthouse accessibility for live pages: median "&MEDIAN({col})&", lowest "&MIN({col})'
                    f'&" ("&COUNT({col})&" pages, see Page scores). Lighthouse scores each page with automated '
                    f'checks; the Accessibility grade counts open problems, so the two can differ."')
         link_to_tab(c, PAGE_SCORES_TAB)
-        ws.merge_cells(start_row=last_row + 3, start_column=1, end_row=last_row + 3, end_column=9)
-        ws.row_dimensions[last_row + 3].height = 32
-    put(ws, last_row + 4, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+        ws.merge_cells(start_row=nr + 1, start_column=1, end_row=nr + 1, end_column=9)
+        ws.row_dimensions[nr + 1].height = 32
+    put(ws, nr + 3, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
     ws.sheet_view.showGridLines = False
     ws.page_setup.orientation = "landscape"
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     wb.active = 0
     return ws
+
+
+# Scorecard layout: title (rows 1-2), headline numbers (from HEAD_ROW; Work done carries a bar),
+# the area table (from FIRST_AREA_ROW), the note and credit, then two charts. Other scripts find
+# cells by their labels where they can; these positions are kept stable for older spreadsheets.
+def cf_fill(color):
+    """A conditional-format fill that Excel shows as well as LibreOffice."""
+    argb = "FF" + color[-6:]  # opaque: openpyxl would otherwise write a 00 (transparent) alpha
+    return PatternFill(start_color=argb, end_color=argb, fill_type="solid")
+
+
+HEAD_ROW = 4
+FIRST_AREA_ROW = HEAD_ROW + 12
+SCORE, GRADE, WORK, URGENT = (f"B{HEAD_ROW + i}" for i in (0, 1, 4, 5))
+CHART_ROWS = 20  # rows the charts take under the area table (9.5 cm at the default row height)
+SCORECARD_WIDTHS = {"A": 24, "B": 16, "C": 9, "D": 9, "E": 9, "F": 9, "G": 9, "H": 11, "I": 11}
+
+
+def glance(wb, history_rows=0, scored=0):
+    """Visuals on the Scorecard: a work-done bar beside the Work done figure, and two charts
+    under the area table. They read the Scorecard's own formulas and the History tab, so the bar
+    and the progress chart update as items are ticked, and the trend at each re-check."""
+    ws = wb["Scorecard"]
+    r = int(WORK[1:])
+    # 20 blocks, one per 5%. Plain text, so it looks the same in every app and preview.
+    pct = f'IFERROR(VALUE(LEFT({WORK},FIND("%",{WORK})-1)),0)'
+    bar = ws.cell(r, 3)
+    bar.value = (f'=REPT("\u2588",ROUND({pct}/5,0))&REPT("\u2591",20-ROUND({pct}/5,0))'
+                 '&"  weighted by importance"')
+    bar.font = Font(name=FONT, size=12, color="1D9E75")
+    bar.alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
+    ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=9)
+    glance_charts(wb, history_rows, scored)
+
+
+def glance_charts(wb, history_rows=None, scored=None):
+    """The two charts under the Scorecard's area table. openpyxl drops charts when it opens a
+    workbook, so scripts that open and save a finished spreadsheet (record_fixes.py) call this
+    again. With no counts given, they are read from the History tab."""
+    ws = wb["Scorecard"]
+    first, last = FIRST_AREA_ROW, FIRST_AREA_ROW + len(TABS) - 1
+    at = last + 3  # just under the area table
+    if history_rows is None and "History" in wb.sheetnames:
+        vals = [r[1] for r in wb["History"].iter_rows(min_row=HEADER + 1, values_only=True) if r and r[0]]
+        history_rows, scored = len(vals), sum(1 for v in vals if isinstance(v, (int, float)))
+    ws._charts = []
+    # Progress by area: the share of each area's problems fixed and still open, weighted by
+    # importance like Work done. The data sits in hidden columns L and M.
+    pc = BarChart()
+    pc.type, pc.grouping, pc.overlap = "bar", "percentStacked", 100
+    pc.title = title_maker("Fixed and still open, by area")
+    pc.title.overlay = False  # Excel otherwise draws the title over the plot
+    pc.add_data(Reference(ws, min_col=12, max_col=13, min_row=first - 1, max_row=last), titles_from_data=True)
+    pc.set_categories(Reference(ws, min_col=14, min_row=first, max_row=last))  # names, with "nothing to fix"
+    for s_, color in zip(pc.series, ("1D9E75", "D9DEE3")):
+        s_.graphicalProperties.solidFill = color
+        s_.graphicalProperties.line.solidFill = color
+    pc.visible_cells_only = False  # the data columns are hidden
+    pc.y_axis.majorGridlines = None
+    pc.y_axis.number_format = "0%"
+    pc.y_axis.majorUnit = 0.25
+    pc.x_axis.scaling.orientation = "maxMin"  # areas in the same order as the table
+    pc.y_axis.crosses = "max"  # keep the percentages at the bottom with the areas reversed
+    pc.x_axis.delete = pc.y_axis.delete = False
+    pc.x_axis.tickLblSkip = 1  # name every area
+    small = CharacterProperties(sz=800)
+    pc.x_axis.txPr = RichText(p=[Paragraph(pPr=ParagraphProperties(defRPr=small), endParaRPr=small)])
+    pc.gapWidth = 50
+    pc.legend.position = "b"
+    pc.legend.overlay = False
+    # Excel puts the % axis on top when the areas are listed top-down, over the title; move it to the
+    # bottom, and fix the plot area so the title, labels and legend each have their own space.
+    pc.y_axis.crosses = "max"
+    pc.layout = Layout(manualLayout=ManualLayout(layoutTarget="inner", xMode="edge", yMode="edge",
+                                                           x=0.32, y=0.16, w=0.63, h=0.6))
+    pc.legend.overlay = False
+    pc.width, pc.height = 10.4, 9.5  # with the trend chart beside it, as wide as the table
+    ws.add_chart(pc, f"A{at}")
+    # Score over time, from the History tab; it needs two checks to show a trend.
+    if (scored or 0) >= 2 and "History" in wb.sheetnames:
+        h = wb["History"]
+        lc = LineChart()
+        lc.title = title_maker("Score at each check")
+        lc.title.overlay = False
+        lc.add_data(Reference(h, min_col=2, min_row=HEADER, max_row=HEADER + history_rows), titles_from_data=True)
+        lc.set_categories(Reference(h, min_col=1, min_row=HEADER + 1, max_row=HEADER + history_rows))
+        s = lc.series[0]
+        s.graphicalProperties.line.solidFill = "534AB7"
+        s.graphicalProperties.line.width = 28000
+        s.marker.symbol, s.marker.size = "circle", 7
+        s.marker.graphicalProperties.solidFill = "534AB7"
+        lc.y_axis.scaling.min, lc.y_axis.scaling.max = 0, 100
+        lc.y_axis.majorUnit = 25
+        lc.x_axis.delete = lc.y_axis.delete = False
+        lc.legend = None
+        lc.layout = Layout(manualLayout=ManualLayout(layoutTarget="inner", xMode="edge", yMode="edge",
+                                                               x=0.12, y=0.16, w=0.83, h=0.68))
+        lc.width, lc.height = 9.2, 9.5
+        ws.add_chart(lc, f"E{at}")
+    elif not ws.cell(at, 5).value:
+        put(ws, at, 5, "The score-over-time chart appears after the second check.",
+            color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
 
 
 HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "grade"),
@@ -413,7 +536,7 @@ def verify(data, path):
                 bad.append(f"{tab}: {got} rows in the file, {n} in the findings")
             if any(wb[tab].cell(r, 1).value not in (OPEN, DONE) for r in range(HEADER + 1, HEADER + 1 + got)):
                 bad.append(f"{tab}: the Done boxes were changed, so ticking items won't update the scores")
-    if "Scorecard" in wb.sheetnames and wb["Scorecard"]["B4"].value in (None, ""):
+    if "Scorecard" in wb.sheetnames and wb["Scorecard"][SCORE].value in (None, ""):
         bad.append("the Scorecard has no overall score")
     return bad
 
@@ -487,7 +610,11 @@ def build(data, out, blank):
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),
                       key=lambda h: str(h["date"]))
-        history_sheet(wb, past + [history_row(data, when)])
+        hist = past + [history_row(data, when)]
+        history_sheet(wb, hist)
+        glance(wb, len(hist), sum(1 for h in hist if isinstance(h.get("overall"), (int, float))))
+    else:
+        glance(wb)
     wb.save(out)
     if blank:
         return print(f"Saved {out}")

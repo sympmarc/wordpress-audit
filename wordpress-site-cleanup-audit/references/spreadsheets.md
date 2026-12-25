@@ -20,7 +20,7 @@ Every task that reads or writes an audit spreadsheet (a new audit, a re-check, a
 soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
-Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's B4 holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
+Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's Overall score (B4) holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
 
 **Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished.
 

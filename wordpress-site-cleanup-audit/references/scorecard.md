@@ -10,4 +10,6 @@ The first tab is a **Scorecard** (rules in `scripts/scoring.py`, explained on th
 
 Everything is a formula, so grades and work done update as the owner ticks items Done. Do not describe the grade as a security rating or a guarantee: it only reflects what was checked.
 
+**Visuals.** Grades are shaded (A and B green, C amber, D and F red). A bar beside Work done fills one block per 5% fixed. Under the area table, one chart shows the share of each area's problems fixed and still open, weighted by importance like Work done (its figures are in hidden columns L to N; an area with no bar is labelled "nothing to fix" or "not checked"), and another plots the overall score at each check from the History tab (it appears after the second check). The bar and the progress chart change as items are ticked; the trend changes at each re-check. Describe them from the same numbers when asked.
+
 **Page scores.** If Lighthouse accessibility scores were recorded, a Page scores tab lists each live page's score, and the Scorecard shows the median and lowest under the area table. Lighthouse scores each page with automated pass-or-fail checks; the Accessibility grade counts open problems across the site, including low-priority ones on pages waiting to be unpublished. So a site can have high page scores and a low Accessibility grade. Neither is a compliance review.

@@ -236,7 +236,7 @@ def main():
                 (c["note"] + " " if c["note"] else "") + f"(Not rechecked; from the {last_date} check.)"
             new.setdefault("coverage", []).append({**c, "note": note})
             kept["coverage"] += 1
-    rechecked = set(new.get("tabs", {}))
+    # `rechecked` is the set of tabs findings.json brought, taken before old rows were added back.
     status_new = new.setdefault("area_status", {})
     for t, st in old_status.items():
         if t not in status_new and t not in rechecked:
