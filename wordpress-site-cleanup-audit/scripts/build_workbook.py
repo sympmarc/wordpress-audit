@@ -51,7 +51,7 @@ SUMMARY = [("Done", 7), ("Step", 7), ("Priority", 10), ("What to do", 48), ("Why
 COVERAGE = [("Check", 34), ("Status", 18), ("How it was checked, or why not", 80)]
 PRIORITIES = ["High", "Medium", "Low", "Info"]
 STEP_PRIORITIES = ["High", "Medium", "Low"]
-STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable"]
+STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable", "Handled by host"]
 OPEN, DONE = "\u2610", "\u2611"
 HEADER = 4
 CREDIT = f"Made with the WordPress site cleanup audit skill v{VERSION} by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
@@ -184,7 +184,7 @@ def scorecard(wb, data, site, when, blank):
         ("Overall score", f'=IF(SUM({rng("K")})=0,"\u2014",MIN(ROUND(SUMPRODUCT({rng("J")},{rng("K")})/SUM({rng("K")}),0),{caps}))'),
         ("Grade", f'=IF(ISNUMBER({SCORE}),{grade_of(SCORE)},"\u2014")'),
         ("Areas checked", f'=COUNTIF({rng("B")},"Checked")&" fully, "&COUNTIF({rng("B")},"Partly checked")&" partly, "'
-                          f'&COUNTIF({rng("B")},"Not checked")&" not checked"&IF(COUNTIF({cov},"Not checked")>0,'
+                          f'&COUNTIF({rng("B")},"Not checked")&" not checked"&IF(COUNTIF({rng("B")},"Handled by host")>0,", "&COUNTIF({rng("B")},"Handled by host")&" handled by host","")&IF(COUNTIF({cov},"Not checked")>0,'
                           f'"; "&COUNTIF({cov},"Not checked")&IF(COUNTIF({cov},"Not checked")=1," check"," checks")&" not done (see What was checked)","")'),
         ("Open problems", f'=SUM({rng("C")})&" high, "&SUM({rng("D")})&" medium and "&SUM({rng("E")})&" low kinds of problem"'),
         ("Work done", f'=IFERROR(ROUND(100*({done_w}+{arch})/({all_w}+{arch}),0)&"%","\u2014")'),
@@ -232,7 +232,8 @@ def scorecard(wb, data, site, when, blank):
         for i, level in enumerate(("High", "Medium", "Low"), 3):
             ws.cell(r, i).value = (f'=SUMIFS({q}$L${HEADER + 1}:$L${DETAIL_ROWS},'
                                    f'{q}$B${HEADER + 1}:$B${DETAIL_ROWS},"{level}")')
-        ws.cell(r, 6).value = (f'=IF(OR(B{r}="Not checked",B{r}="Not applicable"),"\u2014",IF(C{r}>=2,"F",'
+        # Only checked areas get a grade (Not checked, Not applicable and Handled by host don't).
+        ws.cell(r, 6).value = (f'=IF(AND(B{r}<>"Checked",B{r}<>"Partly checked"),"\u2014",IF(C{r}>=2,"F",'
                                f'IF(C{r}=1,"D",IF(D{r}>=3,"C",IF(D{r}>=1,"B","A")))))')
         ws.cell(r, 7).value = AREA_WEIGHT.get(tab, 1)
         if tab in prev:
@@ -242,11 +243,13 @@ def scorecard(wb, data, site, when, blank):
         ws.cell(r, 10).value = "=" + "".join(f'IF(F{r}="{g}",{p},' for g, p in POINTS.items()) + "0" + ")" * len(POINTS)
         ws.cell(r, 11).value = f'=IF(F{r}="\u2014",0,G{r})'
         done = f"SUMIFS({q}$M${HEADER + 1}:$M${DETAIL_ROWS},{q}{span},\"{DONE}\")"
-        ws.cell(r, 12).value = f"={done}+{archive_weight(arch_tab.get(tab, []))}"
-        ws.cell(r, 13).value = f"=SUM({q}$M${HEADER + 1}:$M${DETAIL_ROWS})-{done}"
+        graded = f'OR(B{r}="Checked",B{r}="Partly checked")'  # no bar for areas that aren't graded
+        ws.cell(r, 12).value = f"=IF({graded},{done}+{archive_weight(arch_tab.get(tab, []))},0)"
+        ws.cell(r, 13).value = f"=IF({graded},SUM({q}$M${HEADER + 1}:$M${DETAIL_ROWS})-{done},0)"
         # N: the chart's label for the area, saying why an area has no bar.
-        ws.cell(r, 14).value = (f'=A{r}&IF(OR(B{r}="Not checked",B{r}="Not applicable")," (not checked)",'
-                                f'IF(L{r}+M{r}=0," (nothing to fix)",""))')
+        ws.cell(r, 14).value = (f'=A{r}&IF(B{r}="Not checked"," (not checked)",IF(B{r}="Not applicable",'
+                                f'" (not applicable)",IF(B{r}="Handled by host"," (handled by host)",'
+                                f'IF(L{r}+M{r}=0," (nothing to fix)",""))))')
         for i in range(1, 12):
             c = ws.cell(r, i)
             c.border = LINE
@@ -364,7 +367,7 @@ def glance_charts(wb, history_rows=None, scored=None):
     # bottom, and fix the plot area so the title, labels and legend each have their own space.
     pc.y_axis.crosses = "max"
     pc.layout = Layout(manualLayout=ManualLayout(layoutTarget="inner", xMode="edge", yMode="edge",
-                                                           x=0.32, y=0.16, w=0.63, h=0.6))
+                                                           x=0.43, y=0.16, w=0.52, h=0.6))  # room for the area labels on one line
     pc.legend.overlay = False
     pc.width, pc.height = 10.4, 9.5  # with the trend chart beside it, as wide as the table
     ws.add_chart(pc, f"A{at}")

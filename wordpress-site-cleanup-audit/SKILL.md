@@ -7,11 +7,11 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.2.0** (also `VERSION` in `scripts/scoring.py`). Give the version when asked, and in the first-run note.
+**Version 1.3.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
 
 **Check for a newer version at the start of every run**, before the questions:
-- Run `python3 -I scripts/check_version.py`. It prints "up to date", "update available" or "could not check".
-- If the script can't reach the internet, fetch https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest with a web tool if you have one and compare its `tag_name` with this version.
+- Run `python3 -I scripts/check_version.py`. It tries GitHub, then the version tags with git, and prints "up to date", "update available" or "could not check".
+- If it can't check, fetch https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest with a web tool if you have one and compare its `tag_name` with this version. A fetched page may be an old stored copy: trust it only if it shows a newer version, and otherwise treat the check as failed, never as "up to date".
 - If neither works (Microsoft 365 Copilot Chat scripts have no network, for example), say once per conversation, in one line, which version this is and that new versions are posted at https://github.com/sympmarc/wordpress-audit/releases/latest.
 - If a newer version exists, say so in one or two lines: this version, the new one, and https://github.com/sympmarc/wordpress-audit/releases/latest, where the release notes say what changed and the README says how to install it in each assistant. Ask whether to update first or carry on with this version. Never download or install it yourself.
 
@@ -31,7 +31,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> This audit skill (version 1.2.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.3.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -85,12 +85,13 @@ Then say in two or three lines what will be checked, what will not, and what is 
 | Unlinked pages, drafts, unused media | Yes | Yes, with export | Yes; menus need "All content" | No |
 | Broken links, menus | Yes | Yes | Suspects only | Pages that can be reached |
 | Accessibility | Yes, plus live pages | Yes | Content only | Live pages only |
-| Users, plugins | Yes | Yes | No | No |
+| Users | Yes | Yes | No | No |
+| Plugins | Yes; on WordPress.com, plans with plugins only | Yes | No | No |
 | Store totals, coupons | Partly | Yes | Often partly; see below | No |
 | Backups, security scan | Yes, on plans that include them | If a plugin or the host shows them | No | No |
 | Server metrics and logs | Some plans | Host's control panel; Tools > Site Health | No | No |
 
-A plugin connection such as WPVibe covers what wp-admin covers (users, plugins, settings, content), but not backups, scans or server metrics unless the host's tools are connected too. Mark anything out of reach "Not checked", with the reason. On a host other than WordPress.com, ask the owner to look up backups, PHP version and error logs in the host's control panel, or to send a screenshot.
+A plugin connection such as WPVibe covers what wp-admin covers (users, plugins, settings, content), but not backups, scans or server metrics unless the host's tools are connected too. Mark anything out of reach "Not checked", with the reason. On a WordPress.com plan without plugins, Plugins is "Not applicable", and backups, scans and server are "Handled by host": WordPress.com runs them and the owner can't change them. Say this before the audit starts. Statuses are plain words: never "Probably" or similar. On a host other than WordPress.com, ask the owner to look up backups, PHP version and error logs in the host's control panel, or to send a screenshot.
 
 ## 3. Get the export
 
@@ -139,9 +140,9 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `summary`: numbered steps in priority order, each with `priority`, `action`, `why`, `tab` (where the details are), and optional `kinds` (the kinds of row it covers), `owner` and `notes`. A step has the same priority as the most serious open rows it covers. Group related rows into one step; aim for 10 to 20. Usual order: confirm backup; security; privacy; money; server errors; legal pages; things visitors see broken; housekeeping. Move up whatever prompted the audit.
 - `kind` names the problem in a few words, the same on every row with that problem ("Images missing alt text"). Rows of one kind are scored once, however many pages it affects. The script sets kinds; give your own rows one too.
 - `priorities_reviewed`: true once you have reviewed the priorities (below); while it is false, the grades are marked provisional.
-- `area_status`: for each tab, Checked, Partly checked, Not checked or Not applicable. Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. An area that was not checked must not get an A.
+- `area_status`: for each tab, Checked, Partly checked, Not checked, Not applicable or Handled by host (only the first two are graded). Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. An area that was not checked must not get an A.
 - **A check you could not do is not a row.** "Security scan: not checked" belongs in `coverage` with status Not checked, not as a High row.
-- `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable) and `note`.
+- `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable, Handled by host) and `note`.
 - `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
 
 ```

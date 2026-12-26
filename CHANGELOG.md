@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 (2026-12-26)
+
+Fixes and small changes, mostly from testing on WordPress.com sites.
+
+- **Version check** (#54, #59): `check_version.py` falls back to the repository's version tags with git when the GitHub API is refused, and says why each try failed ("HTTP 403", "git exit 128"). The skill also checks when asked for its version, says a newly saved version takes effect in a new chat, and trusts a fetched release page only when it shows a newer version (a stored copy can be out of date).
+- **Handled by host** (#58, #61): a new area status for checks the host runs, such as backups, scans and server on WordPress.com plans without plugins. Like Not applicable, it isn't graded. The access table now splits Users from Plugins (plugins need a paid plan on WordPress.com), and statuses are plain words, never "Probably".
+- **WordPress.com uploads** (#62): addresses on `<site>.files.wordpress.com` are read as the site's own uploads, so sidebar images and old post settings no longer show as unused or broken.
+- **File names as alt text** (#63): alt text such as `IMG_1276` or `cliff-walk-2` is reported as a Medium accessibility problem. A real word that matches the file name ("Lighthouse") isn't.
+- **Serialized settings** (#67): counts and sizes inside serialized post settings are no longer read as image IDs, so unused images with low IDs are found. IDs stored under an ID key still count.
+- **Progress chart labels** (#68): areas say "not applicable", "handled by host", "not checked" or "nothing to fix", and the labels have room for one line.
+- **Plan renewal** (#72): Other checks includes the site's WordPress.com or Jetpack plan, its renewal date and auto-renew.
+
+**Re-running:** not needed. The fixes apply from the next monthly re-check. On WordPress.com sites the re-check may find a few more unused images or alt-text problems.
+
+
 ## 1.2.0 (2026-12-25)
 
 Visuals for the Scorecard and the progress report, plus everything listed under 1.1.5, which wasn't published on its own.
