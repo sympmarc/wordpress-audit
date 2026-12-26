@@ -83,6 +83,7 @@ wordpress-site-cleanup-audit/
     ├── progress_report.py   gathers the facts for a progress report
     ├── convert_workbook.py  converts spreadsheets made by earlier versions
     ├── find_audits.py       compares audit spreadsheets to find the latest
+    ├── sites_summary.py     one summary across several audited sites
     ├── record_fixes.py      ticks off fixes made elsewhere
     ├── privacy.py           keeps email addresses out of the spreadsheet
     ├── check_version.py     checks GitHub for a newer release
@@ -105,6 +106,6 @@ tools/package.sh          # writes both ZIPs to dist/
 
 The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). If LibreOffice is installed, they also check that the spreadsheet's formulas give the same grades as `scoring.py`.
 
-To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog.
+To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
 
 Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.

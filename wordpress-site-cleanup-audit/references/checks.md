@@ -15,6 +15,8 @@ Do only the areas in scope.
 
 Leave the grades as the rules give them, so they stay comparable; the note explains them.
 
+**Visits.** Where the connection has statistics (WordPress.com and Jetpack Stats), read them before opening any live page: views per year since the site began, the all-time most viewed posts and pages, and subscribers. Use them to set priorities (a problem on the most viewed page matters more) and to spot a dormant site (above). If live pages were opened first, say that views on the day of the audit may be its own. Report totals only, never visitor details. With no statistics, mark Visits "Not checked".
+
 **Private and Coming Soon sites.** Visitors can't see them, so rate each problem by the harm it does now, and say in its `evidence` what the priority would be if the site were public. Add "Private site: priorities reflect harm now; re-check before making it public" to `site_notes`. Say before the questions that live-page checks and Lighthouse will be partly checked or not checked unless a browser is signed in to the site. When the site goes public, suggest a re-check that reviews those priorities.
 
 ## Running the export script
@@ -36,11 +38,17 @@ Options for `analyze_export.py`:
 
 `http://` links to the site usually redirect and work, so they are one Low row; the pages are listed in `facts` under `http_links_by_page`. Give their total separately from links that may be broken. Category, tag, series and similar listing pages count as working when the term is in the export under its usual address; "Possible listing pages to check" are the ones that couldn't be matched.
 
+**Outside links.** `facts.outside_links` lists every address on another site once, most used first, with the pages that use it. They aren't rows until tested. Test them all on a small site, or the most used ones on a large site, and add a Broken links row for each that fails, then say how many were tested. Reading results: a page that redirects to a site's home page is a dead link; a 403 may only mean the site blocks automated checks, so open it in a browser before calling it broken; and a stored copy from a web tool doesn't prove the page works today.
+
+**Stale content.** The script adds rows for pages that say "coming soon" or "under construction", events that have ended but are still published, pages titled with a past year, and menu pages not edited in over three years. Check each: old event pages kept for the record (question about things odd on purpose) are Info, not Low, and an old menu page that is still accurate needs nothing.
+
 **Drafts and private items.** Type, status, last edit and editor link.
 
 **Users.** Accounts, roles, shared or outside logins, pending invites, and the site admin email. This tab names staff accounts, so tell the user before they share the file.
 
-**Plugins.** For every plugin: active or not, what it does, and how this site appears to use it, with evidence from content, settings and orders. Say "not checked" where that is so. Verify before suggesting deletion of an inactive plugin: content may still depend on it.
+**Plugins and themes** (both on the Plugins tab, which keeps its name so older spreadsheets still match). For every plugin: active or not, what it does, and how this site appears to use it, with evidence from content, settings and orders. Say "not checked" where that is so. Verify before suggesting deletion of an inactive plugin: content may still depend on it.
+
+For themes, through the connection or Appearance > Themes: the active theme, and whether it's a block or classic theme (pass `--classic-theme` for a classic one); a parent theme with a child theme; themes with updates waiting; and installed themes nobody uses. Keep one current default theme as a fallback; others can go (Low, kind "Unused themes"). Edits made straight in the active theme, rather than a child theme or the Site Editor, are lost when it updates (Medium). On WordPress.com plans without plugins, themes are managed for you: record the active theme as Info.
 
 **Store (if agreed).**
 - Failed orders by month, payment method and number of IP addresses. A spike of small identical amounts suggests card testing; check whether that payment option is still on.
@@ -52,7 +60,7 @@ Options for `analyze_export.py`:
 
 **Accessibility.**
 - In content (script): missing or blank alt text, linked images with no description, heading order, vague or raw-address links, tables without headers, frames without titles.
-- On live pages: unnamed buttons and links, unlabeled form fields, contrast, keyboard menus and skip link, overlapping text, phone width. Check the home page and one page of each main type.
+- On live pages: unnamed buttons and links, unlabeled form fields, contrast, keyboard menus and skip link, overlapping text, phone width. On a small site (about 25 posts and pages or fewer), open every post and page, at desktop and phone width: problems like a wide image covering the sidebar can't be seen in the export. On a larger site, check the home page, one page of each main type, the most visited pages, and pages with wide images, tables, embeds or hand-written HTML. Record in `coverage` how many pages were looked at.
 - Google Lighthouse helps here: an automated, open-source checker in Chrome DevTools and behind PageSpeed Insights that scores one page at a time for performance, accessibility, best practices and SEO ([overview](https://developer.chrome.com/docs/lighthouse/overview)). Run its accessibility audit on the home page and the main page types, or every page on a small site, and record each page's score and the problems it names in `findings.json` under `lighthouse` (see SKILL.md, section 5), so the spreadsheet shows them on a Page scores tab. Explain its limits to the owner: each check is pass or fail, so one pale word costs as much as a page of them; it doesn't always say which element failed; and it leaves out manual checks such as tab order and focus traps ([how the score works](https://developer.chrome.com/docs/lighthouse/accessibility/scoring)). A score of 100 means no automated check failed, not that the page is accessible, so still do the keyboard and phone-width checks by hand.
 - List what was not tested (screen reader, checkout, forms, PDFs, captions).
 
@@ -69,6 +77,20 @@ Options for `analyze_export.py`:
 **Staff email (optional, read-only).** If an email connector such as Outlook or Gmail is connected, offer to search it for site problems that staff have reported: failed checkouts or labels, login trouble, lost form messages, spam, access requests, and plugin or hosting renewals and invoices. Search by the site's domain, the host, WooCommerce and plugin names, and words like invoice, renewal, license, locked out. Read only the threads that bear on the site, and skip unrelated mail such as payroll, personnel or other organizations. Report what is found as rows on the matching tab, with the dates and the roles involved but not names, addresses or message text, and mark them "from staff email, not yet tested". Say what was not found; no renewal email does not mean nothing is paid for. Never send, delete or label mail.
 
 **Other checks.** Real-visitor speed, domain renewal and ownership, privacy, refund and shipping pages, who receives notification emails, data retention, outside links.
+
+**Email delivery.** Contact forms, orders and password resets only arrive if the domain's mail records are right. For a site with its own domain, look up its DNS records, with the WordPress.com domain tools if the domain is there, or else a web DNS lookup (such as `https://dns.google/resolve?name=example.org&type=TXT`):
+- SPF: a TXT record on the domain starting `v=spf1`. DMARC: a TXT record on `_dmarc.<domain>` starting `v=DMARC1`. Missing either is Medium (site mail may land in spam). DMARC set to `p=none` is Low: it reports but protects nothing.
+- DKIM: needs the mail service's selector (for example `google._domainkey`, `selector1._domainkey` for Microsoft 365). Check the usual one for the service the MX records point to, and say "not found" rather than "missing" if the selector is unknown.
+- How the site sends mail: an SMTP or mail-service plugin (WP Mail SMTP, Post SMTP and similar), or the host's default, which often fails these checks. Never send a test message without the owner's approval.
+On a `.wordpress.com` address with no domain of its own, mark Email delivery "Not applicable".
+
+**Comments and spam.** `facts.comments` has counts by status. The script adds rows for comments open on posts over two years old and comments waiting for review. Also check, where the connection or wp-admin shows them, whether Akismet or another spam filter is active, how many comments are in spam, and who receives comment notifications. Counts only: never copy commenters' names, emails or text.
+
+**Search visibility.** The basics, not a full SEO audit:
+- The "Discourage search engines from indexing this site" setting (Settings > Reading), or the privacy setting on WordPress.com. On a public site that wants visitors it's High; on a private or Coming Soon site it's expected.
+- A sitemap (`/wp-sitemap.xml`, or the one an SEO plugin makes) and what `/robots.txt` blocks.
+- On the home page and main pages, a missing or duplicate page title or meta description (Low).
+For anything further, suggest a full SEO audit (the WordPress.com connector has one).
 
 **Plan renewal.** On WordPress.com, or with Jetpack, Backup or another paid add-on, read the plan, its renewal or expiry date and whether auto-renew is on, if the connection shows them (the account's purchases or billing history, or the plan list). A lapsed plan can quietly turn off a custom domain, backups or plugins. Expiry within 60 days or auto-renew off is Medium, on the Other checks tab. Report the plan name and date only, never payment details. Where it can't be read, mark it Not checked and say where the owner can look: my.wordpress.com/me/purchases.
 

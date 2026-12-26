@@ -914,3 +914,135 @@ def test_start_fresh_keeps_history_and_site_notes(findings, tmp_path):
     r = subprocess.run([sys.executable, "-I", str(SCRIPTS / "build_workbook.py"), f, tmp_path / "x.xlsx"],
                        capture_output=True, text=True)
     assert r.returncode and "site_notes" in (r.stderr + r.stdout)
+
+
+# --- 1.5.0 ---------------------------------------------------------------------------------
+
+RELEASE_FIXTURES = sorted((FIXTURES / "releases").glob("*.xlsx"))
+
+
+@pytest.mark.parametrize("old", RELEASE_FIXTURES, ids=lambda p: p.stem.rsplit(" ", 1)[-1])
+def test_earlier_release_spreadsheets_keep_working(old, findings, tmp_path):
+    """#81: a spreadsheet made by any earlier 1.x release, with a fix ticked, goes through every task."""
+    import shutil
+    book = tmp_path / old.name
+    shutil.copy(old, book)
+    found = json.loads(run("find_audits.py", book, "--json").stdout)
+    assert found["use"] == str(book) and found["files"][0]["layout"] == "current"
+    listed = run("record_fixes.py", "list", book, "--search", "Coupon").stdout
+    listed = [json.loads(line) for line in listed.splitlines()]
+    assert listed and not any(r["tab"] == "Store and media" for r in listed)   # the ticked row isn't offered again
+    report = tmp_path / "p.json"
+    run("progress_report.py", book, "--out", report)
+    assert json.loads(report.read_text())["fixed_in_period"] >= 1
+    month2 = complete(json.loads(json.dumps(findings)), "2026-12-20")
+    month2["tabs"]["Store and media"] = [x for x in month2["tabs"]["Store and media"] if "FREE100" not in x["item"]]
+    f2, merged = tmp_path / "f2.json", tmp_path / "merged.json"
+    f2.write_text(json.dumps(month2))
+    p = run("update_workbook.py", book, f2, merged, "--resolved", "archive")
+    assert "resolved: 1" in p.stdout
+    data = json.loads(merged.read_text())
+    assert data["archive"][0]["owner"] == "Office manager"           # owners and dates survive
+    assert data["archive"][0]["date_fixed"] == "2026-12-10"
+    new = tmp_path / "new.xlsx"
+    run("build_workbook.py", merged, new)
+    wb = load_workbook(new)
+    dates = [r[0] for r in wb["History"].iter_rows(min_row=5, values_only=True) if r[0]]
+    assert dates == ["2026-12-01", "2026-12-20"] and wb.properties.version == VERSION
+    assert len(charts_in(new)) == 2
+    summary = json.loads(run("sites_summary.py", tmp_path, "--json").stdout)
+    assert any(isinstance(s["score"], int) for s in summary)
+
+
+def stale_export(tmp_path):
+    site = "https://club.example.org"
+    def item(pid, title, slug, ptype, content, status="publish", date="2026-01-01 10:00:00", extra=""):
+        return (f"<item><title>{title}</title><link>{site}/{slug}/</link>"
+                f"<content:encoded><![CDATA[{content}]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded>"
+                f"<wp:post_id>{pid}</wp:post_id><wp:post_date>{date}</wp:post_date><wp:post_modified>{date}</wp:post_modified>"
+                f"<wp:post_name>{slug}</wp:post_name><wp:status>{status}</wp:status><wp:post_parent>0</wp:post_parent>"
+                f"<wp:post_type>{ptype}</wp:post_type>{extra}</item>")
+    def comment(approved, ctype=""):
+        return (f"<wp:comment><wp:comment_author><![CDATA[Somebody Private]]></wp:comment_author>"
+                f"<wp:comment_author_email>someone@example.net</wp:comment_author_email>"
+                f"<wp:comment_date>2026-02-01 10:00:00</wp:comment_date><wp:comment_content><![CDATA[secret words]]></wp:comment_content>"
+                f"<wp:comment_approved>{approved}</wp:comment_approved><wp:comment_type>{ctype}</wp:comment_type></wp:comment>")
+    meta = lambda k, v: f"<wp:postmeta><wp:meta_key>{k}</wp:meta_key><wp:meta_value><![CDATA[{v}]]></wp:meta_value></wp:postmeta>"
+    out = '<a href="https://gone.example.com/report">report</a> <a href="https://gone.example.com/report">again</a>'
+    items = [
+        item(1, "Home", "home", "page", f'<a href="/new/">New</a> <a href="/schedule-2019/">2019</a> {out}').replace(f"{site}/home/", f"{site}/"),
+        item(2, "New site", "new", "page", "<p>We're working on a new site. Coming soon!</p>"),
+        item(3, "Schedule 2019", "schedule-2019", "page", "<p>Old dates</p>"),
+        item(4, "Spring fair", "spring-fair", "tribe_events", "<p>Fair</p>", extra=meta("_EventEndDate", "2020-05-01 17:00:00")),
+        item(5, "Autumn fair", "autumn-fair", "tribe_events", "<p>Fair</p>", extra=meta("_EventEndDate", "2099-10-01 17:00:00")),
+        item(6, "Old news", "old-news", "post", '<a href="https://other.example.com/x">x</a>', date="2015-03-01 10:00:00",
+             extra="<wp:comment_status>open</wp:comment_status>" + comment("1") + comment("0") + comment("spam") + comment("1", "pingback")),
+        item(7, "Recent news", "recent-news", "post", "<p>Hi</p>", date="2026-11-01 10:00:00",
+             extra="<wp:comment_status>open</wp:comment_status>"),
+    ]
+    xml = ('<?xml version="1.0"?><rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" '
+           'xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">'
+           f'<channel><title>Club</title><pubDate>Sat, 26 Dec 2026 00:00:00 +0000</pubDate>'
+           f'<wp:base_site_url>{site}</wp:base_site_url><wp:base_blog_url>{site}</wp:base_blog_url>'
+           + "".join(items) + "</channel></rss>")
+    path = tmp_path / "club.xml"
+    path.write_text(xml)
+    return path
+
+
+def test_outside_links_comments_and_stale_content(tmp_path):
+    out = tmp_path / "f.json"
+    run("analyze_export.py", stale_export(tmp_path), "--out", out)
+    data = json.loads(out.read_text())
+    text = json.dumps(data)
+    assert "Somebody Private" not in text and "someone@example.net" not in text and "secret words" not in text
+    links = data["facts"]["outside_links"]                            # #64
+    assert links["total"] == 2 and links["links"][0] == {"url": "https://gone.example.com/report", "uses": 1, "pages": ["Home"]}
+    assert data["facts"]["comments"] == {"approved": 1, "waiting": 1, "spam": 1, "pingbacks": 1}   # #51
+    kinds = {r["kind"]: r for rows_ in data["tabs"].values() for r in rows_}
+    assert "Comments open on old posts" in kinds and "Old news" in kinds["Comments open on old posts"]["evidence"]
+    assert "Recent news" not in kinds["Comments open on old posts"]["evidence"]
+    assert "Comments waiting for review" in kinds
+    stale = {r["kind"]: r for r in data["tabs"]["Broken links"]}      # #52
+    assert stale["Placeholder or 'coming soon' pages"]["item"] == "New site"
+    assert "1 past event" in stale["Past events still published"]["item"]
+    assert stale["Pages titled with a past year"]["item"] == "Schedule 2019"
+
+
+def test_sites_summary(findings, tmp_path):
+    """#70: the latest audit per site, scored, skipping Earlier audits."""
+    for site, day_ in (("one.example.org", "2026-12-01"), ("two.example.org", "2026-11-01")):
+        d = complete(json.loads(json.dumps(findings)), day_)
+        d["site"] = f"https://{site}"
+        if site.startswith("one"):
+            d["site_notes"] = ["Dormant or nearly empty: the grade says little about this site"]
+        f = tmp_path / f"{site}.json"
+        f.write_text(json.dumps(d))
+        (tmp_path / site / "Earlier audits").mkdir(parents=True)
+        run("build_workbook.py", f, tmp_path / site / f"{site.split('.')[0]} site cleanup audit {day_}.xlsx")
+        run("build_workbook.py", f, tmp_path / site / "Earlier audits" / f"{site.split('.')[0]} site cleanup audit 2027-01-01.xlsx")
+    res = json.loads(run("sites_summary.py", tmp_path / "one.example.org", tmp_path / "two.example.org", "--json").stdout)
+    assert [r["date"] for r in res] == ["2026-12-01", "2026-11-01"] and all(r["other_copies"] == 0 for r in res)
+    built = load_workbook(tmp_path / "one.example.org" / "one site cleanup audit 2026-12-01.xlsx")
+    from build_workbook import SCORE
+    assert res[0]["grade"] and res[0]["due"].startswith("due") and "Dormant" in res[0]["note"]
+    out = tmp_path / "summary.xlsx"
+    run("sites_summary.py", tmp_path / "one.example.org", tmp_path / "two.example.org", "--out", out)
+    assert load_workbook(out)["Sites"]["A5"].value == res[0]["site"]
+
+
+def test_instructions_mention_every_script_and_reference():
+    """#81: a script or reference the instructions never mention is invisible to the assistant."""
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    text += "".join(p.read_text(encoding="utf-8") for p in (SKILL / "references").glob("*.md"))
+    helpers = {"vendor_path.py", "scoring.py", "privacy.py", "openpyxl_bundle.py"}  # used by the other scripts
+    for p in (SKILL / "scripts").glob("*.py"):
+        if p.name not in helpers:
+            assert p.name in text, f"{p.name} isn't mentioned in SKILL.md or a reference"
+    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    for p in (SKILL / "references").glob("*.md"):
+        if p.name != "third-party-licenses.md":
+            assert f"references/{p.name}" in text, f"references/{p.name} isn't pointed to"
+    if len(skill) > 19500:
+        import warnings
+        warnings.warn(f"SKILL.md is {len(skill)} characters, close to Copilot's 20,000 limit: move text to references")
