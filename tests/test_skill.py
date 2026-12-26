@@ -727,3 +727,107 @@ def test_skill_md_fits_and_references_exist():
     desc = re.search(r'description: "?([^"\n]+)"?', front).group(1)
     assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) and len(name) <= 64
     assert 1 <= len(desc) <= 1024
+
+
+# --- 1.3.0 ---------------------------------------------------------------------------------
+
+def test_version_check_reads_git_tags(monkeypatch, capsys):
+    import check_version as cv
+    out = "a\trefs/tags/v1.9.0\nb\trefs/tags/v1.10.0\nc\trefs/tags/v1.10.0^{}\nd\trefs/tags/beta\n"
+    assert cv.highest_tag(out) == "v1.10.0"                 # compared as versions, not text
+    # #59: when the API is refused, fall back to the tags, and say why each try failed.
+    import urllib.error
+
+    def refused():
+        raise urllib.error.HTTPError(cv.API, 403, "Forbidden", {}, None)
+    monkeypatch.setattr(cv, "from_api", refused)
+    monkeypatch.setattr(cv, "from_git", lambda: "v99.0.0")
+    cv.main()
+    assert capsys.readouterr().out.startswith("update available:")
+    monkeypatch.setattr(cv, "from_git", lambda: (_ for _ in ()).throw(RuntimeError("git exit 128")))
+    cv.main()
+    line = capsys.readouterr().out
+    assert line.startswith("could not check:") and "HTTP 403" in line and "git exit 128" in line
+
+
+def wpcom_export(tmp_path):
+    """A WordPress.com blog: uploads appear both as wp-content/uploads and files.wordpress.com."""
+    site = "https://oldblog.wordpress.com"
+    def item(pid, title, slug, ptype, content, status="publish", att="", meta=""):
+        a = f"<wp:attachment_url>{att}</wp:attachment_url>" if att else ""
+        return (f"<item><title>{title}</title><link>{site}/{slug}/</link>"
+                f"<content:encoded><![CDATA[{content}]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded>"
+                f"<wp:post_id>{pid}</wp:post_id><wp:post_date>2010-08-01 10:00:00</wp:post_date>"
+                f"<wp:post_modified>2010-08-01 10:00:00</wp:post_modified><wp:post_name>{slug}</wp:post_name>"
+                f"<wp:status>{status}</wp:status><wp:post_parent>0</wp:post_parent><wp:post_type>{ptype}</wp:post_type>"
+                f"{a}{meta}</item>")
+    up = site + "/wp-content/uploads/2010/08/"
+    serial = 'a:3:{s:7:"primary";s:0:"";s:6:"images";a:2:{i:7;i:8;}s:5:"width";i:640;}'
+    meta = (f"<wp:postmeta><wp:meta_key>tagazine-media</wp:meta_key><wp:meta_value><![CDATA[{serial}]]></wp:meta_value></wp:postmeta>"
+            f"<wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value><![CDATA[9]]></wp:meta_value></wp:postmeta>"
+            f"<wp:postmeta><wp:meta_key>gallery_settings</wp:meta_key><wp:meta_value><![CDATA["
+            f'a:1:{{s:13:"attachment_id";i:10;}}]]></wp:meta_value></wp:postmeta>'
+            f"<wp:postmeta><wp:meta_key>old_image_link</wp:meta_key><wp:meta_value><![CDATA["
+            f"https://oldblog.files.wordpress.com/2010/08/beach.jpg]]></wp:meta_value></wp:postmeta>")
+    items = [
+        item(1, "Home", "home", "page", '<a href="/trip/">Trip</a>').replace(f"{site}/home/", f"{site}/"),
+        item(2, "Trip", "trip", "post",
+             f'<img src="{up}IMG_1276.jpg" alt="IMG_1276"><img src="{up}cliff-walk-2.jpg" alt="cliff-walk-2">'
+             f'<img src="{up}lighthouse.jpg" alt="Lighthouse"><img src="{up}dune.jpg" alt="Dunes at sunset">', meta=meta),
+        item(7, "unused-a", "unused-a", "attachment", "", "inherit", up + "unused-a.jpg"),
+        item(8, "unused-b", "unused-b", "attachment", "", "inherit", up + "unused-b.jpg"),
+        item(9, "thumb", "thumb", "attachment", "", "inherit", up + "thumb.jpg"),
+        item(10, "galleryimg", "galleryimg", "attachment", "", "inherit", up + "galleryimg.jpg"),
+        item(11, "sidebar", "sidebar", "attachment", "", "inherit", up + "sidebar.jpg"),
+        item(12, "beach", "beach", "attachment", "", "inherit", up + "beach.jpg"),
+    ]
+    xml = ('<?xml version="1.0"?><rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" '
+           'xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">'
+           '<channel><title>Old blog</title><pubDate>Thu, 25 Dec 2026 00:00:00 +0000</pubDate>'
+           f'<wp:base_site_url>{site}</wp:base_site_url><wp:base_blog_url>{site}</wp:base_blog_url>'
+           + "".join(items) + "</channel></rss>")
+    path = tmp_path / "wpcom.xml"
+    path.write_text(xml)
+    live = tmp_path / "live.txt"
+    live.write_text("https://oldblog.files.wordpress.com/2010/08/sidebar.jpg?w=300\n")
+    return path, live
+
+
+def test_wordpress_com_exports(tmp_path):
+    export, live = wpcom_export(tmp_path)
+    out = tmp_path / "f.json"
+    run("analyze_export.py", export, "--out", out, "--live-links", live)
+    data = json.loads(out.read_text())
+    unused = {r["item"] for r in data["tabs"].get("Unused media", [])}
+    # #67: numbers in serialized settings (counts, sizes) aren't IDs; IDs under an ID key are.
+    assert {"unused-a.jpg", "unused-b.jpg"} <= unused
+    assert "thumb.jpg" not in unused and "galleryimg.jpg" not in unused
+    # #62: files.wordpress.com addresses count as the site's own uploads, from live links and settings.
+    assert "sidebar.jpg" not in unused and "beach.jpg" not in unused
+    assert not any("files.wordpress.com" in json.dumps(r) for r in data["tabs"].get("Broken links", []))
+    # #63: file and camera names as alt text are flagged; real descriptions are not.
+    acc = [r for r in data["tabs"]["Accessibility"] if r["kind"] == "Images with a file name as alt text"]
+    assert len(acc) == 1 and "2 image(s)" in acc[0]["problem"] and acc[0]["priority"] == "Medium"
+    assert "Lighthouse" not in acc[0]["evidence"] and "Dunes" not in acc[0]["evidence"]
+
+
+def test_handled_by_host_and_chart_labels(findings, tmp_path):
+    data = complete(findings)
+    data["area_status"] = {"Security and server": "Handled by host", "Plugins": "Not applicable",
+                           "Store and media": "Not checked"}
+    data["tabs"]["Security and server"] = []
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(data))
+    wb_path = tmp_path / "w.xlsx"
+    run("build_workbook.py", f, wb_path)
+    ws = load_workbook(wb_path)["Scorecard"]
+    rows = {ws.cell(r, 1).value: r for r in range(16, 26)}
+    sec = rows["Security and server"]
+    assert '"Checked"' in ws.cell(sec, 6).value and '"Partly checked"' in ws.cell(sec, 6).value
+    label = ws.cell(sec, 14).value
+    # #68: each status gets its own label.
+    for words in ("(not checked)", "(not applicable)", "(handled by host)", "(nothing to fix)"):
+        assert words in label
+    assert summarize({t: v for t, v in data["tabs"].items()}, data["area_status"])["score"] == \
+        summarize({t: v for t, v in data["tabs"].items() if t != "Security and server"},
+                  {**data["area_status"], "Security and server": "Not applicable"})["score"]

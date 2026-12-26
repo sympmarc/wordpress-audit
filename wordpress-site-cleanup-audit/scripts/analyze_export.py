@@ -70,6 +70,29 @@ RISKY_FILE = re.compile(
 MEDIA_KEY = re.compile(
     r"thumb|image|img|logo|icon|gallery|attach|photo|banner|background|file|media|picture|video|audio|pdf",
     re.I)
+# Alt text that is a file name or a camera or upload name says nothing to a screen reader user.
+CAMERA_NAME = re.compile(
+    r"^(img|dsc|dscn|dscf|dcim|pxl|pict|mvimg|gopr|sam|wp|photo|image|screenshot|screen shot|scan)"
+    r"[ _-]?\d[\w -]*$|^\d{4,}([ _-]\d+)*$|^[a-f0-9-]{20,}$", re.I)
+IMAGE_EXT = re.compile(r"\.(jpe?g|png|gif|webp|avif|heic|tiff?|bmp|svg)$", re.I)
+# Settings whose numbers are not image IDs (counts, sizes and lengths in serialized data).
+NOT_MEDIA_META = {"_wp_attachment_metadata", "tagazine-media"}
+SERIAL_ID = re.compile(
+    r's:\d+:"(?:id|ID|attachment_id|image_id|media_id|imageID|mediaId|thumbnail_id)";(?:i:(\d+)|s:\d+:"(\d+)")')
+
+
+def file_name_alt(alt, src):
+    """Whether alt text is just the image's file name, or a camera or upload name like IMG_1276."""
+    a = " ".join(alt.split()).strip()
+    if not a:
+        return False
+    norm = lambda x: re.sub(r"[\s_.-]+", " ", IMAGE_EXT.sub("", x)).strip().lower()
+    stem = norm(media_key(src).rsplit("/", 1)[-1]) if src else ""
+    # A matching file name counts only when it looks like one: "Lighthouse" for lighthouse.jpg is fine.
+    named = stem and norm(a) == stem and re.search(r"[-_\d]", a) and " " not in a
+    return bool(IMAGE_EXT.search(a) or CAMERA_NAME.match(a) or named)
+
+
 # Taxonomies whose usual address differs from their name.
 TERM_BASES = {"post_tag": "tag", "product_cat": "product-category", "product_tag": "product-tag"}
 HTTP_KIND = "http:// links to this site"
@@ -201,7 +224,7 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.hrefs, self.srcs = [], []
-        self.no_alt, self.blank_alt, self.bare_linked = [], [], []
+        self.no_alt, self.blank_alt, self.bare_linked, self.file_alt = [], [], [], []
         self.headings, self.vague, self.url_text = [], [], []
         self.tables_no_header = self.frames_no_title = 0
         self.a = None
@@ -229,6 +252,8 @@ class Page(HTMLParser):
                 self.no_alt.append(src)
             elif not alt.strip() and self.a is None:
                 self.blank_alt.append(src)
+            elif file_name_alt(alt, src):
+                self.file_alt.append(alt.strip())
         elif tag in ("source", "video", "audio", "embed", "iframe"):
             if a.get("src"):
                 self.srcs.append(a["src"])
@@ -303,6 +328,10 @@ class Audit:
         self.base = base.rstrip("/")
         self.hosts = {self.host(self.base)} | {self.host(a) for a in aliases}
         self.hosts.discard("")
+        # WordPress.com also serves uploads from <site>.files.wordpress.com/YYYY/MM/...; widgets and
+        # old post settings use that form. Read it as the site's own wp-content/uploads address.
+        self.wpcom_files = {h.split(".")[0] for h in self.hosts
+                            if h.endswith(".wordpress.com") and h.count(".") == 2}
         self.home = self.path(self.base + "/")
         self.live_links = live_links
         # A navigation block (wp_navigation post) shows only on block themes. With a classic theme,
@@ -355,9 +384,16 @@ class Audit:
     def edit(self, it):
         return f"{self.base}/wp-admin/post.php?post={it['id']}&action=edit"
 
+    def files_address(self, url):
+        """<site>.files.wordpress.com/2010/08/a.jpg -> <site>.wordpress.com/wp-content/uploads/2010/08/a.jpg"""
+        m = re.match(r"(?i)(https?:)?//([a-z0-9-]+)\.files\.wordpress\.com/(\d{4}/\d{2}/.*)$", url)
+        if m and m.group(2).lower() in self.wpcom_files:
+            return f"{m.group(1) or 'https:'}//{m.group(2)}.wordpress.com/wp-content/uploads/{m.group(3)}"
+        return url
+
     def resolve(self, url, source):
         """Return the ID of the item an address points to, noting suspects."""
-        url = url.strip().replace("&amp;", "&").replace("&#038;", "&").rstrip(".,;")
+        url = self.files_address(url.strip().replace("&amp;", "&").replace("&#038;", "&").rstrip(".,;"))
         if not url or url.startswith(("#", "mailto:", "tel:", "javascript:", "data:", "{", "[")):
             return None
         try:
@@ -476,7 +512,13 @@ class Audit:
             self.media_ids.update(x["id"] for x in self.items.values()
                                   if x["type"] == "attachment" and x["parent"] == it["id"])
         for k, v in it["meta"]:
-            if v and MEDIA_KEY.search(k) and k != "_wp_attachment_metadata":
+            if not v or not MEDIA_KEY.search(k) or k in NOT_MEDIA_META:
+                continue
+            if re.match(r"[aOs]:\d+:", v.strip()):
+                # Serialized data: its counts, lengths and sizes are not IDs. Take only values
+                # stored under an ID key (image addresses are picked up with the other links).
+                self.media_ids.update(a or b for a, b in SERIAL_ID.findall(v[:20000]))
+            else:  # a single ID, or a list of them
                 self.media_ids.update(re.findall(r"\b\d{1,9}\b", v[:20000]))
 
     def menu_item(self, it):
@@ -670,6 +712,9 @@ class Audit:
             checks = [
                 ("High", p.bare_linked, "linked image(s) with no description", "Add alt text saying where the link goes."),
                 ("High", p.no_alt, "image(s) missing alt text", "Add alt text, or mark the image decorative."),
+                ("Medium", p.file_alt, "image(s) with a file name as alt text",
+                 "Replace each with a short description of the picture, or mark it decorative. "
+                 "Check first: some file names are real words."),
                 ("Low", p.blank_alt, "image(s) with blank alt text",
                  "Correct for decorative images. Describe any that carry information."),
                 ("Medium", p.vague, "vague link(s)", "Reword so the link makes sense on its own."),

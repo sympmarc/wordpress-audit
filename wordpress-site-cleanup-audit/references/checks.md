@@ -45,4 +45,6 @@ Do only the areas in scope.
 
 **Other checks.** Real-visitor speed, domain renewal and ownership, privacy, refund and shipping pages, who receives notification emails, data retention, outside links.
 
+**Plan renewal.** On WordPress.com, or with Jetpack, Backup or another paid add-on, read the plan, its renewal or expiry date and whether auto-renew is on, if the connection shows them (the account's purchases or billing history, or the plan list). A lapsed plan can quietly turn off a custom domain, backups or plugins. Expiry within 60 days or auto-renew off is Medium, on the Other checks tab. Report the plan name and date only, never payment details. Where it can't be read, mark it Not checked and say where the owner can look: my.wordpress.com/me/purchases.
+
 If the site shows a human-verification check, do not complete it; ask the user to.
