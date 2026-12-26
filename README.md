@@ -1,5 +1,7 @@
 # WordPress site cleanup audit
 
+[![Latest release](https://img.shields.io/github/v/release/sympmarc/wordpress-audit)](https://github.com/sympmarc/wordpress-audit/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wordpress-audit/total)](https://github.com/sympmarc/wordpress-audit/releases)
+
 A skill for AI assistants that audits a WordPress site and turns the results into a prioritized tracking spreadsheet that a site owner can work through, check off and re-check each month.
 
 It follows the open [Agent Skills](https://agentskills.io) format. It is built and tested with Claude, and tested in ChatGPT; Microsoft 365 Copilot Chat and GitHub Copilot are being tested (see the [issues](../../issues)).
