@@ -1,6 +1,6 @@
 # WordPress site cleanup audit
 
-[![Latest release](https://img.shields.io/github/v/release/sympmarc/wordpress-audit)](https://github.com/sympmarc/wordpress-audit/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wordpress-audit/total)](https://github.com/sympmarc/wordpress-audit/releases)
+[![Latest release](https://img.shields.io/github/v/release/sympmarc/wordpress-audit)](https://github.com/sympmarc/wordpress-audit/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wordpress-audit/total)](https://github.com/sympmarc/wordpress-audit/releases) [![Tests](https://github.com/sympmarc/wordpress-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/sympmarc/wordpress-audit/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/sympmarc/wordpress-audit)](LICENSE)
 
 A skill for AI assistants that audits a WordPress site and turns the results into a prioritized tracking spreadsheet that a site owner can work through, check off and re-check each month.
 
