@@ -7,13 +7,13 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.3.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
+**Version 1.4.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
 
 **Check for a newer version at the start of every run**, before the questions:
 - Run `python3 -I scripts/check_version.py`. It tries GitHub, then the version tags with git, and prints "up to date", "update available" or "could not check".
 - If it can't check, fetch https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest with a web tool if you have one and compare its `tag_name` with this version. A fetched page may be an old stored copy: trust it only if it shows a newer version, and otherwise treat the check as failed, never as "up to date".
 - If neither works (Microsoft 365 Copilot Chat scripts have no network, for example), say once per conversation, in one line, which version this is and that new versions are posted at https://github.com/sympmarc/wordpress-audit/releases/latest.
-- If a newer version exists, say so in one or two lines: this version, the new one, and https://github.com/sympmarc/wordpress-audit/releases/latest, where the release notes say what changed and the README says how to install it in each assistant. Ask whether to update first or carry on with this version. Never download or install it yourself.
+- If a newer version exists, say so in one or two lines with the link above (its notes say what changed; the README says how to install it). Ask whether to update first or carry on. Never download or install it yourself.
 
 The result is one spreadsheet that a site owner can work through.
 
@@ -31,7 +31,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> This audit skill (version 1.3.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.4.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -40,17 +40,14 @@ The result is one spreadsheet that a site owner can work through.
 
 Then go on to the questions. On later runs, skip the note; if the user asks who made the skill, give the credit line above.
 
-Ask before doing anything else. Use a multiple-choice question tool if there is one (if it can't show every choice, ask that question in text); otherwise ask in one short message. Skip anything they have already answered, but don't answer a question for them. Never ask for a password or key.
+Ask before doing anything else. Say what you found (the first-run note, earlier audits, the connection) in text first. Then use a multiple-choice question tool if there is one, putting the default or your recommendation first and saying which; otherwise ask in one short message. Skip anything they have already answered, but don't answer a question for them. Never ask for a password or key.
 
 **First round (all users)**
-1. **What would you like to do?** Offer all seven, as written. Don't shorten or merge them, or ask about "scope" instead. If there is an earlier audit, put the re-check first and give that audit's date. If it is from today, ask whether to continue from it, re-check it or run a new one.
-   - Full audit
-   - Quick check: backups, security, broken links, unlinked pages
-   - Specific areas only
-   - Monthly re-check: update an earlier audit spreadsheet
-   - Work through fixes from an earlier audit
-   - Record fixes already made (in another chat, by staff or by the host)
-   - Progress report: what has improved, written for people who aren't technical
+1. **What would you like to do?** Offer every choice below, as written. Don't shorten or merge them, or ask about "scope" instead. With a question tool (most take up to four choices), ask in two steps: first the four headings, then the choices under the one picked. Without one, list them all under their headings. If there is an earlier audit, put the re-check first with that audit's date, and offer Start fresh. If not, say the last three headings need an earlier audit. If one is from today, ask whether to continue from it, re-check it or replace it.
+   - **New audit:** Full audit / Quick check: backups, security, broken links, unlinked pages / Specific areas only / Start fresh: a new audit, setting earlier ones aside (`references/spreadsheets.md`)
+   - **Monthly re-check:** update an earlier audit spreadsheet
+   - **Fixes:** Work through fixes from an earlier audit / Record fixes already made (in another chat, by staff or by the host)
+   - **Progress report:** what has improved, written for people who aren't technical
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
 3. **Is this assistant connected to the site?** Check the tools available in this session before asking, and say which you found.
    - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack). Claude and ChatGPT offer it as a connector; assistants that accept MCP servers can add it as one.
@@ -65,7 +62,7 @@ Ask before doing anything else. Use a multiple-choice question tool if there is 
 
 **Defaults,** shown beside the questions: quick check, spreadsheet only, no store data, Excel. Don't present others as the defaults. You may recommend something else if you call it a recommendation and say why.
 
-Get the site address too, and confirm it is the live site, not staging.
+Get the site address too, and confirm it is the live site, not staging. If the connection lists sites marked disconnected, mention them in one line; never audit them (WordPress.com support can remove them from the account).
 
 **Second round (only what applies)**
 - *Specific areas:* which ones? Unlinked pages, broken links, drafts, users, plugins, store, media, accessibility, security and server.
@@ -91,11 +88,11 @@ Then say in two or three lines what will be checked, what will not, and what is 
 | Backups, security scan | Yes, on plans that include them | If a plugin or the host shows them | No | No |
 | Server metrics and logs | Some plans | Host's control panel; Tools > Site Health | No | No |
 
-A plugin connection such as WPVibe covers what wp-admin covers (users, plugins, settings, content), but not backups, scans or server metrics unless the host's tools are connected too. Mark anything out of reach "Not checked", with the reason. On a WordPress.com plan without plugins, Plugins is "Not applicable", and backups, scans and server are "Handled by host": WordPress.com runs them and the owner can't change them. Say this before the audit starts. Statuses are plain words: never "Probably" or similar. On a host other than WordPress.com, ask the owner to look up backups, PHP version and error logs in the host's control panel, or to send a screenshot.
+A plugin connection such as WPVibe covers what wp-admin covers, but not backups, scans or server metrics. Mark anything out of reach "Not checked", with the reason. On a WordPress.com plan without plugins, Plugins is "Not applicable", and backups, scans and server are "Handled by host": WordPress.com runs them and the owner can't change them. Say this before the audit starts. Statuses are plain words: never "Probably" or similar. On a host other than WordPress.com, ask the owner to look up backups, PHP version and error logs in the host's control panel, or to send a screenshot.
 
 ## 3. Get the export
 
-Only once section 1 is answered. Needed for unlinked pages, broken links, drafts, unused media and content accessibility. Skip the request if a current export of this site is attached, or found in storage and you have opened it, or no chosen check needs one. Ask with this message, adjusted to the scope:
+Only once section 1 is answered. Needed for unlinked pages, broken links, drafts, unused media and content accessibility. Skip the request if a current export of this site is attached, or found in storage and you have opened it, or no chosen check needs one, or a connection can read all the content of a small site (about 25 posts and pages or fewer): then follow "Without an export" in `references/connections.md`, and say so before starting. Ask with this message, adjusted to the scope:
 
 > Please export the site and attach the file here. In wp-admin, go to Tools > Export.
 >
@@ -105,8 +102,7 @@ Only once section 1 is answered. Needed for unlinked pages, broken links, drafts
 >
 > If "All content" fails or stops partway, use the separate exports.
 
-- Carry on with checks that do not need the export while waiting.
-- When it arrives, confirm the site and date, and check that the expected content types are there. Ask for any that are missing.
+- Carry on with checks that don't need it while waiting. When it arrives, confirm the site and date, and ask for any missing content types.
 - If they cannot provide one, continue with the other access and mark the affected checks "Partly checked" or "Not checked".
 - Many stores keep orders outside the content that WordPress exports. No orders in the export does not mean there are none; use WooCommerce reports.
 
@@ -120,15 +116,11 @@ python3 -I <skill folder>/scripts/analyze_export.py EXPORT.xml [MORE.xml ...] \
   --live-links links.txt --out findings.json
 ```
 
-Add `--include-store` only if the user agreed to store checks, `--alias old.example.org` if the site had another hostname, `--site https://...` if the export's address is wrong, and `--classic-theme` for a classic (non-block) theme.
-
-3. Read the printed warnings first. They say when results are incomplete.
-
-`findings.json` has rows for each tab, plus `facts` (counts, shortcodes, order totals) to use in later checks. These are **leads, not conclusions**: verify as described below, then edit the file before building the spreadsheet. If the script cannot run, do the same checks by hand and say so.
+3. Read the printed warnings first: they say when results are incomplete. Options (store data, other hostnames, classic themes, media the settings use) and what `findings.json` holds are in "Running the export script" in `references/checks.md`. Its rows are **leads, not conclusions**: verify them, then edit the file before building the spreadsheet. If the script cannot run, do the same checks by hand and say so.
 
 ## 4. Checks
 
-Do only the areas in scope. **Read `references/checks.md` before running them**: it says what to look for in each area and how to rule out false results. Include the optional and other checks it lists (staff email, speed, domain, legal pages) where they apply.
+Do only the areas in scope. **Read `references/checks.md` before running them**, starting with "Before the detailed checks" (is the site still needed; private and Coming Soon sites): it says what to look for in each area and how to rule out false results. Include the optional and other checks it lists (staff email, speed, domain, legal pages) where they apply.
 
 If the site shows a human-verification check, do not complete it; ask the user to.
 
@@ -143,15 +135,16 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `area_status`: for each tab, Checked, Partly checked, Not checked, Not applicable or Handled by host (only the first two are graded). Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. An area that was not checked must not get an A.
 - **A check you could not do is not a row.** "Security scan: not checked" belongs in `coverage` with status Not checked, not as a High row.
 - `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable, Handled by host) and `note`.
+- `site_notes` (optional): one or two short lines shown beside the grade, such as "Dormant: the grade says little about this site" or "Private site: priorities reflect harm now".
 - `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
 
 ```
 python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
-**Then name, recalculate, check and deliver it** as `references/spreadsheets.md` says. In short: name it `<Site> site cleanup audit YYYY-MM-DD.xlsx` (the owner's short name for the site, the day it ran); save it once, in the folder from question 5, never over another day's file and never as a numbered copy; recalculate it with LibreOffice; run `build_workbook.py --verify`; and deliver that exact file. If it can't be delivered, say so; the audit isn't finished.
+**Then name, save, recalculate, verify and deliver it** as `references/spreadsheets.md` says: once, in the folder from question 5, never over another day's file or as a numbered copy. If it can't be delivered, say so; the audit isn't finished.
 
-The first tab is a **Scorecard**: a grade for each area from its worst open problems, an overall score weighted towards security and money and held down while urgent problems are open, and a "work done" figure, all formulas that update as items are ticked. `references/scorecard.md` explains the rules for when the user asks; `scripts/scoring.py` holds them. It reflects only what was checked; never call it a security rating or a guarantee.
+The first tab is a **Scorecard**: area grades, an overall score and work done, as formulas that update as items are ticked (`references/scorecard.md` explains them). It reflects only what was checked; never call it a security rating or a guarantee.
 
 **Priority**
 - **High:** puts money, private data or the whole site at risk, or stops visitors doing something important. Fix this week. Keep it for real risks: a dead link on an old page is not High.

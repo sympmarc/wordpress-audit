@@ -305,7 +305,7 @@ def test_instructions():
     assert len(text) < 20000  # Microsoft 365 Copilot Chat's limit
     for ref in set(re.findall(r"`(references/[\w-]+\.md)`", text)):
         assert (SKILL / ref).is_file(), ref
-    assert "word for word" in text and "Offer all seven" in text
+    assert "word for word" in text and "Offer every choice below, as written" in text and "two steps" in text
 
 
 def test_version_is_consistent():
@@ -831,3 +831,86 @@ def test_handled_by_host_and_chart_labels(findings, tmp_path):
     assert summarize({t: v for t, v in data["tabs"].items()}, data["area_status"])["score"] == \
         summarize({t: v for t, v in data["tabs"].items() if t != "Security and server"},
                   {**data["area_status"], "Security and server": "Not applicable"})["score"]
+
+
+# --- 1.4.0 ---------------------------------------------------------------------------------
+
+def connection_content():
+    site = "https://tiny.wordpress.com"
+    up = site + "/wp-content/uploads/2020/01/"
+    return {
+        "site": {"url": site, "title": "Tiny"},
+        "items": [
+            {"id": 1, "type": "page", "title": "Home", "slug": "home", "link": site + "/",
+             "content": '<a href="/about/">About</a><img class="wp-image-11" src="%sphoto.jpg" alt="Harbour">' % up},
+            {"id": 2, "type": "page", "title": "About", "slug": "about", "link": site + "/about/", "content": "Hi",
+             "featured_media": 12},
+            {"id": 3, "type": "page", "title": "Old page", "slug": "old-page", "link": site + "/old-page/", "content": "x"},
+            {"id": 4, "type": "post", "title": "Draft", "slug": "draft", "link": site + "/?p=4", "status": "draft",
+             "content": "y", "date": "2019-05-01 10:00:00"},
+        ],
+        "media": [{"id": n, "url": up + f, "title": f, "alt": ""} for n, f in
+                  ((11, "photo.jpg"), (12, "thumb.jpg"), (13, "logo.png"), (14, "unused.jpg"))],
+        "menus": [{"name": "Primary", "items": [{"title": "Home", "object_id": 1}, {"title": "About", "object_id": 2}]}],
+    }
+
+
+def test_connection_to_export_and_used_media(tmp_path):
+    c = tmp_path / "content.json"
+    c.write_text(json.dumps(connection_content()))
+    xml = tmp_path / "site.xml"
+    run("connection_to_export.py", c, "--out", xml)
+    out = tmp_path / "f.json"
+    run("analyze_export.py", xml, "--out", out, "--used-media", "13")
+    data = json.loads(out.read_text())
+    unused = {r["item"] for r in data["tabs"].get("Unused media", [])}
+    assert "unused.jpg" in unused
+    assert not {"photo.jpg", "thumb.jpg", "logo.png"} & unused   # content, featured image, --used-media
+    unlinked = json.dumps(data["tabs"].get("Unlinked pages", []))
+    assert "Old page" in unlinked and '"About"' not in unlinked     # menus came through
+    assert any("Draft" in r["item"] for r in data["tabs"].get("Drafts and private", []))
+    bad = subprocess.run([sys.executable, "-I", str(SCRIPTS / "analyze_export.py"), xml, "--out", out,
+                          "--used-media", "logo"], capture_output=True, text=True)
+    assert bad.returncode and "media IDs" in bad.stderr
+
+
+def test_find_audits_skips_earlier_audits(findings, tmp_path):
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    (tmp_path / "Earlier audits").mkdir()
+    old = tmp_path / "Earlier audits" / "Site site cleanup audit 2027-01-01.xlsx"
+    new = tmp_path / "Site site cleanup audit 2026-12-26.xlsx"
+    run("build_workbook.py", f, old)
+    run("build_workbook.py", f, new)
+    out = run("find_audits.py", old, new).stdout
+    assert "Work from: Site site cleanup audit 2026-12-26.xlsx" in out and "Skipped 1 file" in out
+
+
+def test_start_fresh_keeps_history_and_site_notes(findings, tmp_path):
+    data = complete(findings)
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(data))
+    old = tmp_path / "old.xlsx"
+    run("build_workbook.py", f, old)
+    from build_workbook import HEADER
+    wb = load_workbook(old)
+    for c, v in enumerate(("2026-11-01", 60, "D"), 1):   # an earlier check, so the trend has two points
+        wb["History"].cell(HEADER + 2, c).value = v
+    wb.save(old)
+    data["site_notes"] = ["Dormant or nearly empty: the grade says little about this site"]
+    data["audit_date"] = "2026-12-26"
+    f.write_text(json.dumps(data))
+    new = tmp_path / "new.xlsx"
+    out = run("build_workbook.py", f, new, "--keep-history", old).stdout
+    assert "Fresh start" in out
+    wb = load_workbook(new)
+    rows = [[c.value for c in r] for r in wb["History"].iter_rows(min_row=HEADER + 1) if r[0].value]
+    assert len(rows) >= 2 and rows[-1][6] == "Fresh start"
+    sc = wb["Scorecard"]
+    assert "Dormant" in str(sc["C4"].value) and "C4:I5" in [str(m) for m in sc.merged_cells.ranges]
+    assert len(charts_in(new)) == 2                                  # the trend chart carries on
+    bad = dict(data, site_notes="not a list")
+    f.write_text(json.dumps(bad))
+    r = subprocess.run([sys.executable, "-I", str(SCRIPTS / "build_workbook.py"), f, tmp_path / "x.xlsx"],
+                       capture_output=True, text=True)
+    assert r.returncode and "site_notes" in (r.stderr + r.stdout)
