@@ -20,6 +20,18 @@ Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.
 - **Reports.** Plain-language progress reports for a board, staff, volunteers or funders, with links to the pages that changed and nothing that would be unsafe to forward.
 - **Stays read-only.** It changes nothing on the site without your approval of each specific change.
 
+### What you get
+
+The Scorecard comes first: a grade for each area, the overall score, work done, and charts of progress by area and the score at each check. It all updates as you tick items Done.
+
+![The Scorecard tab: an overall score of 85 (B), a grade for each area, a work-done bar, and charts of fixed and still-open problems by area and the score at each check](docs/scorecard.png)
+
+Each area has its own tab, one row per problem, with a checkbox, priority, link, suggested fix, owner and dates. Ticked rows are struck through.
+
+![The Accessibility tab: rows such as images missing alt text and vague links, two of them ticked as fixed](docs/detail-tab.png)
+
+Both pictures come from the invented test site (example.org), not a real one.
+
 ## Install
 
 Download the ZIP for your assistant from the [latest release](../../releases/latest): `wordpress-site-cleanup-audit-claude.zip` for Claude (also used for GitHub Copilot and OpenAI, which take the same layout), or `wordpress-site-cleanup-audit-m365-copilot.zip` for Microsoft 365 Copilot Chat.
@@ -104,7 +116,7 @@ pytest tests
 tools/package.sh          # writes both ZIPs to dist/
 ```
 
-The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). If LibreOffice is installed, they also check that the spreadsheet's formulas give the same grades as `scoring.py`.
+The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). `python3 tools/readme_images.py` remakes the README pictures from the same sample; run it after changing the spreadsheet's layout. If LibreOffice is installed, they also check that the spreadsheet's formulas give the same grades as `scoring.py`.
 
 To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
 
