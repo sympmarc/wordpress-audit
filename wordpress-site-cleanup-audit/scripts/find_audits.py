@@ -106,7 +106,12 @@ def main():
     ap.add_argument("files", nargs="+")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    found = sorted((describe(p) for p in a.files), key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
+    # Spreadsheets set aside by Start fresh live in an "Earlier audits" folder: never work from them.
+    set_aside = [p for p in a.files if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
+    files = [p for p in a.files if p not in set_aside]
+    if set_aside and not files:
+        sys.exit("Every file given is in an 'Earlier audits' folder, set aside by Start fresh. Give the current audit.")
+    found = sorted((describe(p) for p in files), key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
     warn = warnings(found)
     if a.json:
         print(json.dumps({"files": found, "warnings": warn, "use": next((f["file"] for f in found if usable(f)), None)}, indent=1, ensure_ascii=False))
@@ -120,6 +125,8 @@ def main():
         print(f"\nWork from: {latest['name']} ({latest['date']})")
     for w in warn:
         print(f"WARNING: {w}")
+    if set_aside:
+        print(f"Skipped {len(set_aside)} file(s) in an 'Earlier audits' folder.")
 
 
 if __name__ == "__main__":

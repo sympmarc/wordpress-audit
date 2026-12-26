@@ -6,6 +6,22 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
+## 1.4.0 (2026-12-26)
+
+How an audit runs, from first audits of WordPress.com sites.
+
+- **Question 1** (#60, #69): where the assistant has tappable questions, it asks in two steps (New audit, Monthly re-check, Fixes or Progress report, then the choices under the one picked), so every choice fits. It says what it found in text first, and puts the default or its recommendation first. Without an earlier audit, it says the last three need one.
+- **Start fresh** (#69): a new choice for sites with earlier audits. Earlier spreadsheets and reports move to an `Earlier audits` subfolder, which `find_audits.py` and the monthly reminder skip. `build_workbook.py --keep-history EARLIER.xlsx` carries the score history on, marking the new check "Fresh start". An audit from the same day is replaced only after asking.
+- **No export needed on small sites** (#57): when a connection can read all the content of a site with about 25 posts and pages or fewer, the audit reads it through the connection, turns it into an export-format file with the new `connection_to_export.py`, and runs the usual analysis. Larger sites still need the export.
+- **Logo, icon and header image** (#74): `analyze_export.py --used-media 84,86` counts media the site settings use, so they aren't listed as unused.
+- **Is the site still needed?** (#55, #75): before the detailed checks, the audit looks for signs a site is dormant, nearly empty or replaced by a newer one, and tries the matching domain. If so, it says so before going on, makes "keep, make private, retire or point to the new site" the first Summary step, and adds a note beside the grade.
+- **Site notes** (#55, #56): `site_notes` lines appear beside the score and grade, for example "Dormant or nearly empty: the grade says little about this site". Private and Coming Soon sites are rated by the harm problems do now, with the public priority in the evidence.
+- **File names** (#76): one rule for `<Site>`: the name earlier audits use, or for a first audit the address without `www.` and `.wordpress.com`.
+- **Leftover sites** (#71): sites the connection marks disconnected are mentioned in one line and never audited.
+- SKILL.md is shorter: the export script's options moved to `references/checks.md`.
+
+**Re-running:** not needed. On dormant or replaced sites, the next re-check adds the note and the first Summary step.
+
 ## 1.3.0 (2026-12-26)
 
 Fixes and small changes, mostly from testing on WordPress.com sites.

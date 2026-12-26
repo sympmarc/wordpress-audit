@@ -2,8 +2,33 @@
 
 # Checks
 
-
 Do only the areas in scope.
+
+## Before the detailed checks
+
+**Is the site still needed?** Look for signs that it isn't: a placeholder home page ("coming soon", "we're working on a new site"), no edits in a year or more, almost no visits (use yearly statistics where the connection has them), or very little content (a handful of posts and pages). If there are any:
+- Try the domain that matches the site's address or name (for example `oldsite.wordpress.com` and `oldsite.org`) and open it. If it looks like the same owner's newer site, treat that as a lead to confirm with the owner, not a fact.
+- Tell the user before going further, and offer a shorter audit.
+- Add a line to `site_notes`: "Dormant or nearly empty: the grade says little about this site", or "May be replaced by https://…: confirm before acting on the rest".
+- Make the first Summary step "Decide whether to keep, make private, retire or point this site to the new one", and say in its `notes` which later steps only matter if it is kept.
+- If a paid plan is active, add a step to check its renewal, and whether a domain or email depends on it, before cancelling anything.
+
+Leave the grades as the rules give them, so they stay comparable; the note explains them.
+
+**Private and Coming Soon sites.** Visitors can't see them, so rate each problem by the harm it does now, and say in its `evidence` what the priority would be if the site were public. Add "Private site: priorities reflect harm now; re-check before making it public" to `site_notes`. Say before the questions that live-page checks and Lighthouse will be partly checked or not checked unless a browser is signed in to the site. When the site goes public, suggest a re-check that reviews those priorities.
+
+## Running the export script
+
+Options for `analyze_export.py`:
+- `--include-store`: only if the user agreed to store checks.
+- `--alias old.example.org`: the site had another hostname. WordPress.com upload addresses (`<site>.files.wordpress.com`) are handled without it.
+- `--site https://…`: the export's address is wrong.
+- `--classic-theme`: a classic (non-block) theme, whose menus aren't in the content.
+- `--used-media 84,86`: media IDs the site's settings use, such as the site logo, site icon and header image. Read them from the connection's site settings where you can; an export doesn't include them.
+
+`findings.json` has rows for each tab, plus `facts` (counts, shortcodes, order totals) to use in later checks.
+
+## Areas
 
 **Unlinked pages.** The script groups them: no links at all; linked only from unlinked pages; test, draft or template pages that are published; cart, checkout and other system pages. Posts, events and products count as reachable through their listings. Before calling a page unlinked, open a few on the live site, and look for links the script cannot see: widgets, sliders, pop-ups, theme options, page lists built automatically, and page builders that store content in their own tables. Remove false results. A page can be unlinked on purpose (a campaign, a QR code, an email link), so ask rather than assume.
 
@@ -23,7 +48,7 @@ Do only the areas in scope.
 - Coupons: 100% off, no expiry, no usage limit, expired. Check which products each applies to and whether they are still published.
 - Enabled payment options that orders never use.
 
-**Media.** Unused files are only "possibly unused": theme settings, widgets and sliders may not be covered. Check every spreadsheet, CSV and archive that anyone with the address can download, without copying its contents anywhere. If a file's name contains an email address, the script hides the address and adds a row: the file's public address shows it to anyone. Never repeat the address.
+**Media.** Unused files are only "possibly unused": theme settings, widgets and sliders may not be covered. Before listing them, read the site logo, site icon and header image from the site's settings if a connection can, and pass their IDs with `--used-media`. With an export only, say on those rows to check the logo, icon and header image before deleting anything. Check every spreadsheet, CSV and archive that anyone with the address can download, without copying its contents anywhere. If a file's name contains an email address, the script hides the address and adds a row: the file's public address shows it to anyone. Never repeat the address.
 
 **Accessibility.**
 - In content (script): missing or blank alt text, linked images with no description, heading order, vague or raw-address links, tables without headers, frames without titles.

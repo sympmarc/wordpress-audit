@@ -42,6 +42,24 @@ DONE = "\u2611"
 HEADER = 4
 
 
+def read_history(wb):
+    """The History tab's rows, as dicts keyed like build_workbook's history rows."""
+    history = []
+    if "History" in wb.sheetnames:
+        ws = wb["History"]
+        names = [c.value for c in ws[HEADER]]
+        keys = {"Date": "date", "Overall": "overall", "Grade": "grade", "Urgent open": "urgent",
+                "Work done %": "work_done", "Resolved": "resolved", "Note": "note", "Skill version": "version"}
+        for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
+            if line and line[0]:
+                row = {keys.get(n, n): (day(v) if n == "Date" else v)
+                       for n, v in zip(names, line) if n and v not in (None, "")}
+                if "Grade" not in names:  # made with the earlier points-based scoring
+                    row = {"date": row["date"], "resolved": row.get("resolved", ""), "note": "earlier scoring"}
+                history.append(row)
+    return history
+
+
 def key(tab, item, link, problem):
     if tab not in KEEP_TABS:  # older files may hold addresses that are now replaced
         item, link, problem = redact(item), redact(link), redact(problem)
@@ -265,19 +283,7 @@ def main():
         first = re.search(r"(\d{4}-\d{2}-\d{2})", str(wb["Summary"]["A2"].value or "")) if "Summary" in wb.sheetnames else None
         prev["_overall_date"] = first.group(1) if first else "the last check"
     new["previous_scores"] = prev
-    history = []
-    if "History" in wb.sheetnames:
-        ws = wb["History"]
-        names = [c.value for c in ws[HEADER]]
-        keys = {"Date": "date", "Overall": "overall", "Grade": "grade", "Urgent open": "urgent",
-                "Work done %": "work_done", "Resolved": "resolved", "Skill version": "version"}
-        for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
-            if line and line[0]:
-                row = {keys.get(n, n): (day(v) if n == "Date" else v)
-                       for n, v in zip(names, line) if n and v not in (None, "")}
-                if "Grade" not in names:  # made with the earlier points-based scoring
-                    row = {"date": row["date"], "resolved": row.get("resolved", ""), "note": "earlier scoring"}
-                history.append(row)
+    history = read_history(wb)
     if prev and not any(h.get("date") == prev.get("_overall_date") and "grade" in h for h in history):
         # Record the last check under the current rules, so progress has a fair starting point.
         history = [h for h in history if h.get("date") != prev.get("_overall_date")]

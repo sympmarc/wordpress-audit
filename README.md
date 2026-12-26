@@ -77,6 +77,7 @@ wordpress-site-cleanup-audit/
 │                            fixing, recording fixes
 └── scripts/                 Python 3, standard library plus openpyxl (bundled in the release ZIPs)
     ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
+    ├── connection_to_export.py  turns content read through a connection into an export file
     ├── build_workbook.py    builds the spreadsheet and Scorecard
     ├── update_workbook.py   merges a monthly re-check into last month's file
     ├── progress_report.py   gathers the facts for a progress report

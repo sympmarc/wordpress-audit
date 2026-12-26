@@ -19,7 +19,7 @@
 """
 import re
 
-VERSION = "1.3.0"  # also stated in SKILL.md; the release tag must match
+VERSION = "1.4.0"  # also stated in SKILL.md; the release tag must match
 
 TABS = ["Accessibility", "Unlinked pages", "Broken links", "Drafts and private", "User accounts",
         "Plugins", "Store and media", "Unused media", "Security and server", "Other checks"]

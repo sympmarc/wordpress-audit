@@ -794,7 +794,12 @@ def main():
     ap.add_argument("--include-store", action="store_true")
     ap.add_argument("--classic-theme", action="store_true",
                     help="the theme is a classic (non-block) theme, so navigation blocks aren't shown")
+    ap.add_argument("--used-media", default="",
+                    help="media IDs the site settings use (site logo, site icon, header image), comma-separated")
     a = ap.parse_args()
+    used_media = {x.strip() for x in a.used_media.split(",") if x.strip()}
+    if any(not x.isdigit() for x in used_media):
+        sys.exit("--used-media takes media IDs (numbers), comma-separated, such as 84,86")
 
     site, items, private, orders, problems, dates, terms = load(a.exports)
     if a.site:
@@ -808,6 +813,7 @@ def main():
 
     audit = Audit(site, items, a.alias, live, terms, classic_theme=a.classic_theme)
     audit.scan()
+    audit.media_ids.update(used_media)  # logo, icon and header image: in use though no content names them
     types = Counter(it["type"] for it in items.values())
     counts = audit.unlinked(bool(types["nav_menu_item"]))
     audit.broken(types)

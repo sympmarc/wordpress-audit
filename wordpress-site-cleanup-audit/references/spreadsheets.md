@@ -7,10 +7,17 @@ Every task that reads or writes an audit spreadsheet (a new audit, a re-check, a
 ## Naming and saving
 
 **File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
-- `<Site>` is the short name the owner uses for the site (`Brownell Library`, `sympmarc.com`), the same every time.
+- `<Site>` is the name earlier audits of that site already use (`Brownell Library`, `LCHS`), the same every time. For a first audit, use the site's address without `www.` and without `.wordpress.com` (`sympmarc.com`, `teamsthursdayne`), unless the owner gives a name. Progress reports use the same `<Site>`. The folder, if you make one, is named for the full address (`teamsthursdayne.wordpress.com`).
 - The date is the day the audit was run, in the owner's time zone.
 - Save it once, in the folder from question 5. If that day's file already exists, ask before replacing it, and never replace it with a run that checked less: add what is different to the new name (`... YYYY-MM-DD export only.xlsx`). Never overwrite a file from another day, and never save numbered copies (" 1", " 2").
 - Older files keep their names. To pick the file to work from, compare them by content with `find_audits.py` (see Which spreadsheet to start from, below), never by name.
+
+## Starting fresh
+
+When the owner picks Start fresh for a site with earlier audits:
+1. Ask, then move the earlier spreadsheets and progress reports into an `Earlier audits` subfolder of the same folder. Never delete them. If you can't move files, ask the owner to. `find_audits.py` skips that subfolder, so later re-checks only see the new audit.
+2. Ask whether to keep the score history. If yes, add `--keep-history "OLD.xlsx"` (the latest earlier audit) when building: its History rows are copied, and the new row is marked "Fresh start", so the score-over-time chart carries on. If no, the new audit starts as a first check.
+3. Run a full audit as usual. If an audit already exists from today, ask before replacing it; never save a second file for the same day.
 
 ## Recalculating and delivering
 
@@ -31,7 +38,7 @@ Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's
 Copies pile up: renamed files, a copy in another folder, an older audit beside a newer one. Before a re-check, a progress report, recording fixes or working through fixes, find the right one by what's inside it, not by its name or modified date.
 
 1. Gather every audit spreadsheet in the owner's audit folder, and any other folder they mention. Copilot Chat saves its own in OneDrive Documents > Copilot > Created, so look there too. With a cloud drive connector, list the folder and download each one.
-2. Run `python3 -I <skill folder>/scripts/find_audits.py FILE.xlsx [FILE.xlsx ...]`. It lists each file's site, recorded date, steps done, rows ticked and layout, newest first, and says which to work from.
+2. Run `python3 -I <skill folder>/scripts/find_audits.py FILE.xlsx [FILE.xlsx ...]`, leaving out anything in an `Earlier audits` subfolder (the script skips those paths too). It lists each file's site, recorded date, steps done, rows ticked and layout, newest first, and says which to work from.
 3. Act on its warnings. If two files for the same site look current (same date, or an older one with more ticks), show the owner both and ask which to use, or offer to copy the missing ticks and notes across with `record_fixes.py`. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
 
 ## Older spreadsheets

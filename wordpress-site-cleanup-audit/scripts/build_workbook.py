@@ -5,6 +5,7 @@
 
 Usage:
   python3 -I build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
+  python3 -I build_workbook.py findings.json NEW.xlsx --keep-history EARLIER.xlsx   Start fresh, keeping the score trend
   python3 -I build_workbook.py --verify findings.json AUDIT.xlsx   check a file before delivering it
   python3 -I build_workbook.py --blank audit-template.xlsx
 
@@ -201,6 +202,13 @@ def scorecard(wb, data, site, when, blank):
         c.value = value
         c.font = Font(name=FONT, size=14 if n < HEAD_ROW + 2 else 11, bold=n < HEAD_ROW + 2)
         c.alignment = Alignment(horizontal="left", vertical="top")
+    # Site notes ("Dormant: ...", "Private site: ...") sit beside the score and grade, so they're read with them.
+    notes = [str(n).strip() for n in (data.get("site_notes") or []) if str(n).strip()][:3]
+    if notes:
+        c = put(ws, HEAD_ROW, 3, "\n".join(notes), color="8A5A00")
+        c.font = Font(name=FONT, size=11, bold=True, color="8A5A00")
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.merge_cells(start_row=HEAD_ROW, start_column=3, end_row=HEAD_ROW + 1, end_column=9)
     # URGENT holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
     put(ws, HEAD_ROW + 9, 1, "Capped", bold=True)
     ws.cell(HEAD_ROW + 9, 2).alignment = Alignment(horizontal="left", vertical="top")
@@ -442,6 +450,8 @@ def check(data):
             for key in ("item", "problem", "fix", "evidence"):
                 if not str(r.get(key) or "").strip():
                     bad.append(f"{tab} row {n}: '{key}' is empty")
+    if data.get("site_notes") is not None and not isinstance(data.get("site_notes"), list):
+        bad.append("site_notes must be a list of short lines")
     for n, s in enumerate(data.get("summary", []), 1):
         if s.get("priority") not in STEP_PRIORITIES:
             bad.append(f"summary step {n}: priority must be High, Medium or Low")
@@ -613,7 +623,10 @@ def build(data, out, blank):
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),
                       key=lambda h: str(h["date"]))
-        hist = past + [history_row(data, when)]
+        now = history_row(data, when)
+        if data.get("fresh_start"):
+            now["note"] = "Fresh start"
+        hist = past + [now]
         history_sheet(wb, hist)
         glance(wb, len(hist), sum(1 for h in hist if isinstance(h.get("overall"), (int, float))))
     else:
@@ -636,6 +649,10 @@ def main():
         if bad:
             sys.exit("Not a complete audit; don't deliver it:\n- " + "\n- ".join(bad))
         return print("Complete: every tab is there, and the row counts match the findings.")
+    keep = None
+    if len(sys.argv) == 5 and sys.argv[3] == "--keep-history":  # Start fresh, keeping the score trend
+        keep = sys.argv.pop(4)
+        sys.argv.pop(3)
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     if sys.argv[1] == "--blank":
@@ -649,6 +666,11 @@ def main():
     if where:
         print(f"WARNING: replaced {len(where)} email address(es) with a placeholder, in: "
               f"{', '.join(sorted(set(where)))}. Tell the owner if they are in public file names.")
+    if keep:
+        from update_workbook import read_history
+        data["history"] = [h for h in read_history(load_workbook(keep)) if h.get("date")]
+        data["fresh_start"] = True
+        print(f"Kept {len(data['history'])} History row(s) from {os.path.basename(keep)}; this check is marked Fresh start.")
     for note in priority_notes(data):
         print(f"WARNING: {note}. Change one of them so they agree.")
     if data.get("priorities_reviewed") is False:

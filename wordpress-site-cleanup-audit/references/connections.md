@@ -17,3 +17,13 @@ Explain briefly, in plain words:
 - **Either way:** the audit stays read-only until the owner approves a specific fix, and it is worth having a recent backup first.
 
 Then ask whether they want to set one up now or go ahead without it. Do not set up or install anything for them; if they choose to, wait until they confirm it is connected. A connection is optional: the audit still works with an export and the live site.
+
+## Without an export
+
+On a small site (about 25 posts and pages or fewer) a connection that can read everything replaces the export. Use it the same way on every run:
+1. Read, through the connection: posts and pages of every status (published, draft, private, scheduled), with their content; media, with addresses and alt text; menus and navigation; widgets; users; and the site settings, including the site logo, site icon and header image.
+2. Save what you read to a JSON file and turn it into an export-format file: `python3 -I <skill folder>/scripts/connection_to_export.py content.json --out site.xml`. The JSON's layout is described at the top of that script.
+3. Run `analyze_export.py` on that file as usual, with `--used-media` for the logo, icon and header image IDs.
+4. In `coverage`, say the content came from the connection, not an export.
+
+If the connection can't read some of it (drafts, say), ask for the export instead. On larger sites, always ask for the export: the script is quicker and more thorough with it.
