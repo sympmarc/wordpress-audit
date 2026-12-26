@@ -22,6 +22,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from datetime import date
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
@@ -196,7 +197,7 @@ def read_term(el, terms):
 def read_item(el):
     it = {"id": "", "title": "", "link": "", "slug": "", "status": "", "type": "",
           "date": "", "modified": "", "content": "", "excerpt": "", "file": "",
-          "parent": "0", "meta": []}
+          "parent": "0", "meta": [], "comment_status": "", "comments": []}
     simple = {"title": "title", "link": "link", "post_id": "id", "post_name": "slug",
               "status": "status", "post_type": "type", "post_date": "date",
               "post_modified": "modified", "attachment_url": "file", "post_parent": "parent"}
@@ -206,6 +207,11 @@ def read_item(el):
             it["excerpt" if "excerpt" in ch.tag else "content"] = ch.text or ""
         elif name in simple:
             it[simple[name]] = text(ch)
+        elif name == "comment_status":
+            it["comment_status"] = text(ch)
+        elif name == "comment":
+            c = {local(x.tag): text(x) for x in ch if local(x.tag) in ("comment_approved", "comment_type", "comment_date")}
+            it["comments"].append((c.get("comment_approved", ""), c.get("comment_type", ""), c.get("comment_date", "")))
         elif name == "postmeta":
             k = v = ""
             for m in ch:
@@ -361,6 +367,7 @@ class Audit:
         self.insecure = Counter()
         self.edges = defaultdict(set)
         self.media_used, self.media_ids = set(), set()
+        self.outside = defaultdict(set)  # address on another site -> titles of public pages linking to it
         self.pages = {}
 
     @staticmethod
@@ -490,6 +497,11 @@ class Audit:
             self.media_refs(it, body)
             if not public:
                 continue
+            for u in page.hrefs:
+                u = u.strip().replace("&amp;", "&").rstrip(".,;")
+                if re.match(r"https?://", u, re.I) and self.host(u) not in self.hosts \
+                        and not self.host(u).endswith((".files.wordpress.com", "gravatar.com")):
+                    self.outside[u.split("#")[0]].add(it["title"] or it["link"])
             for u in urls:
                 pid = self.resolve(u, it)
                 if pid and pid != it["id"]:
@@ -678,6 +690,87 @@ class Audit:
                      f"Last edited {edited}" if edited and not edited.startswith("0000") else "No date in export",
                      "Drafts, scheduled and private items")
 
+    def outside_links(self):
+        """Links to other sites: every address once, most used first. Untested, so facts, not rows."""
+        rows = sorted(((u, sorted(p)) for u, p in self.outside.items()), key=lambda x: (-len(x[1]), x[0]))
+        return {"total": len(rows), "links": [{"url": u, "uses": len(p), "pages": p[:5]} for u, p in rows[:300]]}
+
+    def comments(self, today):
+        """Comment counts by status, and open comments on old posts. Counts only."""
+        n = Counter()
+        old_open = []
+        for it in self.items.values():
+            for approved, ctype, _ in it.get("comments", []):
+                if ctype in ("pingback", "trackback"):
+                    n["pingbacks"] += 1
+                else:
+                    n[{"1": "approved", "0": "waiting", "spam": "spam", "trash": "trash"}.get(approved, "other")] += 1
+            published = (it["date"] or "")[:10]
+            if (it["type"] == "post" and it["status"] == "publish" and it.get("comment_status") == "open"
+                    and published and published < f"{today.year - 2}{today.isoformat()[4:]}"):
+                old_open.append(it)
+        if old_open:
+            self.add("Other checks", "Low", f"{len(old_open)} post(s) more than two years old", self.base + "/wp-admin/options-discussion.php",
+                     "Comments are still open on old posts, where they mostly attract spam.",
+                     "In Settings > Discussion, close comments on posts older than a set number of days, "
+                     "unless people still discuss them.", f"For example: {examples([it['title'] for it in old_open])}",
+                     "Comments open on old posts")
+        if n["waiting"]:
+            self.add("Other checks", "Low", f"{n['waiting']} comment(s) waiting for review", self.base + "/wp-admin/edit-comments.php?comment_status=moderated",
+                     "Comments are waiting for approval, so their writers haven't seen a reply.",
+                     "Approve, reply to or delete them.", "Counted from the export; names and text not copied",
+                     "Comments waiting for review")
+        return dict(n)
+
+    def stale(self, today):
+        """Published content that has gone out of date: placeholders, past events, old-year pages, old menu pages."""
+        placeholder = re.compile(r"\b(coming soon|under construction|check back soon|working on (?:a|our) new (?:web)?site)\b", re.I)
+        end_keys = ("_EventEndDate", "_event_end_date", "mec_end_date", "event_end_date", "_end_ts")
+        past, dated, old_menu, held = [], [], [], []
+        menu_ids = self.edges.get("menu", set())
+        for it in self.items.values():
+            if it["status"] != "publish" or not_content(it["type"]):
+                continue
+            words = it["title"] + " " + re.sub(r"<[^>]+>", " ", it["content"])[:3000]
+            if placeholder.search(words):
+                held.append(it)
+            m = dict(it["meta"])
+            end = next((m[k] for k in end_keys if m.get(k)), "")
+            if end.isdigit():  # a timestamp
+                end = date.fromtimestamp(int(end)).isoformat() if len(end) >= 9 else ""
+            if end[:10] and end[:10] < today.isoformat():
+                past.append((end[:10], it))
+            elif it["type"] == "page":
+                years = [int(y) for y in re.findall(r"\b(20\d\d)\b", it["title"])]
+                if years and max(years) <= today.year - 2:
+                    dated.append(it)
+            edited = (it["modified"] or it["date"] or "")[:10]
+            if it["id"] in menu_ids and edited and not edited.startswith("0000") and edited < f"{today.year - 3}{today.isoformat()[4:]}":
+                old_menu.append((edited, it))
+        for it in held:
+            self.add("Broken links", "Medium", it["title"], it["link"],
+                     "The page says something is coming soon or under construction.",
+                     "Finish it, or unpublish it until it's ready.", "Found in the title or text",
+                     "Placeholder or 'coming soon' pages")
+        if past:
+            past.sort(key=lambda x: x[0])
+            self.add("Broken links", "Low", f"{len(past)} past event(s) still published", past[0][1]["link"],
+                     "Events that have ended are still listed, so visitors may think they're coming up.",
+                     "Unpublish or archive past events, or make sure the site shows them as past. "
+                     "Leave them if the owner keeps them for the record.",
+                     f"Oldest ended {past[0][0]}; for example: {examples([it['title'] for _, it in past])}",
+                     "Past events still published")
+        for it in dated:
+            self.add("Broken links", "Low", it["title"], it["link"],
+                     "The page's title names a year that has passed, so it may be out of date.",
+                     "Update it, or unpublish it if it's no longer needed.", "Year in the title",
+                     "Pages titled with a past year")
+        for edited, it in sorted(old_menu, key=lambda x: x[0]):
+            self.add("Broken links", "Low", it["title"], it["link"],
+                     "A page in the menu hasn't been edited in over three years.",
+                     "Check that it's still accurate; no change is needed if it is.", f"Last edited {edited}",
+                     "Menu pages not edited in 3+ years")
+
     def media(self):
         rows = [it for it in self.items.values() if it["type"] == "attachment" and it["file"]]
         unused = 0
@@ -818,6 +911,9 @@ def main():
     counts = audit.unlinked(bool(types["nav_menu_item"]))
     audit.broken(types)
     audit.drafts()
+    today = date.today()
+    comment_counts = audit.comments(today)
+    audit.stale(today)
     total_media, unused, lib_no_alt = audit.media()
     audit.accessibility()
     if a.include_store:
@@ -854,6 +950,8 @@ def main():
             "pages_and_posts_with_http_links": len(audit.http_links),
             "http_links_by_page": audit.http_links,
             "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
+            "comments": comment_counts,
+            "outside_links": audit.outside_links(),
         },
         # Set to true once each kind's starting priority has been reviewed for this site (SKILL.md, section 5).
         "priorities_reviewed": False,
@@ -870,6 +968,9 @@ def main():
 
     print(f"Site: {audit.base}\nExport dates: {', '.join(dates) or 'unknown'}")
     for k, v in result["facts"].items():
+        if k == "outside_links":
+            print(f"outside_links: {v['total']} address(es) on other sites, untested; see the output file")
+            continue
         if k == "http_links_by_page":
             continue  # long; it is in the output file
         print(f"{k}: {json.dumps(v, ensure_ascii=False)[:1500]}")

@@ -6,6 +6,23 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
+## 1.5.0 (2026-12-26)
+
+New checks, a summary across sites, and tests against earlier releases' spreadsheets.
+
+- **Outside links** (#64): `facts.outside_links` lists every address on another site once, most used first, with the pages that use it. The instructions say to test them (all of them on a small site) and how to read the results: a redirect to a home page is a dead link, and a 403 may only mean automated checks are blocked.
+- **Comments and spam** (#51): comment counts by status (names, emails and text are never copied), rows for comments open on posts over two years old and comments waiting for review, plus checks for a spam filter and who gets notifications.
+- **Stale content** (#52): rows for "coming soon" or "under construction" pages, events that have ended but are still published, pages titled with a past year, and menu pages not edited in over three years.
+- **Themes** (#49): checked alongside plugins (active theme, block or classic, child theme, updates, unused themes, edits made straight in the theme). They go on the Plugins tab, which keeps its name so older spreadsheets still match.
+- **Email delivery** (#50): SPF, DKIM and DMARC records for sites with their own domain, and how the site sends mail.
+- **Search visibility** (#53): the "discourage search engines" setting, sitemap, robots.txt, and missing page titles and descriptions on the main pages. A full SEO audit is suggested for more.
+- **Live pages** (#65): on small sites, every post and page is opened at desktop and phone width; on larger ones, the home page, each main type, the most visited pages and pages likely to break.
+- **Visits** (#66): yearly views, top pages and subscribers, read before opening live pages, used for priorities and to spot dormant sites.
+- **Summary across sites** (#70): `sites_summary.py` reads the latest audit in each site's folder (skipping Earlier audits) and shows each site's score, grade, urgent problems, work done, any note and whether a re-check is due, optionally as a spreadsheet.
+- **Tests** (#81): spreadsheets made by 1.2.0, 1.3.0 and 1.4.0 are kept in the tests and put through a re-check, recording fixes, finding the latest audit, a progress report and the summary across sites, so later releases can't break them. A test also checks that every script and reference is mentioned in the instructions, and warns when SKILL.md nears Copilot's limit.
+
+**Re-running:** worth it at the next monthly re-check, which picks up the new checks. There's no need to run audits sooner unless you want the new checks now.
+
 ## 1.4.0 (2026-12-26)
 
 How an audit runs, from first audits of WordPress.com sites.

@@ -7,7 +7,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.4.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
+**Version 1.5.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
 
 **Check for a newer version at the start of every run**, before the questions:
 - Run `python3 -I scripts/check_version.py`. It tries GitHub, then the version tags with git, and prints "up to date", "update available" or "could not check".
@@ -31,7 +31,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> This audit skill (version 1.4.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.5.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -120,7 +120,7 @@ python3 -I <skill folder>/scripts/analyze_export.py EXPORT.xml [MORE.xml ...] \
 
 ## 4. Checks
 
-Do only the areas in scope. **Read `references/checks.md` before running them**, starting with "Before the detailed checks" (is the site still needed; private and Coming Soon sites): it says what to look for in each area and how to rule out false results. Include the optional and other checks it lists (staff email, speed, domain, legal pages) where they apply.
+Do only the areas in scope. **Read `references/checks.md` before running them**, starting with "Before the detailed checks" (is the site still needed; private and Coming Soon sites): it says what to look for in each area and how to rule out false results. Include the optional and other checks it lists (visits, themes, email delivery, comments, search, outside links, staff email, speed, domain, legal pages) where they apply.
 
 If the site shows a human-verification check, do not complete it; ask the user to.
 
@@ -173,3 +173,4 @@ Read the matching file before starting:
 - **Progress report** for people who aren't technical: `references/progress-report.md`
 - **Fixing things** with the owner's approval: `references/fixing.md`
 - **Recording fixes** made elsewhere: `references/record-fixes.md`
+- **Summary across sites:** `python3 -I scripts/sites_summary.py FOLDER [FOLDER ...] [--out "Sites summary YYYY-MM-DD.xlsx"]` shows each site's latest score and which are due a re-check. It only reads.
