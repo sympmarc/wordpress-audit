@@ -24,7 +24,7 @@ from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workbook import DONE, HEADER, PRIORITIES, TABS  # noqa: E402
-from scoring import VERSION, summarize  # noqa: E402
+from scoring import VERSION, limited, summarize  # noqa: E402
 from update_workbook import earlier_version, older_layout, rows_any, scorecard_status  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
@@ -232,6 +232,8 @@ def main():
         "urgent_open_now": current["urgent"],
         "spreadsheet_shows": {"score": shown, "grade": shown_grade},
         "score_note": note,
+        # How much to read into the score: say this beside it in the report, in plain words.
+        "limited": limited(status),
         "made_by_earlier_version": earlier_version(wb),
         "work_done_percent": current["work_done"],
         "high_priority_fixed": {"fixed": current["high_fixed"], "of": current["high_total"]},

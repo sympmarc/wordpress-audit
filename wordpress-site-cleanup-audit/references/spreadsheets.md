@@ -21,6 +21,9 @@ When the owner picks Start fresh for a site with earlier audits:
 
 ## Recalculating and delivering
 
+On a big site (over 100 possibly unused files), the Unused media tab has one row per upload folder, and the build script saves the full list as `<Site> unused media YYYY-MM-DD.csv` beside the spreadsheet. Deliver both. At the first re-check after the switch, the old one-per-file rows are combined into the folder rows, not counted as fixed.
+
+
 **Recalculate the file before sending it.** openpyxl saves formulas without results, so previews show every score as 0 until the file is opened in Excel. Recalculate with LibreOffice into a separate folder, and send that copy:
 
 ```

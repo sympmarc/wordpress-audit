@@ -6,6 +6,22 @@ Do only the areas in scope.
 
 ## Before the detailed checks
 
+**Is it WordPress?** Before the questions, unless a connection or export already shows it. One sign is enough: a WordPress generator tag, `/wp-content/` or `/wp-includes/` addresses in the page, or a working `/wp-json/`. A missing generator tag proves nothing; many sites remove it.
+- Not WordPress: say so in one or two lines and stop. No spreadsheet, no grade. If the same owner has a WordPress site, offer that instead.
+- Can't tell (WordPress behind a separate front end, or the page can't be read): say so and ask. Don't guess.
+- The site refuses automated reading: don't get around it with another tool. Ask for an export, or stop.
+- Partly WordPress (a blog or shop on part of a larger site): name the part to audit and confirm it.
+
+**Outside reviews.** When the site isn't the asker's or one they look after:
+- Public pages only: no connection, no export request, no sign-in. Nothing that probes security: no login pages, no looking for files or versions beyond what the pages show.
+- No offers to fix. Write Summary steps as suggestions for the site's owner, in a tone fit to send them.
+- Add "Outside review of public pages only" to `site_notes`, and the score is marked Limited.
+
+**Public content lists.** With only a public address, WordPress's public lists often give every published page and post: `/wp-json/wp/v2/pages?per_page=100&_fields=id,link,title,modified,comment_status` (and the same for `posts`, with `&page=2` and so on). `?search=` finds posts containing an old address. That allows a partial check of unlinked pages (compare with the menus), broken links, dormancy and open comments. Never read the public users list: it names accounts.
+- If the lists are closed (signed-in users only), that's a deliberate setting: record it as Info, never a problem, and don't look for another way in. Use the sitemap instead (`/wp-sitemap.xml`, or the SEO plugin's); it gives pages and edit dates, but no comment settings or search, and leaves out pages set to noindex. Read large sitemaps in parts and say in coverage that pages at the joins may be missing.
+- Drafts, private pages and unused media still need more access: mark those "Not checked".
+- To run the export script on what the lists give, save them as `connection_to_export.py` input (it accepts the lists' own fields) and say in coverage that the content came from public lists.
+
 **Is the site still needed?** Look for signs that it isn't: a placeholder home page ("coming soon", "we're working on a new site"), no edits in a year or more, almost no visits (use yearly statistics where the connection has them), or very little content (a handful of posts and pages). If there are any:
 - Try the domain that matches the site's address or name (for example `oldsite.wordpress.com` and `oldsite.org`) and open it. If it looks like the same owner's newer site, treat that as a lead to confirm with the owner, not a fact.
 - Tell the user before going further, and offer a shorter audit.
@@ -38,9 +54,11 @@ Options for `analyze_export.py`:
 
 `http://` links to the site usually redirect and work, so they are one Low row; the pages are listed in `facts` under `http_links_by_page`. Give their total separately from links that may be broken. Category, tag, series and similar listing pages count as working when the term is in the export under its usual address; "Possible listing pages to check" are the ones that couldn't be matched.
 
+**Links left from an old platform or server.** The script groups links whose host isn't public (no dot in the name, `localhost`, `.local`, `.internal`, private IP addresses), which no visitor can open (Medium), and links to the site's own address that use another platform's paths (`.aspx`, `/Lists/`, `.php?`, `/cgi-bin/`). Test a few of each pattern live. Swapping the host only mends addresses that redirect: test an image or file link before suggesting one search-and-replace for all of them. If the site was moved from another platform, the owner usually knows: ask in the first round.
+
 **Outside links.** `facts.outside_links` lists every address on another site once, most used first, with the pages that use it. They aren't rows until tested. Test them all on a small site, or the most used ones on a large site, and add a Broken links row for each that fails, then say how many were tested. Reading results: a page that redirects to a site's home page is a dead link; a 403 may only mean the site blocks automated checks, so open it in a browser before calling it broken; and a stored copy from a web tool doesn't prove the page works today.
 
-**Stale content.** The script adds rows for pages that say "coming soon" or "under construction", events that have ended but are still published, pages titled with a past year, and menu pages not edited in over three years. Check each: old event pages kept for the record (question about things odd on purpose) are Info, not Low, and an old menu page that is still accurate needs nothing.
+**Stale content.** The script adds rows for pages that say "coming soon" or "under construction", events that have ended but are still published, pages titled with a past year (in the page title or the SEO title), menu pages not edited in over three years, template placeholders left in the text (`{placeholder}`, `[insert ...]`, "lorem ipsum", "your text here"), links and buttons with no address or only `#`, seasonal sale pages (Black Friday, Cyber Monday, holiday sales), pages that refer to a form but have none, links to services that have closed (Google+ and the like), and the same paragraph under two headings on one page. Most are leads: open the page. A sale or sign-up page dated in its text (not as an event) also counts: if the date has passed and the form still shows, it's Medium. Look for these by hand too when there is no export. Check each: old event pages kept for the record (question about things odd on purpose) are Info, not Low, and an old menu page that is still accurate needs nothing.
 
 **Drafts and private items.** Type, status, last edit and editor link.
 

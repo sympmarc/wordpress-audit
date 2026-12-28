@@ -19,7 +19,7 @@
 """
 import re
 
-VERSION = "1.5.0"  # also stated in SKILL.md; the release tag must match
+VERSION = "1.6.0"  # also stated in SKILL.md; the release tag must match
 
 TABS = ["Accessibility", "Unlinked pages", "Broken links", "Drafts and private", "User accounts",
         "Plugins", "Store and media", "Unused media", "Security and server", "Other checks"]
@@ -57,6 +57,25 @@ def area_grade(rows):
 
 def letter(score):
     return next(g for floor, g in OVERALL if score >= floor)
+
+
+def limited(status, outside=False):
+    """Why an overall score covers too little to stand on its own, or "" when it doesn't.
+
+    Limited when Security and server wasn't checked (Handled by host is fine), when fewer than half
+    the areas that apply were graded, or for an outside review of public pages. The score itself
+    is unchanged, so audits stay comparable; this only says how much to read into it.
+    """
+    applies = [t for t in TABS if status.get(t, "Not checked") not in ("Not applicable", "Handled by host")]
+    graded = [t for t in applies if status.get(t) in COUNTED]
+    why = []
+    if outside:
+        why.append("outside review of public pages")
+    if status.get("Security and server", "Not checked") == "Not checked":
+        why.append("security not checked")
+    if applies and len(graded) * 2 < len(applies):
+        why.append(f"{len(graded)} of {len(applies)} areas graded")
+    return "; ".join(why)
 
 
 def summarize(tab_rows, status, archive=()):

@@ -6,6 +6,24 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
+## 1.6.0 (2026-12-28)
+
+From ten real audits: sites of different types, some checked from their public address only, and some not the asker's.
+
+- **Limited scores** (#86): when Security and server wasn't checked, fewer than half the areas that apply were graded, or it's an outside review, a "Limited" line appears beside the score saying why. The score itself is unchanged, so audits stay comparable. The summary across sites and the progress report say so too.
+- **Whose site is it?** (#89): the first round asks whether it's the asker's site, one they look after, or someone else's. Someone else's gets an outside review: public pages only, no connection, export or sign-in, nothing that probes security, no offers to fix, and Summary steps written as suggestions for the owner.
+- **Is it WordPress?** (#88): before the questions, the audit confirms the site runs WordPress. If it doesn't, it says so and stops, with no spreadsheet or grade.
+- **Public content lists** (#84): with only a public address, the audit uses WordPress's public page and post lists, or the sitemap if those are closed, for a partial check of unlinked pages, broken links, dormancy and comments. `connection_to_export.py` accepts the lists' own fields. It never reads the public users list.
+- **Links left from an old platform or server** (#85): links to hosts no visitor can reach (`server01:8080`, `localhost`, private addresses) are Medium, and links to this site with another platform's paths (`.aspx`, `/Lists/`) are grouped as leads to test.
+- **More stale content** (#87): template placeholders left in the text, links and buttons with no address, seasonal sale pages, past years in SEO titles, pages that mention a form but have none, links to services that have closed (Google+ and the like) and the same paragraph under two headings.
+- **Stricter final check** (#90): `build_workbook.py --verify` now fails when a tab has High rows but no High Summary step points to it, or when Summary steps are out of priority order. Building still only warns, so a draft can be made.
+- **Passed checks** (#91): rows that record a passed check are warned about; they belong on What was checked.
+- **Grouped unused media** (#92): on sites with more than 100 possibly unused files, the Unused media tab has one row per upload folder, and the full list is saved as `<Site> unused media YYYY-MM-DD.csv` beside the spreadsheet. At the first re-check after the switch, the old one-per-file rows are combined into the folder rows, not counted as fixed. This also fixes grouped rows being counted more than once.
+- **Site names** (#93): the summary across sites shows every site as "Title (address)", whatever form the file stored.
+- SKILL.md is shorter: the version-check details moved to the new `references/versions.md`.
+
+**Re-running:** not needed. At the next re-check, audits whose Summary disagrees with their priorities will have to fix the Summary before the file is delivered.
+
 ## 1.5.0 (2026-12-26)
 
 New checks, a summary across sites, and tests against earlier releases' spreadsheets.

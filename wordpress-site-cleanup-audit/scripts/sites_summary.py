@@ -15,6 +15,7 @@ open, work done, Summary steps done, any note beside the grade, and whether a re
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import date, timedelta
 
@@ -22,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 from build_workbook import DONE, HEAD_ROW  # noqa: E402
 from find_audits import describe  # noqa: E402
-from scoring import TABS, summarize  # noqa: E402
+from scoring import TABS, limited, summarize  # noqa: E402
 from update_workbook import day, rows, scorecard_status  # noqa: E402
 from openpyxl import Workbook, load_workbook  # noqa: E402
 from openpyxl.styles import Font, PatternFill  # noqa: E402
@@ -61,8 +62,26 @@ def standing(path):
     status = {t: old.get(t, "Checked" if t in tab_rows else "Not checked") for t in TABS}
     s = summarize(tab_rows, status, archive)
     note = wb["Scorecard"].cell(HEAD_ROW, 3).value if "Scorecard" in wb.sheetnames else None
+    note = str(note).replace("\n", "; ") if isinstance(note, str) else ""
     return {"score": s["score"], "grade": s["grade"], "urgent": s["urgent"], "work_done": s["work_done"],
-            "capped": s["capped"], "note": str(note).replace("\n", "; ") if isinstance(note, str) else ""}
+            "capped": s["capped"], "limited": limited(status, "outside review" in note.lower()), "note": note}
+
+
+def display_name(site):
+    """One form for every site: "Title (address)", or the address alone, whatever the file stored."""
+    s = re.sub(r"\s+", " ", str(site or "")).strip()
+    m = re.match(r"(.*?)\s*\(([^()]+)\)$", s)
+    title, addr = (m.group(1), m.group(2)) if m else ("", s)
+    if not re.search(r"\.[a-z]{2,}", addr, re.I):  # no address in brackets
+        if m and re.search(r"\.[a-z]{2,}$", title.strip(), re.I) and " " not in title.strip():
+            title, addr = addr, title      # stored the other way round: "address (Title)"
+        else:
+            title, addr = s, ""
+    addr = re.sub(r"^https?://(www\.)?", "", addr, flags=re.I).rstrip("/")
+    title = re.sub(r"^https?://(www\.)?", "", title, flags=re.I).rstrip("/")
+    if title and addr and title.lower() != addr.lower():
+        return f"{title} ({addr})", addr.lower()
+    return (addr or title), (addr or title).lower()
 
 
 def summary(paths, today=None):
@@ -71,9 +90,10 @@ def summary(paths, today=None):
     for f in (describe(p) for p in spreadsheets(paths)):
         if f["layout"] == "not an audit" or not f["site"]:
             continue
-        by_site.setdefault(f["site"], []).append(f)
+        name, key = display_name(f["site"])
+        by_site.setdefault(key, (name, []))[1].append(f)
     out = []
-    for site, files in sorted(by_site.items(), key=lambda kv: kv[0].lower()):
+    for key, (site, files) in sorted(by_site.items()):
         files.sort(key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
         latest = files[0]
         row = {"site": site, "file": latest["name"], "folder": os.path.dirname(latest["file"]),
@@ -95,6 +115,7 @@ def summary(paths, today=None):
 
 
 COLUMNS = [("Site", "site", 34), ("Latest audit", "date", 13), ("Score", "score", 8), ("Grade", "grade", 8),
+           ("Limited", "limited", 30),
            ("Urgent open", "urgent", 11), ("Work done %", "work_done", 12), ("Summary steps done", "steps", 18),
            ("Re-check", "due", 16), ("Note", "note", 46), ("File", "file", 46), ("Folder", "folder", 40)]
 
@@ -116,7 +137,7 @@ def write(rows_, path, today):
             v = row.get(key)
             ws.cell(r, i, "" if v is None else v)
         if row.get("due") == "due now":
-            ws.cell(r, 8).font = Font(bold=True, color="8A5A00")
+            ws.cell(r, 9).font = Font(bold=True, color="8A5A00")
     ws.freeze_panes = "B5"
     wb.save(path)
 
@@ -136,6 +157,8 @@ def main():
     else:
         for r in result:
             score = f"{r['score']} ({r['grade']})" if r["score"] is not None else "no score"
+            if r.get("limited"):
+                score += f", limited ({r['limited']})"
             extra = f"; {r['other_copies']} older copies" if r["other_copies"] else ""
             print(f"{r['site']}: {score}, {r['urgent'] or 0} urgent, {r['work_done'] if r['work_done'] is not None else '?'}% done,"
                   f" audit {r['date'] or '?'}, {r['due']}{extra}" + (f" | {r['note']}" if r["note"] else ""))

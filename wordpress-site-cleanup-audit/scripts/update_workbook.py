@@ -169,18 +169,24 @@ def main():
 
     count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0,
              "combined into one row": 0}
-    matched = set()
+    matched, combined = set(), {}
     for tab, found in tabs.items():
         for r in found:
             k = key(tab, r.get("item"), r.get("link"), r.get("problem"))
             prev = old.get(k)
             if r.pop("groups_kind", False) and not prev:
-                same = {o: p for o, p in old.items() if p["tab"] == tab and p["kind"] == r.get("kind") and not p["done"]}
+                same = {o: p for o, p in old.items() if p["tab"] == tab and p["kind"] == r.get("kind")
+                        and not p["done"] and o not in matched}
                 if same:
                     matched.update(same)
-                    r["first_found"] = min((p["first_found"] for p in same.values() if p["first_found"]), default=today)
+                    first = min((p["first_found"] for p in same.values() if p["first_found"]), default=today)
+                    combined[(tab, r.get("kind"))] = first
+                    r["first_found"] = first
                     r["owner"] = r.get("owner") or next((p["owner"] for p in same.values() if p["owner"]), "")
                     count["combined into one row"] += len(same)
+                    continue
+                if (tab, r.get("kind")) in combined:  # another group of rows already combined above
+                    r["first_found"] = combined[(tab, r.get("kind"))]
                     continue
             if not prev:
                 r["first_found"] = today
