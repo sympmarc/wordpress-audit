@@ -12,6 +12,7 @@ Usage:
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
 Scoring rules are in scoring.py; the Scorecard formulas follow the same rules.
 """
+import csv
 import json
 import os
 import re
@@ -20,7 +21,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
-                     VERSION, archive_weight, clean_kind, summarize)
+                     VERSION, archive_weight, clean_kind, limited, summarize)
 from privacy import KEEP_TABS, redact  # noqa: E402
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
@@ -204,6 +205,10 @@ def scorecard(wb, data, site, when, blank):
         c.alignment = Alignment(horizontal="left", vertical="top")
     # Site notes ("Dormant: ...", "Private site: ...") sit beside the score and grade, so they're read with them.
     notes = [str(n).strip() for n in (data.get("site_notes") or []) if str(n).strip()][:3]
+    shown = {t: status.get(t) or ("Not checked" if blank or t not in tabs else "Checked") for t in TABS}
+    why = "" if blank else limited(shown, bool(data.get("outside_review")))
+    if why:  # say how much to read into the score, beside it, before any other note
+        notes = [f"Limited: {why}. The score covers only what was checked."] + [n for n in notes if not n.startswith("Limited")][:2]
     if notes:
         c = put(ws, HEAD_ROW, 3, "\n".join(notes), color="8A5A00")
         c.font = Font(name=FONT, size=11, bold=True, color="8A5A00")
@@ -531,6 +536,25 @@ def priority_notes(data):
     return out
 
 
+def order_notes(data):
+    """Summary and priority disagreements that must be fixed before delivering (not only warned about)."""
+    out = [n for n in priority_notes(data) if "no High step" in n]
+    rank = {p: i for i, p in enumerate(STEP_PRIORITIES)}
+    steps = [s for s in data.get("summary", []) if not s.get("done") and s.get("priority") in rank]
+    for a, b in zip(steps, steps[1:]):
+        if rank[b["priority"]] < rank[a["priority"]]:
+            out.append(f"Summary steps aren't in priority order: \"{b['action'][:50]}\" ({b['priority']}) "
+                       f"comes after \"{a['action'][:50]}\" ({a['priority']})")
+            break
+    return out
+
+
+def passed_rows(data):
+    """Rows that record a check that passed: those belong in coverage, not on a problem tab."""
+    return [f"{t}: \"{(r.get('kind') or r['item'])[:50]}\"" for t, rows in data.get("tabs", {}).items() for r in rows
+            if re.match(r"(passed|checks? (that )?passed|no problems?)\b", (r.get("kind") or r.get("problem") or ""), re.I)]
+
+
 def verify(data, path):
     """Problems with a finished file: missing tabs, fewer rows than the findings, or changed Done boxes."""
     try:
@@ -539,6 +563,7 @@ def verify(data, path):
         return [f"can't open the file ({type(e).__name__})"]
     bad = [f"tab missing: {t}" for t in ["Scorecard", "Summary", *TABS, "What was checked", "History"]
            if t not in wb.sheetnames]
+    bad += [f"{n}. Fix the Summary or the priorities in findings.json, then build again" for n in order_notes(data)]
     expected = {t: len(data.get("tabs", {}).get(t, [])) for t in TABS}
     expected["Summary"] = len(data.get("summary", []))
     for tab, n in expected.items():
@@ -640,6 +665,18 @@ def build(data, out, blank):
     print(f"Grade: {s['score']} ({s['grade']})" + (", held down by urgent problems" if s["capped"] else "")
           + (", provisional" if data.get("priorities_reviewed") is False else "")
           + ". Deliver this file itself; never a shortened or rebuilt copy.")
+    full = (data.get("facts") or {}).get("unused_media_all") or []
+    if full:  # a big site's Unused media tab is grouped by folder; the full list goes beside it
+        base = os.path.basename(out)
+        name = (base.replace("site cleanup audit", "unused media") if "site cleanup audit" in base
+                else os.path.splitext(base)[0] + " unused media")
+        path = os.path.join(os.path.dirname(out), os.path.splitext(name)[0] + ".csv")
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f)
+            w.writerow(["File", "Address", "Media ID", "Uploaded"])
+            for m in full:
+                w.writerow([redact(m.get("file", "")), redact(m.get("address", "")), m.get("id", ""), m.get("uploaded", "")])
+        print(f"Saved {path}: the full list of {len(full)} possibly unused files. Deliver it with the spreadsheet.")
 
 
 def main():
@@ -671,6 +708,10 @@ def main():
         data["history"] = [h for h in read_history(load_workbook(keep)) if h.get("date")]
         data["fresh_start"] = True
         print(f"Kept {len(data['history'])} History row(s) from {os.path.basename(keep)}; this check is marked Fresh start.")
+    passed = passed_rows(data)
+    if passed:
+        print(f"WARNING: {len(passed)} row(s) record a check that passed ({'; '.join(passed[:3])}). "
+              "Move them to coverage (the What was checked tab): problem tabs list problems only.")
     for note in priority_notes(data):
         print(f"WARNING: {note}. Change one of them so they agree.")
     if data.get("priorities_reviewed") is False:

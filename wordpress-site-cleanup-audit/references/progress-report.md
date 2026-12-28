@@ -72,3 +72,5 @@ Put the visuals near the top, before the lists of fixes. They show only numbers 
 - If a progress report with today's date is already there, overwrite it: one report per day, the latest version. Never overwrite a report from another day, and never overwrite an audit spreadsheet.
 - If no folder on the owner's computer or in a connected app can be reached, send the file and say where it belongs, with its name.
 - Tell the owner where it was saved, whether it replaced an earlier report from today, and which period and baseline were used.
+
+**Limited scores.** If the script's `limited` field isn't empty, say so beside the score in plain words, for example "This score covers only part of the site: security wasn't checked." Never present a limited score as a clean bill of health.

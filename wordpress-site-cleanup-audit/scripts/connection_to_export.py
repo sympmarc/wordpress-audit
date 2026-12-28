@@ -26,6 +26,8 @@ content.json:
                                   {"title": "Shop", "url": "https://shop.example.org/"}]}
   ]
 }
+Items may also come straight from WordPress's public lists (/wp-json/wp/v2/pages and /posts): their
+{"rendered": ...} titles and content and their date fields are read as they are.
 Only "site.url" and "items" are required. An item with "object_id" links to that item; one with
 "url" only is a custom link. Settings such as the site logo and icon aren't content: pass their
 media IDs to analyze_export.py with --used-media.
@@ -61,6 +63,29 @@ def item(i, ptype, title="", slug="", link="", status="publish", content="", dat
             f"{extra}</item>")
 
 
+def rendered(v):
+    """WordPress's public lists give {"rendered": "..."} for title, content and excerpt."""
+    return v.get("rendered", "") if isinstance(v, dict) else v
+
+
+def rest_item(it):
+    """Accept items straight from /wp-json/wp/v2/pages or /posts as well as this script's own layout."""
+    it = dict(it)
+    for k in ("title", "content"):
+        if k in it:
+            it[k] = rendered(it[k])
+    if "modified" not in it and "modified_gmt" in it:
+        it["modified"] = it["modified_gmt"]
+    for k in ("date", "modified"):
+        if isinstance(it.get(k), str):
+            it[k] = it[k].replace("T", " ")[:19]
+    if not it.get("type") and it.get("link"):
+        it["type"] = "page"
+    if it.get("type") in ("pages",):
+        it["type"] = "page"
+    return it
+
+
 def convert(data):
     site = (data.get("site") or {}).get("url", "").rstrip("/")
     if not site.startswith("http"):
@@ -69,6 +94,7 @@ def convert(data):
     if not items:
         raise ValueError("no items: read posts and pages of every status through the connection first")
     out, ids = [], set()
+    items = [rest_item(it) for it in items]
     for it in items:
         if "id" not in it or not it.get("type"):
             raise ValueError(f"every item needs an id and a type: {json.dumps(it)[:80]}")

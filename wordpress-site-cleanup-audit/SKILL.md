@@ -7,13 +7,9 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.5.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
+**Version 1.6.0** (also `VERSION` in `scripts/scoring.py`). Give the version in the first-run note, and when asked: then run the check below too. A newly saved version is used from the next new chat, so an open chat still shows the old one.
 
-**Check for a newer version at the start of every run**, before the questions:
-- Run `python3 -I scripts/check_version.py`. It tries GitHub, then the version tags with git, and prints "up to date", "update available" or "could not check".
-- If it can't check, fetch https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest with a web tool if you have one and compare its `tag_name` with this version. A fetched page may be an old stored copy: trust it only if it shows a newer version, and otherwise treat the check as failed, never as "up to date".
-- If neither works (Microsoft 365 Copilot Chat scripts have no network, for example), say once per conversation, in one line, which version this is and that new versions are posted at https://github.com/sympmarc/wordpress-audit/releases/latest.
-- If a newer version exists, say so in one or two lines with the link above (its notes say what changed; the README says how to install it). Ask whether to update first or carry on. Never download or install it yourself.
+**Check for a newer version at the start of every run**, before the questions: run `python3 -I scripts/check_version.py`, which prints "up to date", "update available" or "could not check", then follow `references/versions.md` for what to say and what to try when it can't check. Never download or install an update yourself.
 
 The result is one spreadsheet that a site owner can work through.
 
@@ -28,10 +24,11 @@ The result is one spreadsheet that a site owner can work through.
 **Look before you ask** (a quick look; no analysis):
 - *Earlier audits,* attached, mentioned or in storage you can search: look for "site cleanup audit" in file names, in the owner's folders and, for Microsoft 365 Copilot Chat, OneDrive Documents > Copilot > Created. Note the folder and the newest date.
 - *An export* in storage: check that you can open it. Never offer one you can't open; ask for it to be attached to the chat (the `.xml`, not a ZIP) along with the questions.
+- *The platform,* unless a connection or export shows it: confirm the site runs WordPress, as "Is it WordPress?" in `references/checks.md` says. If it doesn't, say so and stop: no spreadsheet, no grade.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> This audit skill (version 1.5.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> This audit skill (version 1.6.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -49,12 +46,7 @@ Ask before doing anything else. Say what you found (the first-run note, earlier 
    - **Fixes:** Work through fixes from an earlier audit / Record fixes already made (in another chat, by staff or by the host)
    - **Progress report:** what has improved, written for people who aren't technical
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
-3. **Is this assistant connected to the site?** Check the tools available in this session before asking, and say which you found.
-   - WordPress.com (WordPress.com sites, or self-hosted sites with Jetpack). Claude and ChatGPT offer it as a connector; assistants that accept MCP servers can add it as one.
-   - WPVibe, the WordPress MCP Adapter, or another MCP server for a self-hosted site
-   - Neither: I can use wp-admin in a browser, an export file, or just the public address
-
-   If neither is set up, read `references/connections.md`, explain before the audit starts why one helps, and let them choose. If this assistant cannot use MCP servers or connectors at all (Microsoft 365 Copilot Chat, for example, has no WordPress connector), don't suggest setting one up: ask for the export (section 3), use the public site, and mark the checks that need a connection "Not checked".
+3. **Is this assistant connected to the site?** Check the tools in this session first and say which you found: WordPress.com (its sites, or self-hosted ones with Jetpack), WPVibe or another MCP server for a self-hosted site, or neither (wp-admin in a browser, an export, or the public address). If neither, read `references/connections.md`, explain why one helps, and let them choose. If this assistant can't use connectors at all (Microsoft 365 Copilot Chat has no WordPress connector), don't suggest one: ask for the export (section 3), use the public site, and mark what needs a connection "Not checked".
 
    **Name what can't be done.** Using section 2, list the areas that will be "Not checked" or "Partly checked" with the access there is, and what the owner could supply to fill the gap (wp-admin in a browser, a screenshot from the host). "Some checks will be unverified" is not enough.
 4. **After the audit, what should happen?** Just the spreadsheet / help fixing things with approval for each / a list to hand to someone else.
@@ -62,7 +54,7 @@ Ask before doing anything else. Say what you found (the first-run note, earlier 
 
 **Defaults,** shown beside the questions: quick check, spreadsheet only, no store data, Excel. Don't present others as the defaults. You may recommend something else if you call it a recommendation and say why.
 
-Get the site address too, and confirm it is the live site, not staging. If the connection lists sites marked disconnected, mention them in one line; never audit them (WordPress.com support can remove them from the account).
+Get the site address too, and confirm it is the live site, not staging. Ask whose site it is: theirs, one they look after, or someone else's. Someone else's gets an outside review only ("Outside reviews" in `references/checks.md`): public pages, no connection, export or sign-in, nothing that probes security, and no offers to fix. If the connection lists sites marked disconnected, mention them in one line; never audit them (WordPress.com support can remove them from the account).
 
 **Second round (only what applies)**
 - *Specific areas:* which ones? Unlinked pages, broken links, drafts, users, plugins, store, media, accessibility, security and server.
@@ -135,6 +127,8 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `area_status`: for each tab, Checked, Partly checked, Not checked, Not applicable or Handled by host (only the first two are graded). Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. An area that was not checked must not get an A.
 - **A check you could not do is not a row.** "Security scan: not checked" belongs in `coverage` with status Not checked, not as a High row.
 - `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable, Handled by host) and `note`.
+- Checks that passed go in `coverage` with a short note, never as rows on a problem tab.
+- `outside_review` (optional): true for someone else's site, reviewed from outside.
 - `site_notes` (optional): one or two short lines shown beside the grade, such as "Dormant: the grade says little about this site" or "Private site: priorities reflect harm now".
 - `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
 

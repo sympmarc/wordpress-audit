@@ -39,7 +39,11 @@ def complete(data, date="2026-12-01"):
     data["audit_date"] = date
     data["summary"] = [{"priority": "High", "action": "Confirm a recent backup.", "why": "Safety first."},
                        {"priority": "High", "action": "Remove the FREE100 coupon.", "why": "Anyone can use it.",
-                        "tab": "Store and media"}]
+                        "tab": "Store and media"},
+                       {"priority": "High", "action": "Fix links to pages that aren't public.", "why": "Visitors hit dead ends.",
+                        "tab": "Broken links"},
+                       {"priority": "High", "action": "Describe linked images and add alt text.",
+                        "why": "Screen reader users miss them.", "tab": "Accessibility"}]
     data["coverage"] = [{"check": "Unlinked pages", "status": "Checked", "note": "Export and live footer"},
                         {"check": "Security scan", "status": "Not checked", "note": "No access"}]
     data["area_status"] = {t: "Not checked" for t in ("Security and server", "Other checks", "User accounts", "Plugins")}
@@ -373,7 +377,7 @@ def test_convert_earlier_version(findings, tmp_path):
     assert all(r["kind"] for rows in data["tabs"].values() for r in rows)
     row = next(r for r in data["tabs"]["Store and media"] if r["item"] == ticked_item)
     assert row["done"] and row["owner"] == "Pat"
-    assert len(data["summary"]) == 2
+    assert len(data["summary"]) == 4
     rebuilt = tmp_path / "rebuilt.xlsx"
     run("build_workbook.py", conv, rebuilt)
     wb = load_workbook(rebuilt)
@@ -1046,3 +1050,167 @@ def test_instructions_mention_every_script_and_reference():
     if len(skill) > 19500:
         import warnings
         warnings.warn(f"SKILL.md is {len(skill)} characters, close to Copilot's 20,000 limit: move text to references")
+
+
+# --- 1.6.0 ---------------------------------------------------------------------------------
+
+def test_limited_scores(findings, tmp_path):
+    """#86: a score from too little of the site says so, beside it and in the summaries."""
+    from scoring import limited
+    full = {t: "Checked" for t in TABS}
+    assert limited(full) == ""
+    assert limited({**full, "Security and server": "Handled by host"}) == ""
+    assert "security not checked" in limited({**full, "Security and server": "Not checked"})
+    few = {t: "Not checked" for t in TABS}
+    few.update({"Unlinked pages": "Partly checked", "Broken links": "Partly checked", "Security and server": "Checked"})
+    assert limited(few).startswith("3 of 10 areas graded")
+    assert "outside review" in limited(full, outside=True)
+    data = complete(json.loads(json.dumps(findings)))        # Security and server is Not checked here
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(data))
+    book = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, book)
+    assert str(load_workbook(book)["Scorecard"]["C4"].value).startswith("Limited: security not checked")
+    report = tmp_path / "p.json"
+    run("progress_report.py", book, "--out", report)
+    assert "security not checked" in json.loads(report.read_text())["limited"]
+    summary = json.loads(run("sites_summary.py", tmp_path, "--json").stdout)
+    assert "security not checked" in summary[0]["limited"]
+
+
+def test_verify_fails_when_summary_and_priorities_disagree(findings, tmp_path):
+    """#90: a High problem with no High step, or steps out of order, stops delivery."""
+    data = complete(json.loads(json.dumps(findings)))
+    data["summary"] = [s for s in data["summary"] if s.get("tab") != "Accessibility"]
+    f, book = tmp_path / "f.json", tmp_path / "a.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, book)                        # a draft still builds, with a warning
+    p = subprocess.run([sys.executable, "-I", str(SCRIPTS / "build_workbook.py"), "--verify", f, book],
+                       capture_output=True, text=True)
+    assert p.returncode and "Accessibility has High rows" in p.stderr
+    data = complete(json.loads(json.dumps(findings)))
+    data["summary"].insert(1, {"priority": "Low", "action": "Tidy the drafts.", "why": "Clutter.", "tab": "Drafts and private"})
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, book)
+    p = subprocess.run([sys.executable, "-I", str(SCRIPTS / "build_workbook.py"), "--verify", f, book],
+                       capture_output=True, text=True)
+    assert p.returncode and "aren't in priority order" in p.stderr
+
+
+def test_passed_checks_warned(findings, tmp_path):
+    """#91: passes belong on What was checked."""
+    data = complete(json.loads(json.dumps(findings)))
+    data["tabs"]["Other checks"] = [{"priority": "Info", "item": "Legal pages", "link": "", "problem": "Present.",
+                                     "fix": "-", "evidence": "-", "kind": "Passed check"}]
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(data))
+    assert "record a check that passed" in run("build_workbook.py", f, tmp_path / "a.xlsx").stdout
+
+
+def leftover_export(tmp_path, unused=0):
+    site = "https://blog.example.org"
+    def item(pid, title, slug, ptype, content, extra=""):
+        return (f"<item><title>{title}</title><link>{site}/{slug}/</link>"
+                f"<content:encoded><![CDATA[{content}]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded>"
+                f"<wp:post_id>{pid}</wp:post_id><wp:post_date>2026-06-01 10:00:00</wp:post_date>"
+                f"<wp:post_modified>2026-06-01 10:00:00</wp:post_modified><wp:post_name>{slug}</wp:post_name>"
+                f"<wp:status>publish</wp:status><wp:post_parent>0</wp:post_parent><wp:post_type>{ptype}</wp:post_type>{extra}</item>")
+    meta = lambda k, v: f"<wp:postmeta><wp:meta_key>{k}</wp:meta_key><wp:meta_value><![CDATA[{v}]]></wp:meta_value></wp:postmeta>"
+    para = "This paragraph explains the feature in enough words to count as a real paragraph of text on the page."
+    items = [
+        item(1, "Home", "home", "page",
+             '<a href="http://server01:8080/files/a.docx">a</a> <a href="/old-post/">x</a> <a href="/request-access/">r</a>'
+             ' <a href="/black-friday-deals/">bf</a> <a href="/features/">f</a> <a href="/about/">ab</a>'
+             f' <a href="{site}/Lists/Posts/Post.aspx?ID=3">old</a> <a href="https://plus.google.com/+me">g+</a>'
+             ' <a href="#">Buy now</a> <a href="#" role="button">menu</a>').replace(f"{site}/home/", f"{site}/"),
+        item(2, "Old post", "old-post", "post", '<a href="http://192.168.1.20/report.pdf">report</a>'),
+        item(3, "Request access", "request-access", "page", "<p>Please fill out the form below to request access.</p>"),
+        item(4, "Black Friday deals", "black-friday-deals", "page", "<p>Deals start now!</p>"),
+        item(5, "Features", "features", "page", f"<h2>Speed</h2><p>{para}</p><h2>Security</h2><p>{para}</p>"),
+        item(6, "About", "about", "page", "<p>Hello {Company Name}, welcome.</p>",
+             extra=meta("_yoast_wpseo_title", "About us - 2019 edition")),
+    ]
+    up = site + "/wp-content/uploads/"
+    items += [item(1000 + n, f"pic{n}", f"pic{n}", "attachment", "",
+                   extra=f"<wp:attachment_url>{up}20{20 + n % 3}/0{1 + n % 2}/pic{n}.jpg</wp:attachment_url>")
+              for n in range(unused)]
+    xml = ('<?xml version="1.0"?><rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" '
+           'xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">'
+           f'<channel><title>Blog</title><pubDate>Mon, 28 Dec 2026 00:00:00 +0000</pubDate>'
+           f'<wp:base_site_url>{site}</wp:base_site_url><wp:base_blog_url>{site}</wp:base_blog_url>'
+           + "".join(items) + "</channel></rss>")
+    path = tmp_path / "blog.xml"
+    path.write_text(xml)
+    return path
+
+
+def test_old_platform_links_and_page_text(tmp_path):
+    """#85 and #87."""
+    out = tmp_path / "f.json"
+    run("analyze_export.py", leftover_export(tmp_path), "--out", out)
+    rows_ = json.loads(out.read_text())["tabs"]["Broken links"]
+    by = {}
+    for r in rows_:
+        by.setdefault(r["kind"], []).append(r)
+    hosts = {r["item"] for r in by["Links to an internal server name"]}
+    assert hosts == {"Links to server01", "Links to 192.168.1.20"}
+    assert by["Links using another platform's addresses"][0]["item"] in ("Links using '.aspx' addresses", "Links using '/lists/' addresses")
+    assert "plus.google.com" in by["Links to services that have closed"][0]["problem"]
+    assert by["Links or buttons with no address"][0]["item"] == "Home"
+    assert "1 link(s)" in by["Links or buttons with no address"][0]["problem"]       # the role=button toggle is left out
+    assert by["Template placeholder left in the text"][0]["item"] == "About"
+    assert by["Seasonal sale pages to check"][0]["item"] == "Black Friday deals"
+    assert by["Pages that mention a form but have none"][0]["item"] == "Request access"
+    assert by["Same text under two headings"][0]["item"] == "Features"
+    assert by["Pages titled with a past year"][0]["item"] == "About"                   # from the SEO title
+
+
+def test_grouped_unused_media(findings, tmp_path):
+    """#92: over 100 unused files are grouped by folder, with the full list in a CSV; a re-check combines old rows."""
+    small = tmp_path / "small.json"
+    run("analyze_export.py", leftover_export(tmp_path, unused=20), "--out", small)
+    assert len(json.loads(small.read_text())["tabs"]["Unused media"]) == 20
+    out = tmp_path / "f.json"
+    run("analyze_export.py", leftover_export(tmp_path, unused=150), "--out", out)
+    data = json.loads(out.read_text())
+    groups = data["tabs"]["Unused media"]
+    assert len(groups) == 6 and sum(int(r["problem"].split()[0]) for r in groups) == 150
+    assert len(data["facts"]["unused_media_all"]) == 150
+    data = complete(data)
+    data["tabs"].setdefault("Accessibility", [])
+    data["summary"] = [{"priority": "Medium", "action": "Fix the broken links.", "why": "Dead ends.", "tab": "Broken links"},
+                       {"priority": "Low", "action": "Review possibly unused media.", "why": "Clutter.", "tab": "Unused media"}]
+    f = tmp_path / "g.json"
+    f.write_text(json.dumps(data))
+    book = tmp_path / "Blog site cleanup audit 2026-12-28.xlsx"
+    run("build_workbook.py", f, book)
+    csv_path = tmp_path / "Blog unused media 2026-12-28.csv"
+    assert csv_path.exists() and len(csv_path.read_text(encoding="utf-8-sig").splitlines()) == 151
+    # A spreadsheet from before grouping, with one row per file, re-checked against grouped findings.
+    old = complete(json.loads(small.read_text()))
+    old["summary"] = data["summary"]
+    fo = tmp_path / "o.json"
+    fo.write_text(json.dumps(old))
+    before = tmp_path / "Blog site cleanup audit 2026-11-28.xlsx"
+    run("build_workbook.py", fo, before)
+    merged = tmp_path / "m.json"
+    p = run("update_workbook.py", before, f, merged, "--resolved", "archive")
+    assert "combined into one row: 20" in p.stdout and not json.loads(merged.read_text()).get("archive")
+
+
+def test_public_list_items_and_site_names(tmp_path):
+    """#84 and #93."""
+    from sites_summary import display_name
+    assert display_name("https://www.sympmarc.com/")[0] == "sympmarc.com"
+    assert display_name("Brownell Library (brownell-libraryri.org)")[0] == "Brownell Library (brownell-libraryri.org)"
+    assert display_name("mdapersonal.wordpress.com (Entropy Must Increase)")[0] == "Entropy Must Increase (mdapersonal.wordpress.com)"
+    content = {"site": {"url": "https://tiny.example.org"},
+               "items": [{"id": 5, "type": "page", "link": "https://tiny.example.org/about/", "slug": "about",
+                          "title": {"rendered": "About"}, "content": {"rendered": "<p>Hi</p>"},
+                          "modified": "2021-03-04T10:00:00", "date": "2020-01-01T09:00:00"}]}
+    c = tmp_path / "c.json"
+    c.write_text(json.dumps(content))
+    xml = tmp_path / "s.xml"
+    run("connection_to_export.py", c, "--out", xml)
+    text = xml.read_text()
+    assert "<title>About</title>" in text and "2021-03-04 10:00:00" in text

@@ -94,6 +94,25 @@ def file_name_alt(alt, src):
     return bool(IMAGE_EXT.search(a) or CAMERA_NAME.match(a) or named)
 
 
+# Hosts no visitor can reach: left over from an old server or platform.
+PRIVATE_HOST = re.compile(r"^(localhost|[^.]+|.+\.(local|internal|lan|intranet|corp|home)|10\.\d+\.\d+\.\d+|"
+                          r"192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+)(:\d+)?$", re.I)
+OLD_PLATFORM_PATH = re.compile(r"\.aspx\b|/_layouts/|/Lists/|/cgi-bin/|\.cfm\b|\.asp\b|\.jsp\b|\.nsf\b", re.I)
+CLOSED_SERVICES = ("plus.google.com", "picasaweb.google.com", "delicious.com", "del.icio.us", "stumbleupon.com",
+                   "vine.co", "friendfeed.com", "posterous.com", "technorati.com", "orkut.com", "upcoming.yahoo.com",
+                   "photobucket.com/albums", "geocities.com")
+PLACEHOLDER = re.compile(r"\{\s*[\w .-]{0,30}(placeholder|insert|your[ _]|first[ _]name|company|title|name)[\w .-]{0,30}\}"
+                         r"|\[\s*insert [^\]]{1,40}\]|\blorem ipsum\b|\byour (text|title|content|headline) here\b", re.I)
+SALE = re.compile(r"\b(black friday|cyber monday|holiday sale|christmas sale|summer sale|spring sale|prime day|"
+                  r"end of year sale|new year sale|giveaway)\b", re.I)
+MENTIONS_FORM = re.compile(r"\b(form below|fill (out|in) (the|this) form|complete (the|this) form|request form|"
+                           r"application form|registration form|sign[- ]?up form)\b", re.I)
+HAS_FORM = re.compile(r"<form|\[(contact-form|gravityform|wpforms|formidable|ninja_form|contact-form-7|cf7|caldera|"
+                      r"fluentform|forminator|mc4wp)|wp:(jetpack/contact-form|gravityforms|wpforms|formidable|"
+                      r"ninja-forms|fluentfom|forminator)|docs\.google\.com/forms|forms\.office\.com|<iframe|typeform", re.I)
+SEO_TITLE_KEYS = ("_yoast_wpseo_title", "rank_math_title", "_aioseo_title", "_seopress_titles_title")
+
+
 # Taxonomies whose usual address differs from their name.
 TERM_BASES = {"post_tag": "tag", "product_cat": "product-category", "product_tag": "product-tag"}
 HTTP_KIND = "http:// links to this site"
@@ -235,11 +254,16 @@ class Page(HTMLParser):
         self.tables_no_header = self.frames_no_title = 0
         self.a = None
         self.tables = []
+        self.empty_links = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "a":
             self.close_link()
+            href = (a.get("href") or "").strip()
+            if "href" in a and href in ("", "#") and not a.get("role") and not a.get("aria-controls") \
+                    and not a.get("data-toggle") and "toggle" not in (a.get("class") or ""):
+                self.empty_links += 1  # a link or button that goes nowhere
             if a.get("href"):
                 self.hrefs.append(a["href"])
                 self.a = {"text": "", "label": a.get("aria-label") or a.get("title") or "",
@@ -368,6 +392,10 @@ class Audit:
         self.edges = defaultdict(set)
         self.media_used, self.media_ids = set(), set()
         self.outside = defaultdict(set)  # address on another site -> titles of public pages linking to it
+        self.private_links = defaultdict(set)  # host no visitor can reach -> pages
+        self.old_paths = defaultdict(set)      # another platform's path pattern on the site's own address -> pages
+        self.empty_link_pages = []
+        self.pages_parsed = {}
         self.pages = {}
 
     @staticmethod
@@ -499,9 +527,18 @@ class Audit:
                 continue
             for u in page.hrefs:
                 u = u.strip().replace("&amp;", "&").rstrip(".,;")
-                if re.match(r"https?://", u, re.I) and self.host(u) not in self.hosts \
-                        and not self.host(u).endswith((".files.wordpress.com", "gravatar.com")):
-                    self.outside[u.split("#")[0]].add(it["title"] or it["link"])
+                if not re.match(r"https?://", u, re.I):
+                    continue
+                h = self.host(u)
+                where = it["title"] or it["link"]
+                if PRIVATE_HOST.match(h):
+                    self.private_links[h].add(where)
+                elif h in self.hosts:
+                    m = OLD_PLATFORM_PATH.search(u)
+                    if m:
+                        self.old_paths[m.group(0).lower()].add(where)
+                elif not h.endswith((".files.wordpress.com", "gravatar.com")):
+                    self.outside[u.split("#")[0]].add(where)
             for u in urls:
                 pid = self.resolve(u, it)
                 if pid and pid != it["id"]:
@@ -741,7 +778,8 @@ class Audit:
             if end[:10] and end[:10] < today.isoformat():
                 past.append((end[:10], it))
             elif it["type"] == "page":
-                years = [int(y) for y in re.findall(r"\b(20\d\d)\b", it["title"])]
+                titles = it["title"] + " " + " ".join(m.get(k, "") for k in SEO_TITLE_KEYS)
+                years = [int(y) for y in re.findall(r"\b(20\d\d)\b", titles)]
                 if years and max(years) <= today.year - 2:
                     dated.append(it)
             edited = (it["modified"] or it["date"] or "")[:10]
@@ -771,9 +809,96 @@ class Audit:
                      "Check that it's still accurate; no change is needed if it is.", f"Last edited {edited}",
                      "Menu pages not edited in 3+ years")
 
+    def leftovers(self):
+        """Links left from an old server or platform, and links to services that have closed."""
+        for host, pages in sorted(self.private_links.items(), key=lambda x: -len(x[1])):
+            self.add("Broken links", "Medium", f"Links to {host}", "",
+                     f"{len(pages)} page(s) link to {host}, a server name no visitor can reach.",
+                     "Point them at the public address, or remove them. Swapping the host only mends addresses that "
+                     "redirect: test an image or file link first.", f"For example: {examples(sorted(pages))}",
+                     "Links to an internal server name")
+        for pat, pages in sorted(self.old_paths.items(), key=lambda x: -len(x[1])):
+            self.add("Broken links", "Low", f"Links using '{pat}' addresses", "",
+                     f"{len(pages)} page(s) link to this site with another platform's addresses ('{pat}').",
+                     "Test a few: some may redirect, others give Page not found. Fix or remove the ones that fail.",
+                     f"For example: {examples(sorted(pages))}", "Links using another platform's addresses")
+        closed = sorted({self.host(u) for u in self.outside if any(c in u.lower() for c in CLOSED_SERVICES)})
+        if closed:
+            pages = sorted({p for u, ps in self.outside.items() if any(c in u.lower() for c in CLOSED_SERVICES) for p in ps})
+            self.add("Broken links", "Low", f"{len(pages)} page(s) link to services that have closed", "",
+                     f"Links to {', '.join(closed[:5])}, which no longer work.",
+                     "Remove the links, or point them at a current profile or page.",
+                     f"For example: {examples(pages)}", "Links to services that have closed")
+
+    def page_text(self, today):
+        """Placeholders, empty links, sale pages, form pages without a form, and repeated paragraphs."""
+        for it in self.items.values():
+            if it["status"] != "publish" or not_content(it["type"]) or it["type"] == "attachment":
+                continue
+            raw = CODE_BLOCK.sub(" ", HTML_COMMENT.sub(" ", it["content"]))
+            text = re.sub(r"<[^>]+>", " ", raw)
+            m = PLACEHOLDER.search(it["title"] + " " + text)
+            if m:
+                self.add("Broken links", "Medium", it["title"], it["link"],
+                         "The page shows template text that was never filled in.",
+                         "Replace it with the real text, or remove it.", f"Found: \"{m.group(0)[:60]}\"",
+                         "Template placeholder left in the text")
+            page = self.pages.get(it["id"])
+            if page and page.empty_links:
+                self.add("Broken links", "Medium", it["title"], it["link"],
+                         f"{page.empty_links} link(s) or button(s) with no address, so they go nowhere.",
+                         "Add the address, or remove the button.", "Address empty or only #",
+                         "Links or buttons with no address")
+            if SALE.search(it["title"] + " " + it["slug"]):
+                self.add("Broken links", "Low", it["title"], it["link"],
+                         "A seasonal sale or giveaway page: check the offer is still current.",
+                         "Update the dates or unpublish it once the offer ends.",
+                         f"Last edited {(it['modified'] or it['date'])[:10]}", "Seasonal sale pages to check")
+            if MENTIONS_FORM.search(it["title"] + " " + text) and not HAS_FORM.search(it["content"]):
+                self.add("Broken links", "Low", it["title"], it["link"],
+                         "The page refers to a form, but none is in the page.",
+                         "Open it in a normal browser: if the form is missing, add it back or change the text.",
+                         "A form can also be added by the theme or fail to load: check it", "Pages that mention a form but have none")
+            parts = re.split(r"<h[2-4][^>]*>", raw)
+            seen = {}
+            for part in parts[1:]:
+                heading = re.sub(r"<[^>]+>", "", part.split("</h", 1)[0]).strip()
+                for para in re.findall(r"<p[^>]*>(.*?)</p>", part, re.S):
+                    para = " ".join(re.sub(r"<[^>]+>", " ", para).split())
+                    if len(para) >= 80:
+                        seen.setdefault(para, set()).add(heading)
+            twice = [p for p, hs in seen.items() if len(hs) > 1]
+            if twice:
+                self.add("Broken links", "Low", it["title"], it["link"],
+                         "The same paragraph appears under two different headings.",
+                         "Check whether one was pasted in the wrong place.", f"Starts: \"{twice[0][:60]}...\"",
+                         "Same text under two headings")
+
+    def unused_rows(self, unused):
+        """One row per file, or, on a big site, one row per upload folder with the full list kept for a CSV."""
+        if len(unused) <= 100:
+            for it in unused:
+                self.add("Unused media", "Low", short(it["file"]), self.edit(it), "Possibly unused.",
+                         "Check it before deleting. Back up first.",
+                         f"Uploaded {it['date'][:10]}; no use found in content, galleries or featured images. "
+                         "Theme settings, widgets and sliders may not be covered.", "Possibly unused media")
+            return []
+        folders = defaultdict(list)
+        for it in unused:
+            m = re.search(r"/uploads/(?:sites/\d+/)?(\d{4}/\d{2})/", it["file"])
+            folders[m.group(1) if m else "other folders"].append(it)
+        for folder, items in sorted(folders.items()):
+            self.add("Unused media", "Low", f"Uploads {folder}", self.base + "/wp-admin/upload.php",
+                     f"{len(items)} possibly unused file(s).",
+                     "Check them before deleting (the full list is in the CSV file beside the spreadsheet). Back up first.",
+                     f"For example: {examples([short(i['file']) for i in items])}. No use found in content, galleries "
+                     "or featured images; theme settings, widgets and sliders may not be covered.", "Possibly unused media")
+            self.tabs["Unused media"][-1]["groups_kind"] = True
+        return [{"file": short(i["file"]), "address": i["file"], "id": i["id"], "uploaded": i["date"][:10]} for i in unused]
+
     def media(self):
         rows = [it for it in self.items.values() if it["type"] == "attachment" and it["file"]]
-        unused = 0
+        unused, unused_items = 0, []
         for it in sorted(rows, key=lambda x: x["file"]):
             used = media_key(it["file"]) in self.media_used or it["id"] in self.media_ids
             if has_email(short(it["file"])):
@@ -790,12 +915,10 @@ class Audit:
                          "Data files or archives anyone can download")
             if not used:
                 unused += 1
-                self.add("Unused media", "Low", short(it["file"]), self.edit(it), "Possibly unused.",
-                         "Check it before deleting. Back up first.",
-                         f"Uploaded {it['date'][:10]}; no use found in content, galleries or featured images. "
-                         "Theme settings, widgets and sliders may not be covered.", "Possibly unused media")
+                unused_items.append(it)
         no_alt = sum(1 for it in rows if re.search(r"\.(jpe?g|png|gif|webp|avif|svg)$", it["file"], re.I)
                      and not dict(it["meta"]).get("_wp_attachment_image_alt", "").strip())
+        self.unused_list = self.unused_rows(unused_items)
         return len(rows), unused, no_alt
 
     def accessibility(self):
@@ -914,6 +1037,8 @@ def main():
     today = date.today()
     comment_counts = audit.comments(today)
     audit.stale(today)
+    audit.leftovers()
+    audit.page_text(today)
     total_media, unused, lib_no_alt = audit.media()
     audit.accessibility()
     if a.include_store:
@@ -952,6 +1077,7 @@ def main():
             "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
             "comments": comment_counts,
             "outside_links": audit.outside_links(),
+            "unused_media_all": audit.unused_list,
         },
         # Set to true once each kind's starting priority has been reviewed for this site (SKILL.md, section 5).
         "priorities_reviewed": False,
@@ -968,6 +1094,10 @@ def main():
 
     print(f"Site: {audit.base}\nExport dates: {', '.join(dates) or 'unknown'}")
     for k, v in result["facts"].items():
+        if k == "unused_media_all":
+            if v:
+                print(f"unused_media_all: {len(v)} files, grouped by folder; the full list goes in a CSV beside the spreadsheet")
+            continue
         if k == "outside_links":
             print(f"outside_links: {v['total']} address(es) on other sites, untested; see the output file")
             continue
