@@ -15,3 +15,6 @@ progress*.json
 wordpress-site-cleanup-audit/scripts/vendor/
 wordpress-site-cleanup-audit/scripts/openpyxl_bundle.py
 wordpress-site-cleanup-audit/references/third-party-licenses.md
+
+# Spreadsheets made by each release, kept so later releases are tested against them
+!tests/fixtures/releases/*.xlsx
