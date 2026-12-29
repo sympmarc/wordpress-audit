@@ -929,7 +929,7 @@ RELEASE_FIXTURES = sorted((FIXTURES / "releases").glob("*.xlsx"))
 def test_release_fixtures_are_there():
     """Without them the test below runs nothing and still passes."""
     made = {p.stem.rsplit(" ", 1)[-1] for p in RELEASE_FIXTURES}
-    assert {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0"} <= made, f"missing fixtures: {made}"
+    assert {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.7.1"} <= made, f"missing fixtures: {made}"
 
 
 @pytest.mark.parametrize("old", RELEASE_FIXTURES, ids=lambda p: p.stem.rsplit(" ", 1)[-1])
@@ -1419,3 +1419,132 @@ def test_form_responses_by_year_and_cleanup_advice(tmp_path):
     assert trend["priority"] == "Info" and "2012: inbox 2, spam 1, trash 0; 2013:" in trend["evidence"]
     assert "Jetpack → Forms → Responses → Export" in found["Old form responses kept"]["fix"]
     assert "Akismet" in found["Spam arriving through forms"]["fix"]
+
+
+# --- 1.7.1 -----------------------------------------------------------------
+
+def test_find_audits_takes_a_folder(findings, tmp_path):
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    site = tmp_path / "example.org"
+    (site / "Earlier audits").mkdir(parents=True)
+    current = site / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, current)
+    shutil.copy(current, site / "Earlier audits" / "Example site cleanup audit 2026-11-01.xlsx")
+    (site / "~$Example site cleanup audit 2026-12-01.xlsx").write_bytes(b"lock")
+    (site / "notes.txt").write_text("not a spreadsheet")
+    out = json.loads(run("find_audits.py", site, "--json").stdout)
+    assert out["use"] == str(current)
+    assert [x["file"] for x in out["files"]] == [str(current)]  # no lock file, nothing set aside
+    plain = run("find_audits.py", site).stdout
+    assert "can't open" not in plain and "Skipped 1 file(s) in an 'Earlier audits' folder" in plain
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    p = run("find_audits.py", empty, check=False)
+    assert p.returncode and "no .xlsx files" in p.stderr
+    p = run("find_audits.py", tmp_path / "missing.xlsx", current, "--json")
+    assert any("not found" in w for w in json.loads(p.stdout)["warnings"])
+
+
+def test_suggest_steps_adds_missing_high_steps_in_order(findings, tmp_path):
+    data = complete(findings)
+    data["summary"] = [{"priority": "Low", "action": "Tidy up drafts.", "why": "Housekeeping."},
+                       {"priority": "High", "action": "Confirm a recent backup.", "why": "Safety first.", "done": True},
+                       {"priority": "High", "action": "Remove the FREE100 coupon.", "why": "Anyone can use it.",
+                        "tab": "Store and media"}]
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, out)
+    p = run("build_workbook.py", "--verify", f, out, check=False)
+    assert p.returncode and "--suggest-steps" in p.stderr
+    sug = tmp_path / "suggested.json"
+    printed = run("build_workbook.py", "--suggest-steps", f, sug).stdout
+    assert "Added: Fix the" in printed and "on the Broken links tab" in printed and "priority order" in printed
+    steps = json.loads(sug.read_text())["summary"]
+    assert steps[1]["action"] == "Confirm a recent backup."  # done steps stay where they were
+    open_steps = [s for s in steps if not s.get("done")]
+    order = ["High", "Medium", "Low"]
+    assert [order.index(s["priority"]) for s in open_steps] == sorted(order.index(s["priority"]) for s in open_steps)
+    assert open_steps[0]["action"] == "Remove the FREE100 coupon."  # existing High steps come before new ones
+    assert open_steps[-1]["action"] == "Tidy up drafts."
+    high_tabs = {t for t, rs in findings["tabs"].items() if any(r["priority"] == "High" for r in rs)}
+    assert high_tabs <= {s.get("tab") for s in open_steps if s["priority"] == "High"}
+    fixed = tmp_path / "Example site cleanup audit 2026-12-01 fixed.xlsx"
+    run("build_workbook.py", sug, fixed)
+    assert "Complete" in run("build_workbook.py", "--verify", sug, fixed).stdout
+    assert "already has" in run("build_workbook.py", "--suggest-steps", sug, tmp_path / "again.json").stdout
+
+
+def test_find_audits_picks_one_file_per_site(findings, tmp_path):
+    a = complete(findings)
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(a))
+    folder = tmp_path / "audits"
+    folder.mkdir()
+    run("build_workbook.py", f, folder / "Example site cleanup audit 2026-12-01.xlsx")
+    b = json.loads(json.dumps(a))
+    b["site"] = "Other Library (other-library.org)"
+    g = tmp_path / "g.json"
+    g.write_text(json.dumps(b))
+    run("build_workbook.py", g, folder / "Other Library site cleanup audit 2026-12-02.xlsx")
+    out = json.loads(run("find_audits.py", folder, "--json").stdout)
+    assert out["use"] is None
+    assert set(out["use_by_site"]) == {"example.org", "other-library.org"}
+    assert "2 different sites" in out["warnings"][0]
+    plain = run("find_audits.py", folder).stdout
+    assert "Work from, for each site:" in plain and "Work from: " not in plain
+
+
+def test_convert_keeps_the_last_check(findings, tmp_path):
+    data = complete(findings)
+    data["previous_scores"] = {"_overall": "71 (C)", "_overall_date": "2026-11-01", "Broken links": "B"}
+    data["resolved_this_check"] = 7
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, out)
+    back = tmp_path / "back.json"
+    run("convert_workbook.py", out, back)
+    conv = json.loads(back.read_text())
+    assert conv["previous_scores"]["_overall"] == "71 (C)" and conv["previous_scores"]["_overall_date"] == "2026-11-01"
+    assert conv["previous_scores"]["Broken links"] == "B" and conv["resolved_this_check"] == 7
+
+
+def test_tidy_recalculated_fixes_chart_ids(findings, tmp_path):
+    import zipfile
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(complete(findings)))
+    run("build_workbook.py", f, out)
+    bad = tmp_path / "recalculated.xlsx"  # what LibreOffice writes: the first chart's ID is 0
+    with zipfile.ZipFile(out) as src, zipfile.ZipFile(bad, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            raw = src.read(info.filename)
+            if info.filename == "xl/drawings/drawing1.xml":
+                raw = raw.replace(b'cNvPr id="1"', b'cNvPr id="0"').replace(b'cNvPr id="2"', b'cNvPr id="1"')
+            dst.writestr(info, raw)
+    assert "Fixed" in run("build_workbook.py", "--tidy-recalculated", bad).stdout
+    with zipfile.ZipFile(bad) as z:
+        ids = re.findall(r'cNvPr id="([^"]*)"', z.read("xl/drawings/drawing1.xml").decode())
+    assert ids == [str(i) for i in range(1, len(ids) + 1)] and ids
+    assert "already fine" in run("build_workbook.py", "--tidy-recalculated", bad).stdout
+
+
+def test_record_fixes_adds_charts_only_where_they_were(findings, tmp_path):
+    from openpyxl import load_workbook
+    f, made = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(complete(findings)))
+    run("build_workbook.py", f, made)
+    row = json.loads(run("record_fixes.py", "list", made).stdout.splitlines()[0])
+    fx = tmp_path / "fx.json"
+    fx.write_text(json.dumps([{"tab": row["tab"], "row": row["row"], "date": "2026-12-29"}]))
+    charts = lambda p: [n for n in zipfile.ZipFile(p).namelist() if n.startswith("xl/charts/chart")]
+    out = tmp_path / "with charts.xlsx"
+    run("record_fixes.py", "apply", made, fx, out)
+    assert charts(made) and len(charts(out)) == len(charts(made))
+    plain = tmp_path / "Example site cleanup audit 2026-12-02.xlsx"  # like an earlier version's: no charts
+    wb = load_workbook(made)
+    wb["Scorecard"]._charts = []
+    wb.save(plain)
+    assert not charts(plain)
+    out2 = tmp_path / "no charts.xlsx"
+    p = run("record_fixes.py", "apply", plain, fx, out2, "--not-latest-ok")
+    assert not charts(out2) and "no Scorecard charts" in p.stdout

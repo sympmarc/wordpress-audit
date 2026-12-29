@@ -6,6 +6,30 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
+## Unreleased
+
+- **Forms and form responses** (#95): every form on the site is listed (Jetpack shortcodes and blocks, forms in synced patterns, and other form plugins), with where it sends by domain only. Shortcode forms, which don't show in Jetpack's Forms list, are Low. Stored responses are counted by status, year (real or spam) and page: responses from a page with no form are Medium, responses over two years old and a recent spam spike are Low. No names, emails or message text are kept.
+
+## 1.7.1 (2026-12-29)
+
+Fixes for the January re-checks.
+
+- **Missing Summary steps** (#113): when `--verify` fails because a tab's High rows have no High step, or the steps are out of priority order, `build_workbook.py --suggest-steps findings.json SUGGESTED.json` adds a step for each such tab and puts the open steps in order (done steps stay where they are). The assistant rewords the added steps, builds from that file and verifies again. Nothing is changed in the spreadsheet by itself. For a spreadsheet that already exists, `convert_workbook.py` turns it back into findings first.
+- **Folders in `find_audits.py`** (#117): give it a folder and it searches it for spreadsheets, skipping `Earlier audits` and Excel's `~$` lock files, instead of reporting the folder as a file it can't open. Paths that don't exist or aren't spreadsheets are named plainly. A folder holding several sites' audits gets one file to work from per site, instead of one across all of them.
+
+- **Last check kept when converting** (#129): `convert_workbook.py` now carries the Scorecard's Last check line, each area's grade at that check, and Resolved since last check, so a rebuilt spreadsheet no longer says "First check".
+
+- **Chart IDs after recalculating** (#130): LibreOffice writes the first chart's ID as 0, which Excel's file checks reject (Copilot Chat's validator flagged it). `build_workbook.py --tidy-recalculated FILE.xlsx` fixes the IDs in the recalculated copy before it's delivered.
+
+- **Recording fixes in older spreadsheets** (#131): `record_fixes.py` put today's Scorecard charts back into every file it saved, so a spreadsheet made by an earlier version (which has no charts) got empty charts over its notes. It now puts back only charts the file had, and says how to rebuild one to get them.
+
+- **Work from the files** (#127): the assistant answers about an export or spreadsheet only by running the skill's scripts on the file itself, never from search results, copies files in with their folders, and always delivers a progress report as a file. Found in Microsoft 365 Copilot Chat, which otherwise answered from search.
+- **The right site** (#125): the site address comes from the export when there is one, only audits of the same site count as earlier audits, and other sites' audits are never named.
+- **Where the file is** (#126): in Copilot Chat, the assistant says the file is in Documents > Copilot > Created and never calls a folder in its own working space the owner's.
+- **Version check when asked** (#124): always run, and when it can't connect, say so and link the latest release.
+
+**Re-running:** not needed.
+
 ## 1.7.0 (2026-12-28)
 
 From a monthly re-check and fixing session on sympmarc.com with 1.6.0: a large, old blog moved from WordPress.com, re-checked against a spreadsheet made by 1.1.0.
