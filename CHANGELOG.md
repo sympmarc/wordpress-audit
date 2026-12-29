@@ -15,6 +15,8 @@ Fixes for the January re-checks.
 
 - **Last check kept when converting** (#129): `convert_workbook.py` now carries the Scorecard's Last check line, each area's grade at that check, and Resolved since last check, so a rebuilt spreadsheet no longer says "First check".
 
+- **Chart IDs after recalculating** (#130): LibreOffice writes the first chart's ID as 0, which Excel's file checks reject (Copilot Chat's validator flagged it). `build_workbook.py --tidy-recalculated FILE.xlsx` fixes the IDs in the recalculated copy before it's delivered.
+
 **Re-running:** not needed.
 
 ## 1.7.0 (2026-12-28)

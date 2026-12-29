@@ -9,6 +9,7 @@ Usage:
   python3 -I build_workbook.py findings.json SAME.xlsx --keep-ticks SAME.xlsx   rebuild today's file, keeping its ticks
   python3 -I build_workbook.py --verify findings.json AUDIT.xlsx   check a file before delivering it
   python3 -I build_workbook.py --suggest-steps findings.json SUGGESTED.json   propose missing High steps and the order
+  python3 -I build_workbook.py --tidy-recalculated RECALCULATED.xlsx   fix chart IDs after LibreOffice recalculates
   python3 -I build_workbook.py --blank audit-template.xlsx
 
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
@@ -555,6 +556,38 @@ def order_notes(data):
     return out
 
 
+def tidy_recalculated(path):
+    """Give every drawing object a unique, positive ID after LibreOffice recalculates the file.
+
+    LibreOffice writes the first chart's ID as 0, which Excel's file checks reject. Rewrites the file in place
+    and returns how many IDs changed. Nothing else in the file is touched.
+    """
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        items = [(i, z.read(i.filename)) for i in z.infolist()]
+    changed = 0
+    out = []
+    for info, raw in items:
+        if info.filename.startswith("xl/drawings/") and info.filename.endswith(".xml") and b"cNvPr" in raw:
+            text, n = raw.decode("utf-8"), 0
+
+            def renumber(m):
+                nonlocal n, changed
+                n += 1
+                if m.group(2) != str(n):
+                    changed += 1
+                return f'{m.group(1)}"{n}"'
+            raw = re.sub(r'(<(?:\w+:)?cNvPr\b[^>]*?\bid=)"([^"]*)"', renumber, text).encode("utf-8")
+        out.append((info, raw))
+    if changed:
+        tmp = path + ".tmp"
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            for info, raw in out:
+                z.writestr(info, raw)
+        os.replace(tmp, path)
+    return changed
+
+
 def suggest_steps(data):
     """The Summary with a High step added for each tab whose High rows have none, in priority order.
 
@@ -783,6 +816,9 @@ def main():
                         f"{sys.argv[2]} SUGGESTED.json")
             sys.exit(msg)
         return print("Complete: every tab is there, and the row counts match the findings.")
+    if len(sys.argv) == 3 and sys.argv[1] == "--tidy-recalculated":
+        n = tidy_recalculated(sys.argv[2])
+        return print(f"Fixed {n} chart ID(s)." if n else "Chart IDs were already fine.")
     if len(sys.argv) == 4 and sys.argv[1] == "--suggest-steps":
         with open(sys.argv[2], encoding="utf-8") as f:
             data = json.load(f)

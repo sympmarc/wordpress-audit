@@ -1430,3 +1430,22 @@ def test_convert_keeps_the_last_check(findings, tmp_path):
     conv = json.loads(back.read_text())
     assert conv["previous_scores"]["_overall"] == "71 (C)" and conv["previous_scores"]["_overall_date"] == "2026-11-01"
     assert conv["previous_scores"]["Broken links"] == "B" and conv["resolved_this_check"] == 7
+
+
+def test_tidy_recalculated_fixes_chart_ids(findings, tmp_path):
+    import zipfile
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(complete(findings)))
+    run("build_workbook.py", f, out)
+    bad = tmp_path / "recalculated.xlsx"  # what LibreOffice writes: the first chart's ID is 0
+    with zipfile.ZipFile(out) as src, zipfile.ZipFile(bad, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            raw = src.read(info.filename)
+            if info.filename == "xl/drawings/drawing1.xml":
+                raw = raw.replace(b'cNvPr id="1"', b'cNvPr id="0"').replace(b'cNvPr id="2"', b'cNvPr id="1"')
+            dst.writestr(info, raw)
+    assert "Fixed" in run("build_workbook.py", "--tidy-recalculated", bad).stdout
+    with zipfile.ZipFile(bad) as z:
+        ids = re.findall(r'cNvPr id="([^"]*)"', z.read("xl/drawings/drawing1.xml").decode())
+    assert ids == [str(i) for i in range(1, len(ids) + 1)] and ids
+    assert "already fine" in run("build_workbook.py", "--tidy-recalculated", bad).stdout
