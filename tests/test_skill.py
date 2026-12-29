@@ -1449,3 +1449,25 @@ def test_tidy_recalculated_fixes_chart_ids(findings, tmp_path):
         ids = re.findall(r'cNvPr id="([^"]*)"', z.read("xl/drawings/drawing1.xml").decode())
     assert ids == [str(i) for i in range(1, len(ids) + 1)] and ids
     assert "already fine" in run("build_workbook.py", "--tidy-recalculated", bad).stdout
+
+
+def test_record_fixes_adds_charts_only_where_they_were(findings, tmp_path):
+    from openpyxl import load_workbook
+    f, made = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(complete(findings)))
+    run("build_workbook.py", f, made)
+    row = json.loads(run("record_fixes.py", "list", made).stdout.splitlines()[0])
+    fx = tmp_path / "fx.json"
+    fx.write_text(json.dumps([{"tab": row["tab"], "row": row["row"], "date": "2026-12-29"}]))
+    charts = lambda p: [n for n in zipfile.ZipFile(p).namelist() if n.startswith("xl/charts/chart")]
+    out = tmp_path / "with charts.xlsx"
+    run("record_fixes.py", "apply", made, fx, out)
+    assert charts(made) and len(charts(out)) == len(charts(made))
+    plain = tmp_path / "Example site cleanup audit 2026-12-02.xlsx"  # like an earlier version's: no charts
+    wb = load_workbook(made)
+    wb["Scorecard"]._charts = []
+    wb.save(plain)
+    assert not charts(plain)
+    out2 = tmp_path / "no charts.xlsx"
+    p = run("record_fixes.py", "apply", plain, fx, out2, "--not-latest-ok")
+    assert not charts(out2) and "no Scorecard charts" in p.stdout

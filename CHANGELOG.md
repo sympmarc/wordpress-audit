@@ -17,6 +17,8 @@ Fixes for the January re-checks.
 
 - **Chart IDs after recalculating** (#130): LibreOffice writes the first chart's ID as 0, which Excel's file checks reject (Copilot Chat's validator flagged it). `build_workbook.py --tidy-recalculated FILE.xlsx` fixes the IDs in the recalculated copy before it's delivered.
 
+- **Recording fixes in older spreadsheets** (#131): `record_fixes.py` put today's Scorecard charts back into every file it saved, so a spreadsheet made by an earlier version (which has no charts) got empty charts over its notes. It now puts back only charts the file had, and says how to rebuild one to get them.
+
 **Re-running:** not needed.
 
 ## 1.7.0 (2026-12-28)
