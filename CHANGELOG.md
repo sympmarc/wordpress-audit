@@ -6,6 +6,23 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
+## 1.7.0 (2026-12-28)
+
+From a monthly re-check and fixing session on sympmarc.com with 1.6.0: a large, old blog moved from WordPress.com, re-checked against a spreadsheet made by 1.1.0.
+
+- **Re-checks match reworded rows** (#97): rows whose wording changed between checks or skill versions now match on the same tab and page, so they keep their First found date instead of being archived as fixed and added again as new. Old one-per-file unused media rows and per-page http:// rows from earlier versions combine into the new grouped rows. On sympmarc.com this took "resolved" from 689 to 24.
+- **Work done stays put when fixed rows are archived** (#99): archived rows count with the same kind of problem on their original tab, so a re-check that archives fixes no longer lowers the figure.
+- **Hidden but focusable links** (#98): the live accessibility check now looks for `aria-hidden` before calling a link unnamed, and reports hidden links that keyboard users can still reach as a keyboard problem (usually Medium), with `tabindex="-1"` as the fix.
+- **Links the export script couldn't read** (#96): a link with a placeholder host such as `http://[your blog URL]/` no longer stops the analysis; it's listed as "Links whose address can't be read" (Low).
+- **Mistyped and example hosts** (#105): `http://twitter/name` and the like are "Mistyped links to well-known sites" (Medium); `servername`, `localhost`, `intranet` and other placeholder hosts in tutorials are "Example server names in links" (Low).
+- **Fewer false leads on old posts** (#104): "coming soon", template placeholders and form mentions in posts over a year old start at Low, with a note that they may be about the topic.
+- **Live Writer codes** (#101): file names like `…<hex code>@live.com_SThumb.jpg` are listed as Info ("Live Writer codes in file names"), not as email addresses.
+- **Must-use leftovers are leads** (#100): confirm a deleted plugin's must-use file is still listed before reporting it.
+- **Fixing guidance** (#102): check each post's web address after saving (a draft with the same slug, or encoded characters, can change it), and make theme-level fixes in a child theme, the Site Editor or a must-use plugin, not the theme's files.
+- **Keep ticks when rebuilding** (#103): `build_workbook.py findings.json SAME.xlsx --keep-ticks SAME.xlsx` rebuilds today's file during a fixing session and carries over Done, Date fixed, Owners and notes by what each row says.
+
+**Re-running:** not needed. The next monthly re-check picks up the changes; if the last spreadsheet was made by an earlier version, expect fewer rows to be archived as fixed than before, which is the point.
+
 ## 1.6.0 (2026-12-28)
 
 From ten real audits: sites of different types, some checked from their public address only, and some not the asker's.

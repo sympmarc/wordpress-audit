@@ -24,10 +24,12 @@ anything not rechecked are kept, marked with the date they were last checked, so
 partial re-check never drops them. Earlier Archive rows are always kept.
 Prints what changed. Needs openpyxl.
 """
+import html
 import json
 import re
 import sys
 from datetime import date, datetime
+from urllib.parse import unquote
 
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +67,24 @@ def key(tab, item, link, problem):
         item, link, problem = redact(item), redact(link), redact(problem)
     words = re.sub(r"\d+", "#", (problem or "").lower())
     words = " ".join(words.split()[:8])
-    return (tab, (item or "").strip().lower(), (link or "").strip().lower(), words)
+    return (tab, html.unescape(item or "").strip().lower(), (link or "").strip().lower(), words)
+
+
+def loose(text):
+    """An address or title with entities, encoded characters and punctuation taken out, so the same page
+    still matches after a theme, an export or a slug change rewrites them ("part-14-%e2%80%93-misc" and
+    "part-14-misc" are the same post)."""
+    text = html.unescape(unquote(str(text or ""))).lower()
+    return re.sub(r"[^a-z0-9/:.]+", "", text).rstrip("/")
+
+
+# Kinds that earlier versions named differently, for rows the current version reports as one group.
+KIND_ALIASES = {"possibly unused": "Possibly unused media", "# internal links use http": "http:// links to this site"}
+
+
+def same_kind(old_kind, new_kind):
+    old_kind = (old_kind or "").strip()
+    return old_kind == new_kind or any(old_kind.lower().startswith(a) and new_kind == k for a, k in KIND_ALIASES.items())
 
 
 def day(value):
@@ -168,14 +187,47 @@ def main():
                 old_rows[ws.title].append(rec)
 
     count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0,
-             "combined into one row": 0}
+             "combined into one row": 0, "matched after rewording": 0}
     matched, combined = set(), {}
+    # Fallbacks for rows whose wording changed between checks or skill versions: same tab and page
+    # (with the same problem, or the only row for that page on either side). Pages that many rows
+    # share (plugins.php) never match this way, so a real fix there still counts as resolved.
+    by_page, by_page_problem, new_pages = {}, {}, {}
+    for o, p in old.items():
+        if p["link"] and loose(p["link"]):
+            page = (p["tab"], loose(p["link"]), loose(p["item"]) if p["tab"] == "Accessibility" else "")
+            by_page.setdefault(page, []).append(o)
+            by_page_problem.setdefault(page[:2] + (o[3],), []).append(o)
+    for tab, found in tabs.items():
+        for r in found:
+            if r.get("link") and loose(r.get("link")):
+                page = (tab, loose(r["link"]), loose(r.get("item")) if tab == "Accessibility" else "")
+                new_pages[page] = new_pages.get(page, 0) + 1
+
+    def reworded(tab, r):
+        if not (r.get("link") and loose(r.get("link"))):
+            return None
+        page = (tab, loose(r["link"]), loose(r.get("item")) if tab == "Accessibility" else "")
+        words = key(tab, "", "", r.get("problem"))[3]
+        same_problem = [o for o in by_page_problem.get(page[:2] + (words,), []) if o not in matched]
+        if len(same_problem) == 1:
+            return same_problem[0]
+        same_page = by_page.get(page, [])
+        if len(same_page) == 1 and new_pages.get(page) == 1 and same_page[0] not in matched:
+            return same_page[0]
+        return None
+
     for tab, found in tabs.items():
         for r in found:
             k = key(tab, r.get("item"), r.get("link"), r.get("problem"))
             prev = old.get(k)
+            if prev is None and not r.get("groups_kind"):
+                alt = reworded(tab, r)
+                if alt:
+                    k, prev = alt, old[alt]
+                    count["matched after rewording"] += 1
             if r.pop("groups_kind", False) and not prev:
-                same = {o: p for o, p in old.items() if p["tab"] == tab and p["kind"] == r.get("kind")
+                same = {o: p for o, p in old.items() if p["tab"] == tab and same_kind(p["kind"], r.get("kind"))
                         and not p["done"] and o not in matched}
                 if same:
                     matched.update(same)

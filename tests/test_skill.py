@@ -928,7 +928,7 @@ RELEASE_FIXTURES = sorted((FIXTURES / "releases").glob("*.xlsx"))
 def test_release_fixtures_are_there():
     """Without them the test below runs nothing and still passes."""
     made = {p.stem.rsplit(" ", 1)[-1] for p in RELEASE_FIXTURES}
-    assert {"1.2.0", "1.3.0", "1.4.0", "1.5.0"} <= made, f"missing fixtures: {made}"
+    assert {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0"} <= made, f"missing fixtures: {made}"
 
 
 @pytest.mark.parametrize("old", RELEASE_FIXTURES, ids=lambda p: p.stem.rsplit(" ", 1)[-1])
@@ -1113,12 +1113,12 @@ def test_passed_checks_warned(findings, tmp_path):
     assert "record a check that passed" in run("build_workbook.py", f, tmp_path / "a.xlsx").stdout
 
 
-def leftover_export(tmp_path, unused=0):
+def leftover_export(tmp_path, unused=0, more=()):
     site = "https://blog.example.org"
-    def item(pid, title, slug, ptype, content, extra=""):
+    def item(pid, title, slug, ptype, content, extra="", when="2026-06-01"):
         return (f"<item><title>{title}</title><link>{site}/{slug}/</link>"
                 f"<content:encoded><![CDATA[{content}]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded>"
-                f"<wp:post_id>{pid}</wp:post_id><wp:post_date>2026-06-01 10:00:00</wp:post_date>"
+                f"<wp:post_id>{pid}</wp:post_id><wp:post_date>{when} 10:00:00</wp:post_date>"
                 f"<wp:post_modified>2026-06-01 10:00:00</wp:post_modified><wp:post_name>{slug}</wp:post_name>"
                 f"<wp:status>publish</wp:status><wp:post_parent>0</wp:post_parent><wp:post_type>{ptype}</wp:post_type>{extra}</item>")
     meta = lambda k, v: f"<wp:postmeta><wp:meta_key>{k}</wp:meta_key><wp:meta_value><![CDATA[{v}]]></wp:meta_value></wp:postmeta>"
@@ -1140,6 +1140,7 @@ def leftover_export(tmp_path, unused=0):
     items += [item(1000 + n, f"pic{n}", f"pic{n}", "attachment", "",
                    extra=f"<wp:attachment_url>{up}20{20 + n % 3}/0{1 + n % 2}/pic{n}.jpg</wp:attachment_url>")
               for n in range(unused)]
+    items += [item(*m[:5], **m[5]) if len(m) > 5 else item(*m) for m in more]
     xml = ('<?xml version="1.0"?><rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" '
            'xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">'
            f'<channel><title>Blog</title><pubDate>Mon, 28 Dec 2026 00:00:00 +0000</pubDate>'
@@ -1220,3 +1221,124 @@ def test_public_list_items_and_site_names(tmp_path):
     run("connection_to_export.py", c, "--out", xml)
     text = xml.read_text()
     assert "<title>About</title>" in text and "2021-03-04 10:00:00" in text
+
+
+# --- 1.7.0 ---------------------------------------------------------------
+
+def test_unreadable_mistyped_and_example_links_and_old_post_leads(tmp_path):
+    """#96, #101, #104, #105."""
+    up = "https://blog.example.org/wp-content/uploads/2012/09/"
+    more = [
+        (20, "Coming Soon: Caching", "coming-soon-caching", "post",
+         '<p>What is lorem ipsum?</p><a href="http://[your blog URL]/wp-admin/">tools</a> '
+         '<a href="http://twitter/com/pat">@pat</a> <a href="http://servername/sites/a">example</a>', {"when": "2019-03-01"}),
+        (21, "Coming soon", "coming-soon", "page", "<p>We are working on our new site.</p>"),
+        (22, "i_0e.t_liveid_0003bffd870ea14f@live.com_SThumb", "thumb", "attachment", "",
+         {"extra": f"<wp:attachment_url>{up}i_0e.t_liveid_0003bffd870ea14f@live.com_SThumb.jpg</wp:attachment_url>"}),
+    ]
+    out = tmp_path / "f.json"
+    run("analyze_export.py", leftover_export(tmp_path, more=more), "--out", out)   # #96: no crash
+    tabs = json.loads(out.read_text())["tabs"]
+    by = {}
+    for t, rs in tabs.items():
+        for r in rs:
+            by.setdefault(r["kind"], []).append(r)
+    assert by["Links whose address can't be read"][0]["priority"] == "Low"
+    assert by["Mistyped links to well-known sites"][0]["priority"] == "Medium"
+    assert by["Example server names in links"][0]["item"] == "Links to servername"
+    assert {r["item"] for r in by["Links to an internal server name"]} == {"Links to server01", "Links to 192.168.1.20"}
+    held = {r["item"]: r["priority"] for r in by["Placeholder or 'coming soon' pages"]}
+    assert held == {"Coming Soon: Caching": "Low", "Coming soon": "Medium"}             # old post vs page
+    assert by["Live Writer codes in file names"][0]["priority"] == "Info"
+    assert "Email addresses in file names" not in by
+    assert "0003bffd870ea14f" not in out.read_text()                                     # still hidden
+
+
+def test_recheck_matches_reworded_rows(findings, tmp_path):
+    """#97: same page with new wording or an address changed by a slug edit keeps its First found; shared links don't."""
+    old = complete(json.loads(json.dumps(findings)))
+    old["tabs"]["Plugins"] = [
+        {"priority": "Low", "item": "Update waiting: Jetpack 16.5.3", "link": "https://www.example.org/wp-admin/plugins.php",
+         "problem": "An update is waiting.", "fix": "Update.", "evidence": "List", "kind": "Plugin updates waiting"},
+        {"priority": "Low", "item": "XRDS-Simple", "link": "https://www.example.org/wp-admin/plugins.php",
+         "problem": "Old plugin.", "fix": "Delete.", "evidence": "List", "kind": "Obsolete plugins"}]
+    old["tabs"]["Store and media"].append(
+        {"priority": "Low", "item": "Demo.zip", "link": "https://www.example.org/wp-content/uploads/Demo.zip",
+         "problem": "Zip file in uploads that anyone can download.", "fix": "Check it.", "evidence": "Export",
+         "kind": "Zip files", "owner": "Pat", "first_found": "2026-11-01"})
+    old["tabs"]["Accessibility"].append(
+        {"priority": "Medium", "item": "Part 14 &ndash; Misc", "link": "https://www.example.org/2010/part-14-%e2%80%93-misc/",
+         "problem": "1 table(s) without header cells.", "fix": "Add headers.", "evidence": "Export",
+         "kind": "Tables without header cells", "first_found": "2026-11-01"})
+    f, book, m = tmp_path / "f.json", tmp_path / "old.xlsx", tmp_path / "m.json"
+    f.write_text(json.dumps(old))
+    run("build_workbook.py", f, book)
+    new = complete(json.loads(json.dumps(findings)), "2026-12-15")
+    new["tabs"]["Plugins"] = [{"priority": "Low", "item": "XRDS-Simple", "link": "https://www.example.org/wp-admin/plugins.php",
+                               "problem": "Old plugin.", "fix": "Delete.", "evidence": "List", "kind": "Obsolete plugins"}]
+    new["tabs"]["Store and media"].append(
+        {"priority": "Low", "item": "Demo.zip", "link": "https://www.example.org/wp-content/uploads/Demo.zip",
+         "problem": "Data file or archive that anyone with the address can download.", "fix": "Check it.",
+         "evidence": "Export", "kind": "Data files or archives anyone can download"})
+    new["tabs"]["Accessibility"].append(
+        {"priority": "Medium", "item": "Part 14 - Misc", "link": "https://www.example.org/2010/part-14-misc/",
+         "problem": "1 table(s) without header cells.", "fix": "Add headers.", "evidence": "Export",
+         "kind": "Tables without header cells"})
+    f.write_text(json.dumps(new))
+    said = run("update_workbook.py", book, f, m, "--resolved", "archive").stdout
+    assert "matched after rewording: 2" in said and "resolved: 1" in said    # only the Jetpack update is resolved
+    data = json.loads(m.read_text())
+    zips = [r for r in data["tabs"]["Store and media"] if r["item"] == "Demo.zip"]
+    assert zips[0]["first_found"] == "2026-11-01" and zips[0]["owner"] == "Pat"
+    part = [r for r in data["tabs"]["Accessibility"] if r["item"] == "Part 14 - Misc"]
+    assert part[0]["first_found"] == "2026-11-01"
+    assert [a["item"] for a in data["archive"]] == ["Update waiting: Jetpack 16.5.3"]
+
+
+def test_work_done_unchanged_by_archiving(findings, tmp_path):
+    """#99: archiving ticked rows keeps Work done the same, in Python and in the Scorecard formula."""
+    row = lambda n, done: {"priority": "Medium", "item": f"Page {n}", "kind": "Vague links", "done": done}
+    ticked = {"Accessibility": [row(1, True), row(2, True), row(3, False)]}
+    archived = {"Accessibility": [row(3, False)]}
+    arch = [{"tab": "Accessibility", "priority": "Medium", "item": f"Page {n}", "kind": "Vague links"} for n in (1, 2)]
+    assert summarize(ticked, {})["work_done"] == summarize(archived, {}, arch)["work_done"] == 67
+    if not shutil.which("soffice"):
+        return
+    data = complete(findings)
+    data["tabs"] = {t: [] for t in TABS}
+    data["tabs"]["Accessibility"] = [dict(row(3, False), link="", problem="1 vague link(s).", fix="Fix.", evidence="E")]
+    data["summary"] = [{"priority": "Medium", "action": "Fix vague links.", "why": "Clarity.", "tab": "Accessibility"}]
+    data["archive"] = [dict(a, link="", problem="1 vague link(s).", archived="2026-12-15", how="Ticked done") for a in arch]
+    f, book = tmp_path / "f.json", tmp_path / "a.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, book)
+    out = tmp_path / "rc"
+    subprocess.run(["soffice", "--headless", "--convert-to", "xlsx", "--outdir", str(out), str(book)],
+                   check=True, capture_output=True)
+    sc = load_workbook(out / book.name, data_only=True)["Scorecard"]
+    work = next(sc.cell(n, 2).value for n in range(1, 20) if sc.cell(n, 1).value == "Work done")
+    assert work == "67%"
+
+
+def test_keep_ticks_when_rebuilding(findings, tmp_path):
+    """#103: rebuilding today's file with --keep-ticks carries over ticks, owners and notes by what rows say."""
+    data = complete(findings)
+    f, book = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, book)
+    first = data["tabs"]["Broken links"][0]
+    fixes = tmp_path / "fixes.json"
+    fixes.write_text(json.dumps([{"tab": "Summary", "row": 5, "date": "2026-12-01", "note": "Backup checked"},
+                                 {"tab": "Broken links", "row": 5, "date": "2026-12-01", "note": "Link fixed"}]))
+    run("record_fixes.py", "apply", book, fixes, book)
+    # Add a step at the top, so every row number below it moves.
+    data["summary"].insert(0, {"priority": "High", "action": "New first step.", "why": "Added mid-session."})
+    f.write_text(json.dumps(data))
+    said = run("build_workbook.py", f, book, "--keep-ticks", book).stdout
+    assert "Kept ticks" in said
+    wb = load_workbook(book)
+    steps = {r[3]: r for r in wb["Summary"].iter_rows(min_row=5, values_only=True) if r[3]}
+    assert steps["Confirm a recent backup."][0] == DONE and "Backup checked" in str(steps["Confirm a recent backup."][8])
+    assert steps["New first step."][0] != DONE
+    bl = [r for r in wb["Broken links"].iter_rows(min_row=5, values_only=True) if r[2] == first["item"]]
+    assert bl[0][0] == DONE and "Link fixed" in str(bl[0][6])

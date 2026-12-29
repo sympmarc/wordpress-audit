@@ -6,6 +6,7 @@
 Usage:
   python3 -I build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
   python3 -I build_workbook.py findings.json NEW.xlsx --keep-history EARLIER.xlsx   Start fresh, keeping the score trend
+  python3 -I build_workbook.py findings.json SAME.xlsx --keep-ticks SAME.xlsx   rebuild today's file, keeping its ticks
   python3 -I build_workbook.py --verify findings.json AUDIT.xlsx   check a file before delivering it
   python3 -I build_workbook.py --blank audit-template.xlsx
 
@@ -21,7 +22,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
-                     VERSION, archive_weight, clean_kind, limited, summarize)
+                     VERSION, archive_counts, archive_weight, clean_kind, limited, summarize)
 from privacy import KEEP_TABS, redact  # noqa: E402
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
@@ -139,8 +140,11 @@ def sheet(wb, title, columns, rows, heading, note, spare):
     return ws
 
 
-def helpers(ws, last):
-    """Hidden columns that let the Scorecard count kinds of problem and work done as ticks change."""
+def helpers(ws, last, extra=None):
+    """Hidden columns that let the Scorecard count kinds of problem and work done as ticks change.
+
+    extra: {row number: archived rows of that row's kind}, so a kind's weight is shared with its
+    archived rows and archiving fixed rows doesn't change Work done."""
     tick = DONE
     for i, name in enumerate(HELPERS, len(COLUMNS) + 1):
         c = put(ws, HEADER, i, name, bold=True, color="FFFFFF")
@@ -154,8 +158,9 @@ def helpers(ws, last):
         ws.cell(n, 12).value = (f'=IF(AND($A{n}<>"{tick}",$C{n}<>"",{ok}),IF($K{n}="",1,'
                                 f'IF(COUNTIFS($K${first}:$K{n},$K{n},$B${first}:$B{n},$B{n},'
                                 f'$A${first}:$A{n},"<>{tick}")=1,1,0)),0)')
-        ws.cell(n, 13).value = (f'=IF(AND($C{n}<>"",{ok}),{imp.format(n=n)}/IF($K{n}="",1,'
-                                f'COUNTIFS($K${first}:$K${last},$K{n},$B${first}:$B${last},$B{n})),0)')
+        more = (extra or {}).get(n, 0)
+        ws.cell(n, 13).value = (f'=IF(AND($C{n}<>"",{ok}),{imp.format(n=n)}/(IF($K{n}="",1,'
+                                f'COUNTIFS($K${first}:$K${last},$K{n},$B${first}:$B${last},$B{n})){"+" + str(more) if more else ""}),0)')
 
 
 def scorecard(wb, data, site, when, blank):
@@ -178,7 +183,7 @@ def scorecard(wb, data, site, when, blank):
     span = f"$A${HEADER + 1}:$A${DETAIL_ROWS}"
     done_w = "+".join(f"SUMIFS('{t}'!$M${HEADER + 1}:$M${DETAIL_ROWS},'{t}'!{span},\"{DONE}\")" for t in TABS)
     all_w = "+".join(f"SUM('{t}'!$M${HEADER + 1}:$M${DETAIL_ROWS})" for t in TABS)
-    arch = archive_weight(data.get("archive") or [])
+    arch = round(archive_weight(data.get("archive") or [], tabs), 6)
     urgent = "+".join(f'IF(F{row_of[t]}="\u2014",0,C{row_of[t]})' for t in URGENT_AREAS)
     caps = "".join(f"IF({URGENT}>={n},{c}," for n, c in CAPS) + "100" + ")" * len(CAPS)
     grade_of = lambda cell: "".join(f'IF({cell}>={f},"{g}",' for f, g in OVERALL[:-1]) + '"F"' + ")" * (len(OVERALL) - 1)
@@ -257,7 +262,7 @@ def scorecard(wb, data, site, when, blank):
         ws.cell(r, 11).value = f'=IF(F{r}="\u2014",0,G{r})'
         done = f"SUMIFS({q}$M${HEADER + 1}:$M${DETAIL_ROWS},{q}{span},\"{DONE}\")"
         graded = f'OR(B{r}="Checked",B{r}="Partly checked")'  # no bar for areas that aren't graded
-        ws.cell(r, 12).value = f"=IF({graded},{done}+{archive_weight(arch_tab.get(tab, []))},0)"
+        ws.cell(r, 12).value = f"=IF({graded},{done}+{round(archive_weight(arch_tab.get(tab, []), {tab: tabs.get(tab, [])}), 6)},0)"
         ws.cell(r, 13).value = f"=IF({graded},SUM({q}$M${HEADER + 1}:$M${DETAIL_ROWS})-{done},0)"
         # N: the chart's label for the area, saying why an area has no bar.
         ws.cell(r, 14).value = (f'=A{r}&IF(B{r}="Not checked"," (not checked)",IF(B{r}="Not applicable",'
@@ -609,7 +614,10 @@ def build(data, out, blank):
                 for r in found]
         note = f"{len(rows)} item{'s' if len(rows) != 1 else ''}" if rows else ("" if blank else "No items. See What was checked.")
         ws = sheet(wb, tab, COLUMNS, rows, tab, note, 100)
-        helpers(ws, HEADER + max(len(rows), 1) + 100)
+        counts = archive_counts(data.get("archive") or [])
+        extra = {HEADER + 1 + i: counts.get((tab, r["priority"], clean_kind(r.get("kind") or r["item"])), 0)
+                 for i, r in enumerate(found)}
+        helpers(ws, HEADER + max(len(rows), 1) + 100, extra)
         total += len(rows)
         if not blank:
             print(f"{tab}: {len(rows)} rows")
@@ -679,7 +687,59 @@ def build(data, out, blank):
         print(f"Saved {path}: the full list of {len(full)} possibly unused files. Deliver it with the spreadsheet.")
 
 
+def keep_ticks(data, path):
+    """Copy Done, Date fixed, Owner, notes and First found from an existing spreadsheet into the findings,
+    matching rows by what they say (not their row number), so a file rebuilt during a fixing session
+    keeps its ticks. Returns how many detail rows and Summary steps were carried over."""
+    from update_workbook import DONE as TICK, day, key, rows
+    wb = load_workbook(path)
+    old = {}
+    for tab in TABS:
+        if tab in wb.sheetnames:
+            for r in rows(wb[tab]):
+                old[key(tab, r.get("Item"), r.get("Link"), r.get("Problem"))] = r
+    n_rows = 0
+    for tab, found in data.get("tabs", {}).items():
+        for r in found:
+            prev = old.get(key(tab, r.get("item"), r.get("link"), r.get("problem")))
+            if not prev:
+                continue
+            n_rows += 1
+            if prev.get("Done") == TICK:
+                r["done"] = True
+                r.setdefault("date_fixed", day(prev.get("Date fixed")))
+            if prev.get("Owner") and not r.get("owner"):
+                r["owner"] = prev["Owner"]
+            if prev.get("First found") and not r.get("first_found"):
+                r["first_found"] = day(prev["First found"])
+            ev = str(prev.get("Evidence") or "")
+            if ev.startswith(str(r.get("evidence") or "")) and len(ev) > len(str(r.get("evidence") or "")):
+                r["evidence"] = ev  # notes added when fixes were recorded
+    n_steps = 0
+    if "Summary" in wb.sheetnames:
+        steps = {" ".join(str(r.get("What to do") or "").lower().split()): r for r in rows(wb["Summary"])}
+        for s in data.get("summary", []):
+            prev = steps.get(" ".join(str(s.get("action") or "").lower().split()))
+            if not prev:
+                continue
+            n_steps += 1
+            if prev.get("Done") == TICK:
+                s["done"] = True
+                s.setdefault("date_fixed", day(prev.get("Date fixed")))
+            for k, col in (("owner", "Owner"), ("notes", "Notes")):
+                if prev.get(col) and not s.get(k):
+                    s[k] = prev[col]
+    return n_rows, n_steps
+
+
 def main():
+    ticks = None
+    if "--keep-ticks" in sys.argv:  # rebuilding today's file during a fixing session
+        i = sys.argv.index("--keep-ticks")
+        if i + 1 >= len(sys.argv):
+            sys.exit(__doc__)
+        ticks = sys.argv.pop(i + 1)
+        sys.argv.pop(i)
     if len(sys.argv) == 4 and sys.argv[1] == "--verify":
         with open(sys.argv[2], encoding="utf-8") as f:
             bad = verify(json.load(f), sys.argv[3])
@@ -703,6 +763,9 @@ def main():
     if where:
         print(f"WARNING: replaced {len(where)} email address(es) with a placeholder, in: "
               f"{', '.join(sorted(set(where)))}. Tell the owner if they are in public file names.")
+    if ticks:
+        n_rows, n_steps = keep_ticks(data, ticks)
+        print(f"Kept ticks, owners and notes from {os.path.basename(ticks)}: {n_rows} detail row(s), {n_steps} Summary step(s).")
     if keep:
         from update_workbook import read_history
         data["history"] = [h for h in read_history(load_workbook(keep)) if h.get("date")]
