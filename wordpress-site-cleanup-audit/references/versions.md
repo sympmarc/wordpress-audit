@@ -2,6 +2,8 @@
 
 # Checking for a newer version
 
+The version is also `VERSION` in `scripts/scoring.py`; keep the two the same.
+
 `scripts/check_version.py` tries the GitHub releases API, then the repository's version tags with git, and prints one line: "up to date", "update available" or "could not check" (with the reason).
 
 - **Always run it when asked for the version,** even where scripts may have no network (Microsoft 365 Copilot Chat). If nothing below works, say "I couldn't check for a newer release from here" and give https://github.com/sympmarc/wordpress-audit/releases/latest, so the person can look.
