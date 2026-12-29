@@ -14,6 +14,8 @@ A short report that people who aren't technical can read: what has improved, wha
 
 **Gather the facts.** Use the latest spreadsheet, with this month's ticks. If there are several, pick it as in `spreadsheets.md` (Which spreadsheet to start from).
 
+**Always run `progress_report.py` on the latest spreadsheet (picked with `find_audits.py`), and always deliver the report as a file.** Never write it from search results or as a chat summary: its numbers must come from the script.
+
 ```
 python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD] [--chart trend.png]
 ```

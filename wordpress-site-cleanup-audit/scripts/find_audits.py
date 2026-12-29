@@ -4,7 +4,7 @@
 """Compare audit spreadsheets by what is inside them, to find the one to work from.
 
 Usage:
-  python3 -I find_audits.py FILE.xlsx [FILE.xlsx ...] [--json]
+  python3 -I find_audits.py FILE.xlsx|FOLDER [...] [--json]   folders are searched for .xlsx files
 
 For each file: the site and date the spreadsheet records, Summary steps done, rows
 ticked, the layout (current, earlier version, older, or not an audit), the skill version,
@@ -72,6 +72,53 @@ def describe(path):
     return info
 
 
+def expand(paths):
+    """Files to compare: folders are searched (subfolders too) for .xlsx files; Excel's ~$ lock files are left out.
+
+    Returns (files, problems): problems name paths that don't exist or aren't spreadsheets.
+    """
+    files, problems = [], []
+    for p in paths:
+        if os.path.isdir(p):
+            found = []
+            for root, dirs, names in os.walk(p):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                found += [os.path.join(root, n) for n in sorted(names)
+                          if n.lower().endswith(".xlsx") and not n.startswith("~$")]
+            if not found:
+                problems.append(f"{p}: a folder with no .xlsx files in it")
+            files += found
+        elif not os.path.exists(p):
+            problems.append(f"{p}: not found")
+        elif os.path.basename(p).startswith("~$"):
+            problems.append(f"{p}: an Excel lock file, not a spreadsheet (left while the file is open)")
+        elif not p.lower().endswith(".xlsx"):
+            problems.append(f"{p}: not an .xlsx spreadsheet")
+        else:
+            files.append(p)
+    return files, problems
+
+
+HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", re.I)
+
+
+def site_key(f):
+    """One key per site, whichever way a version recorded it ("Name (host)", "https://www.host", "Name")."""
+    m = HOST.search(f["site"] or "")
+    if m:
+        return re.sub(r"^www\.", "", m.group(0).lower())
+    return (f["site"] or "").strip().lower()
+
+
+def latest_by_site(found):
+    """The file to work from for each site, newest first (found is already sorted newest first)."""
+    out = {}
+    for f in found:
+        if usable(f):
+            out.setdefault(site_key(f), f)
+    return out
+
+
 def usable(f):
     return bool(f["date"]) and f["layout"] != INCOMPLETE
 
@@ -81,7 +128,7 @@ def warnings(found):
     audits = [f for f in found if usable(f)]
     by_site = {}
     for f in audits:
-        by_site.setdefault(f["site"].lower(), []).append(f)
+        by_site.setdefault(site_key(f), []).append(f)
     for files in by_site.values():
         if len(files) < 2:
             continue
@@ -106,23 +153,37 @@ def main():
     ap.add_argument("files", nargs="+")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    given, problems = expand(a.files)
+    if not given:
+        sys.exit("No spreadsheets to compare:\n- " + "\n- ".join(problems))
     # Spreadsheets set aside by Start fresh live in an "Earlier audits" folder: never work from them.
-    set_aside = [p for p in a.files if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
-    files = [p for p in a.files if p not in set_aside]
+    set_aside = [p for p in given if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
+    files = [p for p in given if p not in set_aside]
     if set_aside and not files:
         sys.exit("Every file given is in an 'Earlier audits' folder, set aside by Start fresh. Give the current audit.")
     found = sorted((describe(p) for p in files), key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
     warn = warnings(found)
+    warn = [f"Skipped {p}" for p in problems] + warn
+    latest = latest_by_site(found)
+    if len(latest) > 1:
+        warn.insert(0, f"These are audits of {len(latest)} different sites. Work from the file for the site being "
+                       "audited, and ask which site if that isn't clear. Don't mention the other sites' files.")
     if a.json:
-        print(json.dumps({"files": found, "warnings": warn, "use": next((f["file"] for f in found if usable(f)), None)}, indent=1, ensure_ascii=False))
+        print(json.dumps({"files": found, "warnings": warn,
+                          "use": next(iter(latest.values()))["file"] if len(latest) == 1 else None,
+                          "use_by_site": {k: f["file"] for k, f in latest.items()}}, indent=1, ensure_ascii=False))
         return
     for f in found:
         steps = f"{f['steps_done']} of {f['steps']} steps" if f["steps"] is not None else "no Summary"
         print(f"{f['date'] or '----------'}  {f['site'] or '?'}  [{f['layout']}]  {steps}, {f['ticked']} rows ticked"
               f"{', v' + f['version'] if f['version'] else ''}  {f['name']}")
-    latest = next((f for f in found if usable(f)), None)
-    if latest:
-        print(f"\nWork from: {latest['name']} ({latest['date']})")
+    if len(latest) == 1:
+        f = next(iter(latest.values()))
+        print(f"\nWork from: {f['name']} ({f['date']})")
+    elif latest:
+        print("\nWork from, for each site:")
+        for key, f in latest.items():
+            print(f"  {key}: {f['name']} ({f['date']})")
     for w in warn:
         print(f"WARNING: {w}")
     if set_aside:

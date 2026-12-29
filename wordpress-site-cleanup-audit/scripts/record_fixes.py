@@ -126,6 +126,9 @@ def main():
         if newer:
             sys.exit("This isn't the latest audit for the site: " + "; ".join(newer) + ". Record fixes in the "
                      "latest one (see find_audits.py), or rerun with --not-latest-ok if the owner says to.")
+    import zipfile
+    with zipfile.ZipFile(a.workbook) as z:  # charts the file already has; opening it with openpyxl drops them
+        had_charts = any(n.startswith("xl/charts/chart") for n in z.namelist())
     wb = load_workbook(a.workbook)
     if older_layout(wb) or earlier_version(wb):
         sys.exit("This spreadsheet was made by an earlier version of the skill. Convert it first: see "
@@ -141,9 +144,12 @@ def main():
     done, skipped = apply(wb, fixes)
     if done:
         wb.calculation.fullCalcOnLoad = True  # Excel works out the new grades on opening
-        if "Scorecard" in wb.sheetnames:
+        if "Scorecard" in wb.sheetnames and had_charts:
             glance_charts(wb)  # opening the file dropped the charts; put them back
         wb.save(a.out)
+        if not had_charts:
+            print("This spreadsheet has no Scorecard charts (an earlier version made it), so none were added. "
+                  "To get them, rebuild it: convert_workbook.py, then build_workbook.py.")
     print(f"Ticked {len(done)}:")
     for line in done:
         print(f"  - {line}")

@@ -83,6 +83,25 @@ def area_status(values_wb):
     return status
 
 
+def last_check(values_wb):
+    """The Scorecard's own "Last check" line, area grades at that check, and "Resolved since last check",
+    so a rebuild of the same audit shows what the original showed."""
+    prev, resolved, on = {}, None, False
+    for row in values_wb["Scorecard"].iter_rows(max_col=8, values_only=True):
+        label, value = row[0], row[1]
+        if label == "Last check":
+            m = re.match(r"\s*(\d+ \([A-F]\)) on (\d{4}-\d{2}-\d{2})", str(value or ""))
+            if m:
+                prev["_overall"], prev["_overall_date"] = m.group(1), m.group(2)
+        elif label == "Resolved since last check" and isinstance(value, (int, float)):
+            resolved = int(value)
+        elif label == "Area":
+            on = True
+        elif on and label in TABS and row[7]:
+            prev[label] = row[7]
+    return prev, resolved
+
+
 def convert(path, when, info, not_checked):
     wb = load_workbook(path)
     reason = too_old(wb)
@@ -180,6 +199,11 @@ def convert(path, when, info, not_checked):
     data = {"site": site, "audit_date": when, "tabs": tabs, "archive": archive, "summary": summary,
             "coverage": coverage, "area_status": status, "history": history,
             "converted_from": os.path.basename(path)}
+    prev, resolved = last_check(values)
+    if prev:
+        data["previous_scores"] = prev
+    if resolved is not None:
+        data["resolved_this_check"] = resolved
     return data, report
 
 
