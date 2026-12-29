@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -1342,3 +1343,79 @@ def test_keep_ticks_when_rebuilding(findings, tmp_path):
     assert steps["New first step."][0] != DONE
     bl = [r for r in wb["Broken links"].iter_rows(min_row=5, values_only=True) if r[2] == first["item"]]
     assert bl[0][0] == DONE and "Link fixed" in str(bl[0][6])
+
+
+# --- form responses (#95) -----------------------------------------------------------------------
+
+def form_content():
+    """A connection's content: forms of several kinds, and responses from pages with and without them."""
+    ago = lambda days: f"{date.today() - timedelta(days=days)} 10:00:00"
+    page = lambda pid, title, content, **more: {"id": pid, "type": "page", "title": title, "status": "publish",
+                                                "link": f"https://blog.example.org/{pid}/", "content": content, **more}
+    reply = lambda pid, status, days, parent, ptype="feedback": {
+        "id": pid, "type": ptype, "status": status, "date": ago(days), "parent": parent,
+        "title": "SECRETPERSON", "content": "secret words secret@x.org"}
+    return {"site": {"url": "https://blog.example.org"}, "items": [
+        page(1, "Contact", '[contact-form to="pat@mail.example.net" subject="Hi [site]"][contact-field /][/contact-form]',
+             modified="2019-01-01 10:00:00"),
+        page(2, "Join", '<!-- wp:jetpack/contact-form {"subject":"Join"} --><div></div><!-- /wp:jetpack/contact-form -->'),
+        page(3, "Order", '<!-- wp:block {"ref":20} /-->'),
+        page(4, "Thanks", "<p>The form has gone.</p>"),
+        page(5, "How to", "<code>[contact-form]</code> [[contact-form]]"),
+        {"id": 20, "type": "wp_block", "title": "Order form", "status": "publish", "content": '[gravityform id="1"]'},
+        reply(100, "publish", 3000, 1), reply(101, "spam", 1, 1),
+        reply(102, "publish", 40, 4), reply(103, "trash", 1000, 0),
+        reply(104, "flamingo-spam", 400, 0, "flamingo_inbound"),
+    ]}
+
+
+def test_forms_and_form_responses(tmp_path):
+    c, xml, out = tmp_path / "content.json", tmp_path / "site.xml", tmp_path / "f.json"
+    c.write_text(json.dumps(form_content()))
+    run("connection_to_export.py", c, "--out", xml)
+    assert not any(s in xml.read_text() for s in ("SECRETPERSON", "secret words", "secret@x.org"))
+    run("analyze_export.py", xml, "--out", out)
+    data = json.loads(out.read_text())
+    assert "pat@" not in out.read_text()
+
+    counts = data["facts"]["form_responses"]
+    assert counts["total"] == 5 and counts["by_status"] == {"inbox": 2, "spam": 2, "trash": 1}
+    assert sum(sum(y.values()) for y in counts["by_year"].values()) == 5
+    assert {s["page"]: (s["responses"], s["form_on_page"]) for s in counts["by_source"]} == {
+        "Contact": (2, True), "Thanks": (1, False), "Unknown source": (1, False)}
+
+    forms = {p["page"]: p["forms"] for p in data["facts"]["forms"]}
+    assert set(forms) == {"Contact", "Join", "Order"}                 # not the code sample
+    assert forms["Contact"][0]["sends_to"] == "an address set on the form (at mail.example.net)"
+    assert "no address is set" in forms["Join"][0]["sends_to"]
+    assert forms["Order"][0]["form"] == "Gravity Forms form"          # inside a synced pattern
+
+    found = {(r["kind"], r["item"]): r["priority"] for r in data["tabs"]["Other checks"]}
+    assert found["Forms missing from Jetpack's Forms list", "Contact"] == "Low"
+    assert found["Pages with a form", "Join"] == "Info"
+    assert found["Form responses with no visible form", "Form responses: Thanks"] == "Medium"
+    assert found["Form responses with no visible form", "Form responses: Unknown source"] == "Medium"
+    assert not any(i == "Form responses: Contact" for _, i in found)
+    assert found["Old form responses kept", "2 form response(s) more than two years old"] == "Low"
+    assert found["Spam arriving through forms", "1 spam form response(s) in the last 90 days"] == "Low"
+
+
+def test_form_responses_by_year_and_cleanup_advice(tmp_path):
+    """#95: a yearly split for the trend, CSV export before trashing, and Akismet on new spam."""
+    c, xml, out = tmp_path / "content.json", tmp_path / "site.xml", tmp_path / "f.json"
+    content = form_content()
+    for n, (state, year) in enumerate((("publish", 2012), ("publish", 2012), ("spam", 2012), ("trash", 2013))):
+        content["items"].append({"id": 200 + n, "type": "feedback", "status": state, "parent": 1,
+                                 "date": f"{year}-05-01 10:00:00"})
+    c.write_text(json.dumps(content))
+    run("connection_to_export.py", c, "--out", xml)
+    run("analyze_export.py", xml, "--out", out)
+    data = json.loads(out.read_text())
+    by_year = data["facts"]["form_responses"]["by_year"]
+    assert by_year["2012"] == {"inbox": 2, "spam": 1, "trash": 0}
+    assert by_year["2013"] == {"inbox": 0, "spam": 0, "trash": 1}
+    found = {r["kind"]: r for r in data["tabs"]["Other checks"]}
+    trend = found["Form responses by year"]
+    assert trend["priority"] == "Info" and "2012: inbox 2, spam 1, trash 0; 2013:" in trend["evidence"]
+    assert "Jetpack → Forms → Responses → Export" in found["Old form responses kept"]["fix"]
+    assert "Akismet" in found["Spam arriving through forms"]["fix"]

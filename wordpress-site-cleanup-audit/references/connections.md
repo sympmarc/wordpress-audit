@@ -21,7 +21,7 @@ Then ask whether they want to set one up now or go ahead without it. Do not set 
 ## Without an export
 
 On a small site (about 25 posts and pages or fewer) a connection that can read everything replaces the export. Use it the same way on every run:
-1. Read, through the connection: posts and pages of every status (published, draft, private, scheduled), with their content; media, with addresses and alt text; menus and navigation; widgets; users; and the site settings, including the site logo, site icon and header image.
+1. Read, through the connection: posts and pages of every status (published, draft, private, scheduled), with their content; media, with addresses and alt text; menus and navigation; widgets; users; form responses (type, status, date and parent page only, never names or messages); and the site settings, including the site logo, site icon and header image.
 2. Save what you read to a JSON file and turn it into an export-format file: `python3 -I <skill folder>/scripts/connection_to_export.py content.json --out site.xml`. The JSON's layout is described at the top of that script.
 3. Run `analyze_export.py` on that file as usual, with `--used-media` for the logo, icon and header image IDs.
 4. In `coverage`, say the content came from the connection, not an export.

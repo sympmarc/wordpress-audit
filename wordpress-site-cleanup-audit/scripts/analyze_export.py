@@ -22,7 +22,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
@@ -32,6 +32,9 @@ from privacy import has_email, redact  # noqa: E402
 PRIVATE_TYPES = re.compile(
     r"^(shop_order.*|shop_subscription|feedback|flamingo_.*|.*_entry|.*_entries|"
     r"nf_sub|wpcf7s|customer.*|user_request|donation.*|give_payment)$")
+# Records of what visitors sent through a form. Only their status, date and source page are kept.
+RESPONSE_TYPES = re.compile(r"^(feedback|flamingo_inbound|nf_sub|wpcf7s|.*_entry|.*_entries)$")
+RESPONSE_STATUS = {"publish": "inbox", "spam": "spam", "flamingo-spam": "spam", "trash": "trash"}
 # Parts of the site's design: they appear without anyone linking to them.
 STRUCTURE_TYPES = {"wp_template", "wp_template_part", "wp_navigation", "wp_block",
                    "elementor_library", "et_pb_layout", "et_header_layout",
@@ -41,7 +44,7 @@ NOT_CONTENT = STRUCTURE_TYPES | {
     "attachment", "nav_menu_item", "revision", "custom_css", "customize_changeset",
     "oembed_cache", "wp_global_styles", "wp_font_family", "wp_font_face",
     "shop_coupon", "product_variation", "acf-field", "acf-field-group",
-    "wpcf7_contact_form", "wpforms", "jp_pay_order", "scheduled-action"}
+    "wpcf7_contact_form", "wpforms", "jetpack_form", "jp_pay_order", "scheduled-action"}
 # Themes and frameworks that keep their settings as posts (logo, favicon, layout snippets).
 SETTINGS_TYPE = re.compile(r"(framework_post|_theme_options?$|_options?$|^ot_|redux|kirki|theme_settings|"
                            r"^avia_|^et_theme_builder|^generate_|^astra-)", re.I)
@@ -126,6 +129,19 @@ MENTIONS_FORM = re.compile(r"\b(form below|fill (out|in) (the|this) form|complet
 HAS_FORM = re.compile(r"<form|\[(contact-form|gravityform|wpforms|formidable|ninja_form|contact-form-7|cf7|caldera|"
                       r"fluentform|forminator|mc4wp)|wp:(jetpack/contact-form|gravityforms|wpforms|formidable|"
                       r"ninja-forms|fluentfom|forminator)|docs\.google\.com/forms|forms\.office\.com|<iframe|typeform", re.I)
+# Forms in content, to list where they are. HAS_FORM is broader: it also counts embedded frames.
+FORM_SHORTCODE = re.compile(r"""(?<!\[)\[(contact-form|contact-form-7|cf7|gravityform|wpforms|formidable|ninja_forms?|"""
+                            r"""caldera_form|fluentform|forminator_form|mc4wp_form)(?=[\s\]/])((?:"[^"]*"|'[^']*'|[^\]"'])*)\]""",
+                            re.I)
+FORM_BLOCK = re.compile(r"<!--\s*wp:(jetpack/contact-form|(?:contact-form-7|gravityforms|wpforms|formidable|ninja-forms|"
+                        r"fluentfom|forminator)/[\w-]+)(?![\w/-])(.*?)-->", re.S)
+SYNCED_BLOCK = re.compile(r'<!--\s*wp:block\s+\{[^}]*?"ref":\s*(\d+)')
+FORM_PLUGINS = {"contact-form-7": "Contact Form 7", "cf7": "Contact Form 7", "gravityform": "Gravity Forms",
+                "gravityforms": "Gravity Forms", "wpforms": "WPForms", "formidable": "Formidable",
+                "ninja_form": "Ninja Forms", "ninja_forms": "Ninja Forms", "ninja-forms": "Ninja Forms",
+                "caldera_form": "Caldera Forms", "fluentform": "Fluent Forms", "fluentfom": "Fluent Forms",
+                "forminator_form": "Forminator", "forminator": "Forminator", "mc4wp_form": "Mailchimp sign-up"}
+SHORTCODE_FORM = "Jetpack [contact-form] shortcode"
 SEO_TITLE_KEYS = ("_yoast_wpseo_title", "rank_math_title", "_aioseo_title", "_seopress_titles_title")
 
 
@@ -176,7 +192,7 @@ def text(el):
 
 def load(paths):
     site, items, private, orders, problems = {}, {}, Counter(), [], []
-    dates, terms = [], defaultdict(set)
+    dates, terms, responses = [], defaultdict(set), []
     for path in paths:
         seen, dated = 0, False
         src = CleanXML(path)
@@ -200,6 +216,8 @@ def load(paths):
                 el.clear()
                 if PRIVATE_TYPES.match(it["type"]):
                     private[(it["type"], it["status"])] += 1
+                    if RESPONSE_TYPES.match(it["type"]):
+                        responses.append((it["type"], it["status"], it["date"][:10], it["parent"]))
                     if it["type"] == "shop_order":
                         m = dict(it["meta"])
                         orders.append((it["date"][:7], it["status"],
@@ -214,7 +232,7 @@ def load(paths):
             problems.append(f"{path}: {e}")
         if not seen:
             problems.append(f"{path}: no content items found")
-    return site, items, private, orders, problems, dates, terms
+    return site, items, private, orders, problems, dates, terms, responses
 
 
 def read_term(el, terms):
@@ -1028,6 +1046,122 @@ class Audit:
                          f"{p.frames_no_title} embedded frame(s) without a title.", "Add a title to each.",
                          "Found in the export", "Embedded frames without a title")
 
+    def forms_in(self, content, seen=()):
+        """{(kind of form, where it sends)} for the forms in some content, following synced and saved forms."""
+        body = CODE_SHORTCODE.sub(" ", CODE_BLOCK.sub(" ", content))
+        found = set()
+        for name, attrs in FORM_SHORTCODE.findall(body):
+            name = name.lower()
+            if name == "contact-form" and not re.match(r"\s*\d", attrs):  # "[contact-form 1]" is old Contact Form 7
+                to = re.search(r"""(?<![\w-])to\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))""", attrs)
+                found.add((SHORTCODE_FORM, jetpack_recipient("".join(to.groups("")) if to else "")))
+            else:
+                found.add((f"{FORM_PLUGINS.get(name, 'Contact Form 7')} form", "the address in the form plugin's settings"))
+        for name, attrs in FORM_BLOCK.findall(body):
+            if name != "jetpack/contact-form":
+                found.add((f"{FORM_PLUGINS[name.split('/')[0]]} form", "the address in the form plugin's settings"))
+                continue
+            try:
+                settings = json.loads(attrs.strip().rstrip("/") or "{}")
+            except ValueError:
+                settings = {}
+            ref = str(settings.get("ref") or "")
+            if ref:  # a form kept in Jetpack's Forms list
+                saved = self.items.get(ref)
+                inner = self.forms_in(saved["content"], (*seen, ref)) if saved and ref not in seen else set()
+                to = {t for _, t in inner} or {"the address set on the form in Jetpack's Forms list"}
+            else:
+                to = {jetpack_recipient(str(settings.get("to") or ""))}
+            found.update(("Jetpack form block", t) for t in to)
+        for ref in SYNCED_BLOCK.findall(body):
+            if ref in self.items and ref not in seen:
+                found |= self.forms_in(self.items[ref]["content"], (*seen, ref))
+        return found
+
+    def forms(self):
+        """Every published page, post or template part that holds a form."""
+        pages = {}
+        for i, it in self.pub.items():
+            t = it["type"]
+            if t == "wp_block" or (not_content(t) and t not in STRUCTURE_TYPES):
+                continue
+            found = sorted(self.forms_in(it["content"]))
+            if not found:
+                continue
+            link = "" if t in STRUCTURE_TYPES or has_email(it["link"]) else it["link"]
+            pages[i] = {"page": it["title"] or t, "link": link, "forms": [{"form": f, "sends_to": to} for f, to in found]}
+            sends = "; ".join(f"{f}: sends to {to}" for f, to in found)
+            if any(f == SHORTCODE_FORM for f, _ in found):
+                self.add("Other checks", "Low", it["title"], link,
+                         "Has a form written as a [contact-form] shortcode, which doesn't show in Jetpack's Forms list, "
+                         "so it is easy to forget.",
+                         "If it's still wanted, convert it to the Form block so it shows in the list; if not, remove it.",
+                         f"{sends}.", "Forms missing from Jetpack's Forms list")
+            else:
+                self.add("Other checks", "Info", it["title"], link, "Has a form.",
+                         "None, if it's still wanted and someone reads what it sends.", f"{sends}.", "Pages with a form")
+        return pages
+
+    def form_responses(self, responses, form_pages, today):
+        """Counts of form responses by status, year and source page. Never names, emails or message text."""
+        if not responses:
+            return {}
+        status, years, sources = Counter(), defaultdict(Counter), defaultdict(list)
+        for ptype, state, day, parent in responses:
+            state = RESPONSE_STATUS.get(state, "other")
+            status[state] += 1
+            years[day[:4] if day[:4].strip("0") else "unknown"][state] += 1
+            if ptype == "feedback":  # Jetpack records the page each response was sent from as its parent
+                sources[parent if parent in self.items else ""].append((day, state))
+        by_source, admin = [], self.base + "/wp-admin/edit.php?post_type=feedback"
+        for parent, got in sorted(sources.items(), key=lambda kv: -len(kv[1])):
+            it = self.items.get(parent)
+            days = sorted(d for d, _ in got if d[:4].strip("0")) or ["unknown"]
+            spam = sum(1 for _, s in got if s == "spam")
+            title = (it["title"] or it["type"]) if it else "Unknown source"
+            link = "" if not it or has_email(it["link"]) else it["link"] if it["status"] == "publish" else self.edit(it)
+            by_source.append({"page": title, "link": link, "responses": len(got), "spam": spam,
+                              "first": days[0], "latest": days[-1], "form_on_page": parent in form_pages})
+            if parent in form_pages:
+                continue
+            why = ("no source page in the export (a widget, theme template, deleted page or bot)" if not it else
+                   "a page that isn't published" if it["status"] != "publish" else "a page with no form in its content")
+            edited = (it["modified"] or it["date"])[:10] if it else ""
+            self.add("Other checks", "Medium", f"Form responses: {title}", link or admin,
+                     f"{len(got)} form response(s) came from {why}, so an old form may still be live.",
+                     "Look for the form (widgets, template parts, the page itself) and remove it if it isn't wanted. "
+                     "If none is left, bots may be posting to its old address: keep a spam filter on.",
+                     f"Sent {days[0]} to {days[-1]}; {spam} in spam"
+                     + (f". Latest is after the page's last edit ({edited})" if edited and days[-1] > edited else ""),
+                     "Form responses with no visible form")
+        by_year = {y: {k: n[k] for k in ("inbox", "spam", "trash", "other") if k != "other" or n[k]}
+                   for y, n in sorted(years.items())}
+        self.add("Other checks", "Info", "Form responses by year", admin,
+                 "How many responses were filed in the inbox, spam and trash each year. Spam can reach the inbox, "
+                 "so inbox doesn't mean real.",
+                 "Count how many look real each year: the trend shows whether the form is still worth having.",
+                 "; ".join(f"{y}: " + ", ".join(f"{k} {v}" for k, v in n.items()) for y, n in by_year.items()))
+        jetpack = any(ptype == "feedback" for ptype, *_ in responses)
+        old = sum(1 for _, _, d, _ in responses
+                  if d[:4].strip("0") and d < f"{today.year - 2}{today.isoformat()[4:]}")
+        if old:
+            self.add("Other checks", "Low", f"{old} form response(s) more than two years old", admin,
+                     "Old form responses still hold people's personal details.",
+                     "Agree how long to keep them, in line with the privacy page. Export any that must be kept, "
+                     "store the file safely, then delete the old ones, after a backup."
+                     + (" If every response already arrives by email, export them to CSV (Jetpack → Forms → "
+                        "Responses → Export), then trash the stored copies." if jetpack else ""),
+                     "Counted from the export; names, emails and text not copied", "Old form responses kept")
+        recent = (today - timedelta(days=90)).isoformat()
+        spam = sum(1 for _, s, d, _ in responses if RESPONSE_STATUS.get(s) == "spam" and d >= recent)
+        if spam:
+            self.add("Other checks", "Low", f"{spam} spam form response(s) in the last 90 days",
+                     admin, "Spam is still arriving through a form.",
+                     "Check that Akismet or another spam filter is on for the form, especially after a sudden rise in spam.",
+                     "Counted from the export, which doesn't show whether a filter is on", "Spam arriving through forms")
+        return {"total": len(responses), "by_status": dict(status), "by_year": by_year,
+                "by_source": by_source}
+
     def shortcodes(self):
         found = defaultdict(set)
         for i, it in self.content.items():
@@ -1060,6 +1194,14 @@ class Audit:
                          "limited by category")
 
 
+def jetpack_recipient(to):
+    """Where a Jetpack form sends, by domain only: the addresses themselves are never copied."""
+    domains = sorted({d.lower() for d in re.findall(r"@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)", to)})
+    if domains:
+        return f"an address set on the form (at {', '.join(domains)})"
+    return "the default (no address is set on the form): the page author's or site admin's email"
+
+
 def order_totals(orders):
     groups = defaultdict(list)
     for month, status, method, total, ip in orders:
@@ -1090,7 +1232,7 @@ def main():
     if any(not x.isdigit() for x in used_media):
         sys.exit("--used-media takes media IDs (numbers), comma-separated, such as 84,86")
 
-    site, items, private, orders, problems, dates, terms = load(a.exports)
+    site, items, private, orders, problems, dates, terms, responses = load(a.exports)
     if a.site:
         site["base_blog_url"] = a.site
     if not items:
@@ -1110,6 +1252,8 @@ def main():
     today = date.today()
     comment_counts = audit.comments(today)
     audit.stale(today)
+    form_pages = audit.forms()
+    response_counts = audit.form_responses(responses, form_pages, today)
     audit.leftovers()
     audit.page_text(today)
     total_media, unused, lib_no_alt = audit.media()
@@ -1149,6 +1293,8 @@ def main():
             "http_links_by_page": audit.http_links,
             "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
             "comments": comment_counts,
+            "forms": list(form_pages.values()),
+            "form_responses": response_counts,
             "outside_links": audit.outside_links(),
             "unused_media_all": audit.unused_list,
         },

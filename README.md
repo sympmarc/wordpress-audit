@@ -11,7 +11,7 @@ Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.
 ## What it does
 
 - **Asks first.** What you want (full audit, quick check, specific areas, monthly re-check, fixes, recording fixes made elsewhere, or a progress report), what prompted it, what access you can give, and what should happen afterwards.
-- **Checks the site.** Unlinked pages, broken links, drafts and private items, user accounts, plugins, store and coupons, media, accessibility, security and server health, plus domain, legal pages and other housekeeping.
+- **Checks the site.** Unlinked pages, broken links, drafts and private items, user accounts, plugins, store and coupons, media, forms and form responses, accessibility, security and server health, plus domain, legal pages and other housekeeping.
 - **Builds a spreadsheet.** A Scorecard first, then a Summary of numbered steps in priority order, then a tab for each area, with checkboxes, owners and dates.
 - **Grades fairly.** Each area is graded by its worst open problems, counting each kind of problem once, however many pages it affects. The overall grade is weighted towards security and money, and it is held down while urgent problems are open. A separate "work done" figure shows progress as items are ticked.
 - **Keeps going.** Monthly re-checks merge new findings into the latest file, keep your ticks and notes, and archive what was fixed. Each run is saved as `<Site> site cleanup audit YYYY-MM-DD.xlsx`. With several copies around, it works out which is latest from what's inside them. Spreadsheets from earlier versions are converted, keeping your ticks and notes.
