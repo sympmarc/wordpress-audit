@@ -23,9 +23,9 @@ You need:
 | Assistant | Status |
 | --- | --- |
 | Claude (web, desktop, Claude Code) | Built and tested here |
-| ChatGPT | Tested ([notes](../../issues/2)) |
-| Microsoft 365 Copilot Chat | Being tested ([issue #1](../../issues/1)) |
-| GitHub Copilot | Being tested ([issue #4](../../issues/4)) |
+| ChatGPT | Tested ([notes](https://github.com/sympmarc/wordpress-audit/issues/2)) |
+| Microsoft 365 Copilot Chat | Being tested ([issue #1](https://github.com/sympmarc/wordpress-audit/issues/1)) |
+| GitHub Copilot | Being tested ([issue #4](https://github.com/sympmarc/wordpress-audit/issues/4)) |
 
 ## What you get
 
@@ -56,7 +56,7 @@ Each area gets a grade from its worst open problems, counting each kind of probl
 
 ## Install
 
-Download the ZIP for your assistant from the [latest release](../../releases/latest). Don't unzip it, unless the steps below say to.
+Download the ZIP for your assistant from the [latest release](https://github.com/sympmarc/wordpress-audit/releases/latest). Don't unzip it, unless the steps below say to.
 
 ### Claude (web and desktop)
 
@@ -107,7 +107,7 @@ The skill follows the open [Agent Skills](https://agentskills.io) format.
 
 ### Updating
 
-Each time it starts, the skill checks for a newer release, when your assistant can reach the internet, and tells you if there is one. To update, download the new ZIP from the [latest release](../../releases/latest) and add it the same way as the first time, removing the old one first if your assistant keeps both. A newly added version is used from your next new chat. To see which version you have, ask "What version is this skill?"
+Each time it starts, the skill checks for a newer release, when your assistant can reach the internet, and tells you if there is one. To update, download the new ZIP from the [latest release](https://github.com/sympmarc/wordpress-audit/releases/latest) and add it the same way as the first time, removing the old one first if your assistant keeps both. A newly added version is used from your next new chat. To see which version you have, ask "What version is this skill?"
 
 Your spreadsheets keep working across updates. Each one records which version made it.
 
