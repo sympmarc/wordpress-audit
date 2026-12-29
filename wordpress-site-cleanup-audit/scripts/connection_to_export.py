@@ -28,15 +28,22 @@ content.json:
 }
 Items may also come straight from WordPress's public lists (/wp-json/wp/v2/pages and /posts): their
 {"rendered": ...} titles and content and their date fields are read as they are.
+Form responses (Jetpack's "feedback" type, or a form plugin's) go in "items" too, so they are
+counted: give only id, type, status (publish, spam or trash), date and parent (the page it was
+sent from). Never save names, emails or message text; anything else given is left out.
 Only "site.url" and "items" are required. An item with "object_id" links to that item; one with
 "url" only is a custom link. Settings such as the site logo and icon aren't content: pass their
 media IDs to analyze_export.py with --used-media.
 """
 import argparse
 import json
+import os
 import sys
 from email.utils import formatdate
 from xml.sax.saxutils import escape
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from analyze_export import RESPONSE_TYPES  # noqa: E402
 
 NS = ('xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" '
       'xmlns:content="http://purl.org/rss/1.0/modules/content/" '
@@ -99,6 +106,10 @@ def convert(data):
         if "id" not in it or not it.get("type"):
             raise ValueError(f"every item needs an id and a type: {json.dumps(it)[:80]}")
         ids.add(int(it["id"]))
+        if RESPONSE_TYPES.match(it["type"]):
+            out.append(item(it["id"], it["type"], status=it.get("status", "publish"), date=it.get("date"),
+                            parent=it.get("parent")))
+            continue
         extra = meta("_thumbnail_id", it["featured_media"]) if it.get("featured_media") else ""
         out.append(item(it["id"], it["type"], it.get("title"), it.get("slug"), it.get("link"),
                         it.get("status", "publish"), it.get("content"), it.get("date"),

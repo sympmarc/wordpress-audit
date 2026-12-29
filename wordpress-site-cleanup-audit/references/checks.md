@@ -105,6 +105,12 @@ On a `.wordpress.com` address with no domain of its own, mark Email delivery "No
 
 **Comments and spam.** `facts.comments` has counts by status. The script adds rows for comments open on posts over two years old and comments waiting for review. Also check, where the connection or wp-admin shows them, whether Akismet or another spam filter is active, how many comments are in spam, and who receives comment notifications. Counts only: never copy commenters' names, emails or text.
 
+**Forms and form responses** (Other checks tab; Store and media for forms that take orders). Check even when the site seems to have no forms: Jetpack → Forms → Forms leaves out `[contact-form]` shortcodes and forms in pages from before that list existed. Counts only: never copy names, emails or message text.
+- `facts.forms` lists each published page, post or template part with a form, and where it sends (the domain only). The script adds a row for each; shortcode forms are Low, and converting one to the Form block makes it show in the list. Widgets aren't in an export: look in Appearance > Widgets. For other form plugins, read the recipient in the plugin's settings.
+- `facts.form_responses` counts responses by status (inbox, spam, trash), year and the page each was sent from. The script adds rows for responses from a page with no visible form (Medium: an old form may still be live), responses over two years old, and spam in the last 90 days. Open each source page live: a theme or widget may supply the form, or it may fail to show.
+- An export without responses doesn't prove there are none: separate exports leave them out, and many form plugins keep entries in their own tables. Through the connection (Jetpack keeps them as the `feedback` post type, the page as its parent) or in wp-admin (Jetpack → Forms, including spam and trash; the plugin's entries), count them the same way and add the rows. If you can't, mark it Not checked.
+- For old responses, suggest a retention period that matches the privacy page, then exporting and deleting older ones. For spam arriving now, check that Akismet or another spam filter is on; if it is, make that row Info.
+
 **Search visibility.** The basics, not a full SEO audit:
 - The "Discourage search engines from indexing this site" setting (Settings > Reading), or the privacy setting on WordPress.com. On a public site that wants visitors it's High; on a private or Coming Soon site it's expected.
 - A sitemap (`/wp-sitemap.xml`, or the one an SEO plugin makes) and what `/robots.txt` blocks.
