@@ -1416,3 +1416,17 @@ def test_find_audits_picks_one_file_per_site(findings, tmp_path):
     assert "2 different sites" in out["warnings"][0]
     plain = run("find_audits.py", folder).stdout
     assert "Work from, for each site:" in plain and "Work from: " not in plain
+
+
+def test_convert_keeps_the_last_check(findings, tmp_path):
+    data = complete(findings)
+    data["previous_scores"] = {"_overall": "71 (C)", "_overall_date": "2026-11-01", "Broken links": "B"}
+    data["resolved_this_check"] = 7
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, out)
+    back = tmp_path / "back.json"
+    run("convert_workbook.py", out, back)
+    conv = json.loads(back.read_text())
+    assert conv["previous_scores"]["_overall"] == "71 (C)" and conv["previous_scores"]["_overall_date"] == "2026-11-01"
+    assert conv["previous_scores"]["Broken links"] == "B" and conv["resolved_this_check"] == 7
