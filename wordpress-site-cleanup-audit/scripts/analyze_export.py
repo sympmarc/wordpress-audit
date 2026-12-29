@@ -47,6 +47,13 @@ SETTINGS_TYPE = re.compile(r"(framework_post|_theme_options?$|_options?$|^ot_|re
                            r"^avia_|^et_theme_builder|^generate_|^astra-)", re.I)
 
 
+def old_post(it, today):
+    """A post (not a page) first published over a year ago: text-pattern leads there are often about the topic."""
+    published = (it.get("date") or "")[:10]
+    return it.get("type") == "post" and bool(published) and not published.startswith("0000") \
+        and published < f"{today.year - 1}{today.isoformat()[4:]}"
+
+
 def not_content(t):
     return t in NOT_CONTENT or bool(SETTINGS_TYPE.search(t or ""))
 
@@ -98,6 +105,15 @@ def file_name_alt(alt, src):
 PRIVATE_HOST = re.compile(r"^(localhost|[^.]+|.+\.(local|internal|lan|intranet|corp|home)|10\.\d+\.\d+\.\d+|"
                           r"192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+)(:\d+)?$", re.I)
 OLD_PLATFORM_PATH = re.compile(r"\.aspx\b|/_layouts/|/Lists/|/cgi-bin/|\.cfm\b|\.asp\b|\.jsp\b|\.nsf\b", re.I)
+# Windows Live Writer / SkyDrive file names carry an account code such as "0003bffd870ea14f@live.com".
+LIVE_ID = re.compile(r"(?<![0-9a-z])[0-9a-f]{12,}@(live|hotmail|msn|outlook)\.com", re.I)
+# Example hosts in tutorials and documentation: visitors can't open them, but they illustrate steps.
+EXAMPLE_HOSTS = re.compile(r"^(localhost|server|servername|yourserver(name)?|yoursite|your-?server|myserver|intranet|"
+                           r"example|contoso|fabrikam|litwaredemo|spvm|sharepoint|portal|mysite|machinename|host|"
+                           r"yourdomain|domain|site|tenant|mytenant)(:\d+)?$", re.I)
+# A well-known public site's name with no dot: almost always a mistyped link ("http://twitter/name").
+MISTYPED_SITES = {"twitter", "facebook", "youtube", "linkedin", "github", "instagram", "google", "bing", "wikipedia",
+                  "flickr", "slideshare", "vimeo", "pinterest", "reddit", "medium", "microsoft", "amazon"}
 CLOSED_SERVICES = ("plus.google.com", "picasaweb.google.com", "delicious.com", "del.icio.us", "stumbleupon.com",
                    "vine.co", "friendfeed.com", "posterous.com", "technorati.com", "orkut.com", "upcoming.yahoo.com",
                    "photobucket.com/albums", "geocities.com")
@@ -328,8 +344,20 @@ class Page(HTMLParser):
         return self
 
 
+def readable(url):
+    """False for an address Python can't parse, such as one with a placeholder host in brackets."""
+    try:
+        urlsplit(url)
+        return True
+    except ValueError:
+        return False
+
+
 def media_key(url):
-    path = unquote(urlsplit(url.replace("&amp;", "&")).path)
+    try:
+        path = unquote(urlsplit(url.replace("&amp;", "&")).path)
+    except ValueError:
+        path = url
     m = re.search(r"/(?:uploads|files)/(.+)$", path)
     path = m.group(1) if m else path.rsplit("/", 1)[-1]
     stem, dot, ext = path.rpartition(".")
@@ -394,18 +422,26 @@ class Audit:
         self.outside = defaultdict(set)  # address on another site -> titles of public pages linking to it
         self.private_links = defaultdict(set)  # host no visitor can reach -> pages
         self.old_paths = defaultdict(set)      # another platform's path pattern on the site's own address -> pages
+        self.unreadable = defaultdict(set)     # addresses that can't be parsed (placeholders like [your blog URL]) -> pages
         self.empty_link_pages = []
         self.pages_parsed = {}
         self.pages = {}
 
     @staticmethod
     def host(url):
-        h = urlsplit(url if "//" in url else "//" + url).hostname or ""
+        # A placeholder such as "http://[your blog URL]/" reads as a broken IPv6 address: no host.
+        try:
+            h = urlsplit(url if "//" in url else "//" + url).hostname or ""
+        except ValueError:
+            return ""
         return h[4:] if h.startswith("www.") else h
 
     @staticmethod
     def path(url):
-        return unquote(urlsplit(url).path).rstrip("/").lower() or "/"
+        try:
+            return unquote(urlsplit(url).path).rstrip("/").lower() or "/"
+        except ValueError:
+            return "/"
 
     def add(self, tab, priority, item, link, problem, fix, evidence, kind=None):
         """kind groups rows that are the same problem on different pages; it is scored once."""
@@ -529,8 +565,11 @@ class Audit:
                 u = u.strip().replace("&amp;", "&").rstrip(".,;")
                 if not re.match(r"https?://", u, re.I):
                     continue
-                h = self.host(u)
                 where = it["title"] or it["link"]
+                if not readable(u):
+                    self.unreadable[u[:80]].add(where)
+                    continue
+                h = self.host(u)
                 if PRIVATE_HOST.match(h):
                     self.private_links[h].add(where)
                 elif h in self.hosts:
@@ -786,9 +825,12 @@ class Audit:
             if it["id"] in menu_ids and edited and not edited.startswith("0000") and edited < f"{today.year - 3}{today.isoformat()[4:]}":
                 old_menu.append((edited, it))
         for it in held:
-            self.add("Broken links", "Medium", it["title"], it["link"],
+            old = old_post(it, today)
+            self.add("Broken links", "Low" if old else "Medium", it["title"], it["link"],
                      "The page says something is coming soon or under construction.",
-                     "Finish it, or unpublish it until it's ready.", "Found in the title or text",
+                     "Finish it, or unpublish it until it's ready.",
+                     "Found in the title or text" + (". Lead: an older post, so it may only be about something that "
+                                                     "was coming at the time; open it" if old else ""),
                      "Placeholder or 'coming soon' pages")
         if past:
             past.sort(key=lambda x: x[0])
@@ -812,11 +854,31 @@ class Audit:
     def leftovers(self):
         """Links left from an old server or platform, and links to services that have closed."""
         for host, pages in sorted(self.private_links.items(), key=lambda x: -len(x[1])):
-            self.add("Broken links", "Medium", f"Links to {host}", "",
-                     f"{len(pages)} page(s) link to {host}, a server name no visitor can reach.",
-                     "Point them at the public address, or remove them. Swapping the host only mends addresses that "
-                     "redirect: test an image or file link first.", f"For example: {examples(sorted(pages))}",
-                     "Links to an internal server name")
+            bare = host.split(":")[0].lower()
+            if bare in MISTYPED_SITES:
+                self.add("Broken links", "Medium", f"Mistyped {bare} links", "",
+                         f"{len(pages)} page(s) link to http://{bare}/..., missing the dot (for example "
+                         f"{bare}.com), so the links go nowhere.",
+                         f"Correct the addresses (for example to https://{bare}.com/...), or remove them.",
+                         f"For example: {examples(sorted(pages))}", "Mistyped links to well-known sites")
+            elif EXAMPLE_HOSTS.match(host):
+                self.add("Broken links", "Low", f"Links to {host}", "",
+                         f"{len(pages)} page(s) link to {host}, which looks like an example address in a tutorial. "
+                         "Visitors can't open it, but it may only illustrate the steps.",
+                         "Leave it if it's an example; otherwise point it at the public address or remove it.",
+                         f"For example: {examples(sorted(pages))}", "Example server names in links")
+            else:
+                self.add("Broken links", "Medium", f"Links to {host}", "",
+                         f"{len(pages)} page(s) link to {host}, a server name no visitor can reach.",
+                         "Point them at the public address, or remove them. Swapping the host only mends addresses that "
+                         "redirect: test an image or file link first.", f"For example: {examples(sorted(pages))}",
+                         "Links to an internal server name")
+        for addr, pages in sorted(self.unreadable.items(), key=lambda x: -len(x[1])):
+            self.add("Broken links", "Low", f"Unreadable link: {addr}", "",
+                     f"{len(pages)} page(s) have a link whose address can't be read, often a placeholder that was "
+                     "never filled in (such as [your blog URL]).",
+                     "Replace it with the real address, or remove the link.", f"For example: {examples(sorted(pages))}",
+                     "Links whose address can't be read")
         for pat, pages in sorted(self.old_paths.items(), key=lambda x: -len(x[1])):
             self.add("Broken links", "Low", f"Links using '{pat}' addresses", "",
                      f"{len(pages)} page(s) link to this site with another platform's addresses ('{pat}').",
@@ -839,9 +901,12 @@ class Audit:
             text = re.sub(r"<[^>]+>", " ", raw)
             m = PLACEHOLDER.search(it["title"] + " " + text)
             if m:
-                self.add("Broken links", "Medium", it["title"], it["link"],
+                old = old_post(it, today)
+                self.add("Broken links", "Low" if old else "Medium", it["title"], it["link"],
                          "The page shows template text that was never filled in.",
-                         "Replace it with the real text, or remove it.", f"Found: \"{m.group(0)[:60]}\"",
+                         "Replace it with the real text, or remove it.", f"Found: \"{m.group(0)[:60]}\""
+                         + (". Lead: an older post, so it may be about the text rather than a leftover; open it"
+                            if old else ""),
                          "Template placeholder left in the text")
             page = self.pages.get(it["id"])
             if page and page.empty_links:
@@ -858,7 +923,9 @@ class Audit:
                 self.add("Broken links", "Low", it["title"], it["link"],
                          "The page refers to a form, but none is in the page.",
                          "Open it in a normal browser: if the form is missing, add it back or change the text.",
-                         "A form can also be added by the theme or fail to load: check it", "Pages that mention a form but have none")
+                         "A form can also be added by the theme or fail to load: check it"
+                         + (". Lead: an older post, so it may be about forms rather than offering one" if old_post(it, today) else ""),
+                         "Pages that mention a form but have none")
             parts = re.split(r"<h[2-4][^>]*>", raw)
             seen = {}
             for part in parts[1:]:
@@ -901,7 +968,13 @@ class Audit:
         unused, unused_items = 0, []
         for it in sorted(rows, key=lambda x: x["file"]):
             used = media_key(it["file"]) in self.media_used or it["id"] in self.media_ids
-            if has_email(short(it["file"])):
+            if has_email(short(it["file"])) and LIVE_ID.search(short(it["file"])):
+                self.add("Store and media", "Info", short(it["file"]), self.edit(it),
+                         "The file's name has what looks like a Windows Live Writer account code (a long code before "
+                         "@live.com or similar), not an email address anyone uses.",
+                         "None, if the owner confirms it isn't a real address.",
+                         f"Media item {it['id']}, uploaded {it['date'][:10]}", "Live Writer codes in file names")
+            elif has_email(short(it["file"])):
                 self.add("Store and media", "Medium", short(it["file"]), self.edit(it),
                          "The file's name contains an email address, so its public web address shows it to anyone.",
                          "Upload the file again under another name, update pages that use it, and delete this one.",

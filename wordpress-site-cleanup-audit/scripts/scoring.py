@@ -15,11 +15,12 @@
   in User accounts, Store and media, Security and server or Other checks): one or two cap it
   at 69 (C), three or more at 54 (D).
 - Work done: each kind of problem counts by its importance (High 15, Medium 5, Low 1), and by
-  the share of its rows that are ticked done or archived.
+  the share of its rows that are ticked done or archived. Archived rows join the same kind on
+  their original tab, so moving fixed rows to the Archive never changes the figure.
 """
 import re
 
-VERSION = "1.6.0"  # also stated in SKILL.md; the release tag must match
+VERSION = "1.7.0"  # also stated in SKILL.md; the release tag must match
 
 TABS = ["Accessibility", "Unlinked pages", "Broken links", "Drafts and private", "User accounts",
         "Plugins", "Store and media", "Unused media", "Security and server", "Other checks"]
@@ -109,19 +110,34 @@ def work_done(tab_rows, archive=()):
                 g[0 if r.get("done") else 1] += 1
     for a in archive:
         if a.get("priority") in SCORED:
-            # Archived rows count as their own finished group, as on the Scorecard.
-            groups.setdefault(("Archive: " + str(a.get("tab")), a["priority"], kind_of(a)), [0, 0])[0] += 1
+            # Archived rows are finished rows of the same kind on their original tab, as on the Scorecard.
+            groups.setdefault((a.get("tab"), a["priority"], kind_of(a)), [0, 0])[0] += 1
     total = sum(IMPORTANCE[p] for _, p, _ in groups)
     done = sum(IMPORTANCE[p] * d / (d + o) for (_, p, _), (d, o) in groups.items())
     highs = [(d, o) for (_, p, _), (d, o) in groups.items() if p == "High"]
     return done, total, len(highs), sum(1 for d, o in highs if o == 0)
 
 
-def archive_weight(archive):
-    """Importance already finished in the Archive tab, as the Scorecard's work-done formula needs it."""
+def archive_counts(archive):
+    """Archived rows per (tab, priority, kind)."""
     sizes = {}
     for a in archive:
         if a.get("priority") in SCORED:
             k = (a.get("tab"), a["priority"], kind_of(a))
             sizes[k] = sizes.get(k, 0) + 1
-    return sum(IMPORTANCE[p] for (_, p, _) in sizes)
+    return sizes
+
+
+def archive_weight(archive, tab_rows=None):
+    """Importance already finished in the Archive tab, as the Scorecard's work-done formula needs it.
+
+    A kind with no rows left on its tab counts in full. A kind that still has rows there counts by
+    the archived share, a/(n+a); the detail rows carry the rest (their weights are divided by n+a).
+    """
+    open_n = {}
+    for tab, rows in (tab_rows or {}).items():
+        for r in rows:
+            if r.get("priority") in SCORED and str(r.get("item") or "").strip():
+                k = (tab, r["priority"], kind_of(r))
+                open_n[k] = open_n.get(k, 0) + 1
+    return sum(IMPORTANCE[k[1]] * a / (a + open_n.get(k, 0)) for k, a in archive_counts(archive).items())
