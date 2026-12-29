@@ -10,7 +10,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 Fixes for the January re-checks.
 
-- **Missing Summary steps** (#113): when `--verify` fails because a tab's High rows have no High step, or the steps are out of priority order, `build_workbook.py --suggest-steps findings.json SUGGESTED.json` adds a step for each such tab and puts the open steps in order (done steps stay where they are). The assistant rewords the added steps, builds from that file and verifies again. Nothing is changed in the spreadsheet by itself.
+- **Missing Summary steps** (#113): when `--verify` fails because a tab's High rows have no High step, or the steps are out of priority order, `build_workbook.py --suggest-steps findings.json SUGGESTED.json` adds a step for each such tab and puts the open steps in order (done steps stay where they are). The assistant rewords the added steps, builds from that file and verifies again. Nothing is changed in the spreadsheet by itself. For a spreadsheet that already exists, `convert_workbook.py` turns it back into findings first.
 - **Folders in `find_audits.py`** (#117): give it a folder and it searches it for spreadsheets, skipping `Earlier audits` and Excel's `~$` lock files, instead of reporting the folder as a file it can't open. Paths that don't exist or aren't spreadsheets are named plainly. A folder holding several sites' audits gets one file to work from per site, instead of one across all of them.
 
 **Re-running:** not needed.
