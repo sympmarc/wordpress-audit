@@ -6,6 +6,15 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
+## 1.7.1 (unreleased)
+
+Fixes for the January re-checks.
+
+- **Missing Summary steps** (#113): when `--verify` fails because a tab's High rows have no High step, or the steps are out of priority order, `build_workbook.py --suggest-steps findings.json SUGGESTED.json` adds a step for each such tab and puts the open steps in order (done steps stay where they are). The assistant rewords the added steps, builds from that file and verifies again. Nothing is changed in the spreadsheet by itself.
+- **Folders in `find_audits.py`** (#117): give it a folder and it searches it for spreadsheets, skipping `Earlier audits` and Excel's `~$` lock files, instead of reporting the folder as a file it can't open. Paths that don't exist or aren't spreadsheets are named plainly.
+
+**Re-running:** not needed.
+
 ## 1.7.0 (2026-12-28)
 
 From a monthly re-check and fixing session on sympmarc.com with 1.6.0: a large, old blog moved from WordPress.com, re-checked against a spreadsheet made by 1.1.0.

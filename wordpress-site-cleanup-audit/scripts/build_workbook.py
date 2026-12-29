@@ -8,6 +8,7 @@ Usage:
   python3 -I build_workbook.py findings.json NEW.xlsx --keep-history EARLIER.xlsx   Start fresh, keeping the score trend
   python3 -I build_workbook.py findings.json SAME.xlsx --keep-ticks SAME.xlsx   rebuild today's file, keeping its ticks
   python3 -I build_workbook.py --verify findings.json AUDIT.xlsx   check a file before delivering it
+  python3 -I build_workbook.py --suggest-steps findings.json SUGGESTED.json   propose missing High steps and the order
   python3 -I build_workbook.py --blank audit-template.xlsx
 
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
@@ -554,6 +555,38 @@ def order_notes(data):
     return out
 
 
+def suggest_steps(data):
+    """The Summary with a High step added for each tab whose High rows have none, in priority order.
+
+    Returns (summary, added). Steps already done stay where they are; the rest are put in priority order,
+    keeping their order within each priority, with new steps after the existing ones of the same priority.
+    Nothing is written to the spreadsheet: review the wording, then build again.
+    """
+    summary = [dict(s) for s in data.get("summary", [])]
+    open_steps = [s for s in summary if not s.get("done")]
+    added = []
+    for tab in TABS:
+        kinds = []
+        for r in data.get("tabs", {}).get(tab, []):
+            k = clean_kind(r.get("kind") or r["item"])
+            if r["priority"] == "High" and not r.get("done") and k not in kinds:
+                kinds.append(k)
+        if kinds and not any(s.get("tab") == tab and s.get("priority") == "High" for s in open_steps):
+            n = sum(1 for r in data["tabs"][tab] if r["priority"] == "High" and not r.get("done"))
+            # Kinds in older spreadsheets are cut-off item text, so the step names the tab and the count;
+            # the assistant rewords it from the rows.
+            added.append({"priority": "High", "action": f"Fix the {n} urgent problem(s) on the {tab} tab.",
+                          "why": "They are High priority, and no step on this Summary covers them yet.",
+                          "tab": tab, "kinds": kinds, "suggested": True})
+    rank = {p: i for i, p in enumerate(STEP_PRIORITIES)}
+    todo = sorted(open_steps + added, key=lambda s: rank.get(s.get("priority"), len(rank)))  # stable
+    out, it = [], iter(todo)
+    for s in summary:
+        out.append(s if s.get("done") else next(it))
+    out.extend(it)
+    return out, added
+
+
 def passed_rows(data):
     """Rows that record a check that passed: those belong in coverage, not on a problem tab."""
     return [f"{t}: \"{(r.get('kind') or r['item'])[:50]}\"" for t, rows in data.get("tabs", {}).items() for r in rows
@@ -744,8 +777,29 @@ def main():
         with open(sys.argv[2], encoding="utf-8") as f:
             bad = verify(json.load(f), sys.argv[3])
         if bad:
-            sys.exit("Not a complete audit; don't deliver it:\n- " + "\n- ".join(bad))
+            msg = "Not a complete audit; don't deliver it:\n- " + "\n- ".join(bad)
+            if any("no High step" in b or "priority order" in b for b in bad):
+                msg += ("\nTo get the missing steps and the right order: build_workbook.py --suggest-steps "
+                        f"{sys.argv[2]} SUGGESTED.json")
+            sys.exit(msg)
         return print("Complete: every tab is there, and the row counts match the findings.")
+    if len(sys.argv) == 4 and sys.argv[1] == "--suggest-steps":
+        with open(sys.argv[2], encoding="utf-8") as f:
+            data = json.load(f)
+        summary, added = suggest_steps(data)
+        new = {id(s) for s in added}
+        moved = [s["action"] for s in summary if id(s) not in new] != [s["action"] for s in data.get("summary", [])]
+        if not added and not moved:
+            return print("The Summary already has a High step for each tab with High rows, in priority order.")
+        data["summary"] = summary
+        with open(sys.argv[3], "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+        for s in added:
+            print(f"Added: {s['action']} ({s['why']})")
+        if moved:
+            print("Put the Summary's open steps in priority order (High, Medium, Low).")
+        return print(f"Wrote {sys.argv[3]}. Reword the added steps if needed, "
+                     "then build from it and verify again.")
     keep = None
     if len(sys.argv) == 5 and sys.argv[3] == "--keep-history":  # Start fresh, keeping the score trend
         keep = sys.argv.pop(4)

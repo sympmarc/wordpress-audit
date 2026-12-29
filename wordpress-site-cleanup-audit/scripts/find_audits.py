@@ -4,7 +4,7 @@
 """Compare audit spreadsheets by what is inside them, to find the one to work from.
 
 Usage:
-  python3 -I find_audits.py FILE.xlsx [FILE.xlsx ...] [--json]
+  python3 -I find_audits.py FILE.xlsx|FOLDER [...] [--json]   folders are searched for .xlsx files
 
 For each file: the site and date the spreadsheet records, Summary steps done, rows
 ticked, the layout (current, earlier version, older, or not an audit), the skill version,
@@ -72,6 +72,33 @@ def describe(path):
     return info
 
 
+def expand(paths):
+    """Files to compare: folders are searched (subfolders too) for .xlsx files; Excel's ~$ lock files are left out.
+
+    Returns (files, problems): problems name paths that don't exist or aren't spreadsheets.
+    """
+    files, problems = [], []
+    for p in paths:
+        if os.path.isdir(p):
+            found = []
+            for root, dirs, names in os.walk(p):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                found += [os.path.join(root, n) for n in sorted(names)
+                          if n.lower().endswith(".xlsx") and not n.startswith("~$")]
+            if not found:
+                problems.append(f"{p}: a folder with no .xlsx files in it")
+            files += found
+        elif not os.path.exists(p):
+            problems.append(f"{p}: not found")
+        elif os.path.basename(p).startswith("~$"):
+            problems.append(f"{p}: an Excel lock file, not a spreadsheet (left while the file is open)")
+        elif not p.lower().endswith(".xlsx"):
+            problems.append(f"{p}: not an .xlsx spreadsheet")
+        else:
+            files.append(p)
+    return files, problems
+
+
 def usable(f):
     return bool(f["date"]) and f["layout"] != INCOMPLETE
 
@@ -106,13 +133,17 @@ def main():
     ap.add_argument("files", nargs="+")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    given, problems = expand(a.files)
+    if not given:
+        sys.exit("No spreadsheets to compare:\n- " + "\n- ".join(problems))
     # Spreadsheets set aside by Start fresh live in an "Earlier audits" folder: never work from them.
-    set_aside = [p for p in a.files if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
-    files = [p for p in a.files if p not in set_aside]
+    set_aside = [p for p in given if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
+    files = [p for p in given if p not in set_aside]
     if set_aside and not files:
         sys.exit("Every file given is in an 'Earlier audits' folder, set aside by Start fresh. Give the current audit.")
     found = sorted((describe(p) for p in files), key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
     warn = warnings(found)
+    warn = [f"Skipped {p}" for p in problems] + warn
     if a.json:
         print(json.dumps({"files": found, "warnings": warn, "use": next((f["file"] for f in found if usable(f)), None)}, indent=1, ensure_ascii=False))
         return

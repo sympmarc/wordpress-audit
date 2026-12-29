@@ -1342,3 +1342,57 @@ def test_keep_ticks_when_rebuilding(findings, tmp_path):
     assert steps["New first step."][0] != DONE
     bl = [r for r in wb["Broken links"].iter_rows(min_row=5, values_only=True) if r[2] == first["item"]]
     assert bl[0][0] == DONE and "Link fixed" in str(bl[0][6])
+
+
+# --- 1.7.1 -----------------------------------------------------------------
+
+def test_find_audits_takes_a_folder(findings, tmp_path):
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(complete(findings)))
+    site = tmp_path / "example.org"
+    (site / "Earlier audits").mkdir(parents=True)
+    current = site / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, current)
+    shutil.copy(current, site / "Earlier audits" / "Example site cleanup audit 2026-11-01.xlsx")
+    (site / "~$Example site cleanup audit 2026-12-01.xlsx").write_bytes(b"lock")
+    (site / "notes.txt").write_text("not a spreadsheet")
+    out = json.loads(run("find_audits.py", site, "--json").stdout)
+    assert out["use"] == str(current)
+    assert [x["file"] for x in out["files"]] == [str(current)]  # no lock file, nothing set aside
+    plain = run("find_audits.py", site).stdout
+    assert "can't open" not in plain and "Skipped 1 file(s) in an 'Earlier audits' folder" in plain
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    p = run("find_audits.py", empty, check=False)
+    assert p.returncode and "no .xlsx files" in p.stderr
+    p = run("find_audits.py", tmp_path / "missing.xlsx", current, "--json")
+    assert any("not found" in w for w in json.loads(p.stdout)["warnings"])
+
+
+def test_suggest_steps_adds_missing_high_steps_in_order(findings, tmp_path):
+    data = complete(findings)
+    data["summary"] = [{"priority": "Low", "action": "Tidy up drafts.", "why": "Housekeeping."},
+                       {"priority": "High", "action": "Confirm a recent backup.", "why": "Safety first.", "done": True},
+                       {"priority": "High", "action": "Remove the FREE100 coupon.", "why": "Anyone can use it.",
+                        "tab": "Store and media"}]
+    f, out = tmp_path / "f.json", tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, out)
+    p = run("build_workbook.py", "--verify", f, out, check=False)
+    assert p.returncode and "--suggest-steps" in p.stderr
+    sug = tmp_path / "suggested.json"
+    printed = run("build_workbook.py", "--suggest-steps", f, sug).stdout
+    assert "Added: Fix the" in printed and "on the Broken links tab" in printed and "priority order" in printed
+    steps = json.loads(sug.read_text())["summary"]
+    assert steps[1]["action"] == "Confirm a recent backup."  # done steps stay where they were
+    open_steps = [s for s in steps if not s.get("done")]
+    order = ["High", "Medium", "Low"]
+    assert [order.index(s["priority"]) for s in open_steps] == sorted(order.index(s["priority"]) for s in open_steps)
+    assert open_steps[0]["action"] == "Remove the FREE100 coupon."  # existing High steps come before new ones
+    assert open_steps[-1]["action"] == "Tidy up drafts."
+    high_tabs = {t for t, rs in findings["tabs"].items() if any(r["priority"] == "High" for r in rs)}
+    assert high_tabs <= {s.get("tab") for s in open_steps if s["priority"] == "High"}
+    fixed = tmp_path / "Example site cleanup audit 2026-12-01 fixed.xlsx"
+    run("build_workbook.py", sug, fixed)
+    assert "Complete" in run("build_workbook.py", "--verify", sug, fixed).stdout
+    assert "already has" in run("build_workbook.py", "--suggest-steps", sug, tmp_path / "again.json").stdout
