@@ -19,6 +19,11 @@ Fixes for the January re-checks.
 
 - **Recording fixes in older spreadsheets** (#131): `record_fixes.py` put today's Scorecard charts back into every file it saved, so a spreadsheet made by an earlier version (which has no charts) got empty charts over its notes. It now puts back only charts the file had, and says how to rebuild one to get them.
 
+- **Work from the files** (#127): the assistant answers about an export or spreadsheet only by running the skill's scripts on the file itself, never from search results, copies files in with their folders, and always delivers a progress report as a file. Found in Microsoft 365 Copilot Chat, which otherwise answered from search.
+- **The right site** (#125): the site address comes from the export when there is one, only audits of the same site count as earlier audits, and other sites' audits are never named.
+- **Where the file is** (#126): in Copilot Chat, the assistant says the file is in Documents > Copilot > Created and never calls a folder in its own working space the owner's.
+- **Version check when asked** (#124): always run, and when it can't connect, say so and link the latest release.
+
 **Re-running:** not needed.
 
 ## 1.7.0 (2026-12-28)
