@@ -99,6 +99,26 @@ def expand(paths):
     return files, problems
 
 
+HOST = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", re.I)
+
+
+def site_key(f):
+    """One key per site, whichever way a version recorded it ("Name (host)", "https://www.host", "Name")."""
+    m = HOST.search(f["site"] or "")
+    if m:
+        return re.sub(r"^www\.", "", m.group(0).lower())
+    return (f["site"] or "").strip().lower()
+
+
+def latest_by_site(found):
+    """The file to work from for each site, newest first (found is already sorted newest first)."""
+    out = {}
+    for f in found:
+        if usable(f):
+            out.setdefault(site_key(f), f)
+    return out
+
+
 def usable(f):
     return bool(f["date"]) and f["layout"] != INCOMPLETE
 
@@ -108,7 +128,7 @@ def warnings(found):
     audits = [f for f in found if usable(f)]
     by_site = {}
     for f in audits:
-        by_site.setdefault(f["site"].lower(), []).append(f)
+        by_site.setdefault(site_key(f), []).append(f)
     for files in by_site.values():
         if len(files) < 2:
             continue
@@ -144,16 +164,26 @@ def main():
     found = sorted((describe(p) for p in files), key=lambda f: (f["date"] or "", f["ticked"]), reverse=True)
     warn = warnings(found)
     warn = [f"Skipped {p}" for p in problems] + warn
+    latest = latest_by_site(found)
+    if len(latest) > 1:
+        warn.insert(0, f"These are audits of {len(latest)} different sites. Work from the file for the site being "
+                       "audited, and ask which site if that isn't clear. Don't mention the other sites' files.")
     if a.json:
-        print(json.dumps({"files": found, "warnings": warn, "use": next((f["file"] for f in found if usable(f)), None)}, indent=1, ensure_ascii=False))
+        print(json.dumps({"files": found, "warnings": warn,
+                          "use": next(iter(latest.values()))["file"] if len(latest) == 1 else None,
+                          "use_by_site": {k: f["file"] for k, f in latest.items()}}, indent=1, ensure_ascii=False))
         return
     for f in found:
         steps = f"{f['steps_done']} of {f['steps']} steps" if f["steps"] is not None else "no Summary"
         print(f"{f['date'] or '----------'}  {f['site'] or '?'}  [{f['layout']}]  {steps}, {f['ticked']} rows ticked"
               f"{', v' + f['version'] if f['version'] else ''}  {f['name']}")
-    latest = next((f for f in found if usable(f)), None)
-    if latest:
-        print(f"\nWork from: {latest['name']} ({latest['date']})")
+    if len(latest) == 1:
+        f = next(iter(latest.values()))
+        print(f"\nWork from: {f['name']} ({f['date']})")
+    elif latest:
+        print("\nWork from, for each site:")
+        for key, f in latest.items():
+            print(f"  {key}: {f['name']} ({f['date']})")
     for w in warn:
         print(f"WARNING: {w}")
     if set_aside:

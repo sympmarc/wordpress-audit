@@ -1396,3 +1396,23 @@ def test_suggest_steps_adds_missing_high_steps_in_order(findings, tmp_path):
     run("build_workbook.py", sug, fixed)
     assert "Complete" in run("build_workbook.py", "--verify", sug, fixed).stdout
     assert "already has" in run("build_workbook.py", "--suggest-steps", sug, tmp_path / "again.json").stdout
+
+
+def test_find_audits_picks_one_file_per_site(findings, tmp_path):
+    a = complete(findings)
+    f = tmp_path / "f.json"
+    f.write_text(json.dumps(a))
+    folder = tmp_path / "audits"
+    folder.mkdir()
+    run("build_workbook.py", f, folder / "Example site cleanup audit 2026-12-01.xlsx")
+    b = json.loads(json.dumps(a))
+    b["site"] = "Other Library (other-library.org)"
+    g = tmp_path / "g.json"
+    g.write_text(json.dumps(b))
+    run("build_workbook.py", g, folder / "Other Library site cleanup audit 2026-12-02.xlsx")
+    out = json.loads(run("find_audits.py", folder, "--json").stdout)
+    assert out["use"] is None
+    assert set(out["use_by_site"]) == {"example.org", "other-library.org"}
+    assert "2 different sites" in out["warnings"][0]
+    plain = run("find_audits.py", folder).stdout
+    assert "Work from, for each site:" in plain and "Work from: " not in plain
