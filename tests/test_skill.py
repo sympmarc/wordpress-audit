@@ -1380,7 +1380,7 @@ def test_forms_and_form_responses(tmp_path):
 
     counts = data["facts"]["form_responses"]
     assert counts["total"] == 5 and counts["by_status"] == {"inbox": 2, "spam": 2, "trash": 1}
-    assert sum(counts["by_year"].values()) == 5
+    assert sum(sum(y.values()) for y in counts["by_year"].values()) == 5
     assert {s["page"]: (s["responses"], s["form_on_page"]) for s in counts["by_source"]} == {
         "Contact": (2, True), "Thanks": (1, False), "Unknown source": (1, False)}
 
@@ -1398,3 +1398,24 @@ def test_forms_and_form_responses(tmp_path):
     assert not any(i == "Form responses: Contact" for _, i in found)
     assert found["Old form responses kept", "2 form response(s) more than two years old"] == "Low"
     assert found["Spam arriving through forms", "1 spam form response(s) in the last 90 days"] == "Low"
+
+
+def test_form_responses_by_year_and_cleanup_advice(tmp_path):
+    """#95: a yearly split for the trend, CSV export before trashing, and Akismet on new spam."""
+    c, xml, out = tmp_path / "content.json", tmp_path / "site.xml", tmp_path / "f.json"
+    content = form_content()
+    for n, (state, year) in enumerate((("publish", 2012), ("publish", 2012), ("spam", 2012), ("trash", 2013))):
+        content["items"].append({"id": 200 + n, "type": "feedback", "status": state, "parent": 1,
+                                 "date": f"{year}-05-01 10:00:00"})
+    c.write_text(json.dumps(content))
+    run("connection_to_export.py", c, "--out", xml)
+    run("analyze_export.py", xml, "--out", out)
+    data = json.loads(out.read_text())
+    by_year = data["facts"]["form_responses"]["by_year"]
+    assert by_year["2012"] == {"inbox": 2, "spam": 1, "trash": 0}
+    assert by_year["2013"] == {"inbox": 0, "spam": 0, "trash": 1}
+    found = {r["kind"]: r for r in data["tabs"]["Other checks"]}
+    trend = found["Form responses by year"]
+    assert trend["priority"] == "Info" and "2012: inbox 2, spam 1, trash 0; 2013:" in trend["evidence"]
+    assert "Jetpack → Forms → Responses → Export" in found["Old form responses kept"]["fix"]
+    assert "Akismet" in found["Spam arriving through forms"]["fix"]

@@ -1106,11 +1106,11 @@ class Audit:
         """Counts of form responses by status, year and source page. Never names, emails or message text."""
         if not responses:
             return {}
-        status, years, sources = Counter(), Counter(), defaultdict(list)
+        status, years, sources = Counter(), defaultdict(Counter), defaultdict(list)
         for ptype, state, day, parent in responses:
             state = RESPONSE_STATUS.get(state, "other")
             status[state] += 1
-            years[day[:4] if day[:4].strip("0") else "unknown"] += 1
+            years[day[:4] if day[:4].strip("0") else "unknown"][state] += 1
             if ptype == "feedback":  # Jetpack records the page each response was sent from as its parent
                 sources[parent if parent in self.items else ""].append((day, state))
         by_source, admin = [], self.base + "/wp-admin/edit.php?post_type=feedback"
@@ -1134,22 +1134,32 @@ class Audit:
                      f"Sent {days[0]} to {days[-1]}; {spam} in spam"
                      + (f". Latest is after the page's last edit ({edited})" if edited and days[-1] > edited else ""),
                      "Form responses with no visible form")
+        by_year = {y: {k: n[k] for k in ("inbox", "spam", "trash", "other") if k != "other" or n[k]}
+                   for y, n in sorted(years.items())}
+        self.add("Other checks", "Info", "Form responses by year", admin,
+                 "How many responses were filed in the inbox, spam and trash each year. Spam can reach the inbox, "
+                 "so inbox doesn't mean real.",
+                 "Count how many look real each year: the trend shows whether the form is still worth having.",
+                 "; ".join(f"{y}: " + ", ".join(f"{k} {v}" for k, v in n.items()) for y, n in by_year.items()))
+        jetpack = any(ptype == "feedback" for ptype, *_ in responses)
         old = sum(1 for _, _, d, _ in responses
                   if d[:4].strip("0") and d < f"{today.year - 2}{today.isoformat()[4:]}")
         if old:
             self.add("Other checks", "Low", f"{old} form response(s) more than two years old", admin,
                      "Old form responses still hold people's personal details.",
                      "Agree how long to keep them, in line with the privacy page. Export any that must be kept, "
-                     "store the file safely, then delete the old ones, after a backup.",
+                     "store the file safely, then delete the old ones, after a backup."
+                     + (" If every response already arrives by email, export them to CSV (Jetpack → Forms → "
+                        "Responses → Export), then trash the stored copies." if jetpack else ""),
                      "Counted from the export; names, emails and text not copied", "Old form responses kept")
         recent = (today - timedelta(days=90)).isoformat()
         spam = sum(1 for _, s, d, _ in responses if RESPONSE_STATUS.get(s) == "spam" and d >= recent)
         if spam:
             self.add("Other checks", "Low", f"{spam} spam form response(s) in the last 90 days",
                      admin, "Spam is still arriving through a form.",
-                     "Check that Akismet or another spam filter is on for forms.",
+                     "Check that Akismet or another spam filter is on for the form, especially after a sudden rise in spam.",
                      "Counted from the export, which doesn't show whether a filter is on", "Spam arriving through forms")
-        return {"total": len(responses), "by_status": dict(status), "by_year": dict(sorted(years.items())),
+        return {"total": len(responses), "by_status": dict(status), "by_year": by_year,
                 "by_source": by_source}
 
     def shortcodes(self):
