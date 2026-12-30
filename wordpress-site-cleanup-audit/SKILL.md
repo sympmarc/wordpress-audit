@@ -61,7 +61,7 @@ Get the site address too (from the export, if there is one), and confirm it is t
 - *Specific areas:* which ones? Unlinked pages, broken links, drafts, users, plugins, store, media, accessibility, security and server.
 - *Monthly re-check:* ask for the latest audit spreadsheet (or the folder of them) and a fresh export, and whether resolved items should go to an Archive tab (default), be deleted, or stay on their tab ticked. Then read `references/monthly-recheck.md`.
 - *Working through fixes:* ask for that spreadsheet, and whether to start at the top or with particular steps. Then read `references/fixing.md`.
-- *Progress report* (needs only the latest spreadsheet): read `references/progress-report.md`. The deliverable is a Word file built from `progress_report.py`'s facts, named `<Site> site progress report YYYY-MM-DD.docx`; a summary in chat alone isn't the report. *Recording fixes:* read `references/record-fixes.md`.
+- *Progress report* (needs only the latest spreadsheet): read `references/progress-report.md`. The deliverable is a Word file built from `progress_report.py`'s facts, named `<Site> site progress report YYYY-MM-DD.docx`; a summary in chat alone isn't the report. *Recording fixes:* read `references/record-fixes.md`, and run `record_fixes.py list` straight away to show the matching rows; don't wait to be asked.
 - *Site has a store, donations or bookings:* should these be checked? It means reading order data, reported as totals only.
 - Is anything off limits, or known to be odd on purpose (hidden pages, old event pages kept for the record)?
 - Who will do the work? Use the names for the Owner column.
