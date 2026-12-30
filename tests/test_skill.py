@@ -929,7 +929,7 @@ RELEASE_FIXTURES = sorted((FIXTURES / "releases").glob("*.xlsx"))
 def test_release_fixtures_are_there():
     """Without them the test below runs nothing and still passes."""
     made = {p.stem.rsplit(" ", 1)[-1] for p in RELEASE_FIXTURES}
-    assert {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.7.1"} <= made, f"missing fixtures: {made}"
+    assert {"1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.7.1", "1.8.0"} <= made, f"missing fixtures: {made}"
 
 
 @pytest.mark.parametrize("old", RELEASE_FIXTURES, ids=lambda p: p.stem.rsplit(" ", 1)[-1])
