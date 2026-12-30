@@ -6,7 +6,9 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
-## Unreleased
+## 1.8.0 (2026-12-30)
+
+**Re-running audits:** not needed sooner. The next monthly re-check picks up the new checks. Before it, check older shared copies for ticks (`merge_ticks.py`), especially where an audit spreadsheet was sent to other people.
 
 - **Plugin and theme cleanup** (#109, #110, #111, #112, #114, #115, #116): `plugin_checks.py` turns what the audit looked up into rows with consistent priorities: stale plugins and themes (closed on WordPress.org, two years without an update, not tested with recent WordPress, expired license), updates held back by the site's PHP, PHP upgrade leads (no release since the target PHP came out, or a stated maximum below it), a verdict for each inactive plugin (safe to delete, or check first, with what still uses it), blocks whose plugin isn't active, and settings, drop-ins and scheduled jobs left by removed plugins. `analyze_export.py` lists every non-core block namespace in published content. `references/plugin-replacements.md` is a maintained list of replacement leads, starting with old Gravity Forms copies; a test warns when a row is over a year old.
 

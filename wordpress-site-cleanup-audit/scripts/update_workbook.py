@@ -348,6 +348,7 @@ def main():
     record = {e[0]: e for e in read_older_record(wb)}
     record[os.path.basename(old_path)] = [os.path.basename(old_path), saved_time(old_path), today]
     new["older_files_checked"] = list(record.values())
+    new["rechecked"] = True
     history = read_history(wb)
     if prev and not any(h.get("date") == prev.get("_overall_date") and "grade" in h for h in history):
         # Record the last check under the current rules, so progress has a fair starting point.

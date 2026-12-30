@@ -1853,3 +1853,19 @@ def test_plugin_replacements_list_is_current():
         if (_d.today() - _d.fromisoformat(r[5])).days > 365:
             import warnings
             warnings.warn(f"plugin-replacements.md: the {r[0]} row was last checked {r[5]}; check it again")
+
+
+def test_merge_ticks_reworded_step(findings, tmp_path):
+    """A Summary step reworded between versions is matched by similar wording, and marked to ask about."""
+    old, new = _two_audits(findings, tmp_path)
+    wb = load_workbook(old)
+    ws = wb["Summary"]
+    for n in range(5, ws.max_row + 1):
+        if "FREE100" in str(ws.cell(n, 4).value):
+            ws.cell(n, 4).value = "Remove the FREE100 coupon from the store."
+            ws.cell(n, 1).value = DONE
+    wb.save(old)
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, old, "--out", changes)
+    c = json.loads(changes.read_text())["changes"]
+    assert len(c) == 1 and c[0]["tab"] == "Summary" and c[0]["row"] and "similar wording" in c[0]["ask"]

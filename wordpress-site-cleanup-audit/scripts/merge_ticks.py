@@ -73,9 +73,30 @@ def write_record(wb, entries):
     ws.sheet_state = "hidden"
 
 
+def words(text):
+    return set(re.findall(r"[a-z0-9]{3,}", html_text(text)))
+
+
+def html_text(text):
+    return re.sub(r"<[^>]+>", " ", str(text or "")).lower()
+
+
+def similar(text, candidates):
+    """The one candidate whose wording is clearly closest (most words shared), or None."""
+    mine = words(text)
+    if len(mine) < 3:
+        return None
+    scored = sorted(((len(mine & words(t)) / len(mine | words(t)), hit) for t, hit in candidates if words(t)),
+                    key=lambda x: -x[0])
+    if scored and scored[0][0] >= 0.6 and (len(scored) == 1 or scored[1][0] < scored[0][0] - 0.15):
+        return scored[0][1]
+    return None
+
+
 def index(wb):
     """Rows of the newest file by key and by a loose item+link match, with their sheet row numbers."""
     exact, near = {}, {}
+    exact["_all"] = []  # (tab, wording, (row, record)) for the similar-wording fallback
     for tab in ["Summary"] + TABS:
         if tab not in wb.sheetnames:
             continue
@@ -87,16 +108,21 @@ def index(wb):
                 text = " ".join(str(r.get("What to do") or "").lower().split())
                 if text:
                     exact[("Summary", text)] = (n, r)
+                    exact["_all"].append(("Summary", text, (n, r)))
                 continue
             if not any(str(r.get(k) or "").strip() for k in ("Item", "Link", "Problem")):
                 continue
             exact[key(tab, r.get("Item"), r.get("Link"), r.get("Problem"))] = (n, r)
             near.setdefault((tab, loose(r.get("Item")), loose(r.get("Link"))), []).append((n, r))
+            exact["_all"].append((tab, f"{r.get('Item')} {r.get('Problem')}", (n, r)))
+            # Rows that moved tab between versions ("Backups" from Other checks to Security and server)
+            near.setdefault(("*", loose(r.get("Item")), loose(r.get("Link"))), []).append((n, r, tab))
     if "Archive" in wb.sheetnames:  # resolved at a re-check: already done in the newest, nothing to merge
         for r in rows(wb["Archive"]):
             tab = r.get("Original tab")
             exact.setdefault(key(tab, r.get("Item"), r.get("Link"), r.get("Problem")), (None, r))
             near.setdefault((tab, loose(r.get("Item")), loose(r.get("Link"))), []).append((None, r))
+            near.setdefault(("*", loose(r.get("Item")), loose(r.get("Link"))), []).append((None, r, tab))
     return exact, near
 
 
@@ -133,7 +159,18 @@ def compare(newest_wb, older_path, set_aside):
                 if not hit:
                     same = near.get((tab, loose(r.get("Item")), loose(r.get("Link"))), [])
                     hit = same[0] if len(same) == 1 else None
+                moved_to = None
+                if not hit:
+                    anywhere = near.get(("*", loose(r.get("Item")), loose(r.get("Link"))), [])
+                    if len(anywhere) == 1:
+                        n_, mine_, moved_to = anywhere[0]
+                        hit = (n_, mine_)
                 title, note_col = r.get("Item"), "Evidence"
+            fuzzy = False
+            if not hit and (r.get("Done") == DONE or r.get("Owner")):
+                wording = title if tab == "Summary" else f"{r.get('Item')} {r.get('Problem')}"
+                hit = similar(wording, [(t, h) for tb, t, h in exact["_all"] if (tb == "Summary") == (tab == "Summary")])
+                fuzzy = bool(hit)
             done = r.get("Done") == DONE
             if not hit:
                 if done:  # an owner alone on a row that's gone is nothing to act on
@@ -145,12 +182,15 @@ def compare(newest_wb, older_path, set_aside):
             n, mine = hit
             if n is None:
                 continue  # in the newest file's Archive: resolved since
-            c = {"file": os.path.basename(older_path), "tab": tab, "row": n, "item": title, "set_aside": set_aside}
+            here = moved_to if tab != "Summary" and moved_to else tab
+            c = {"file": os.path.basename(older_path), "tab": here, "row": n, "item": title, "set_aside": set_aside}
             if done and mine.get("Done") != DONE:
                 c["done"] = True
                 c["date_fixed"] = day(r.get("Date fixed"))
                 if STILL in str(mine.get("Evidence") or ""):
                     c["ask"] = "the newest audit found this again after it was first ticked"
+                elif fuzzy:
+                    c["ask"] = f"matched by similar wording: \"{(mine.get('What to do') or mine.get('Item'))}\""
             if r.get("Date fixed") and not mine.get("Date fixed") and "done" not in c and mine.get("Done") == DONE:
                 c["date_fixed"] = day(r.get("Date fixed"))
             if r.get("Owner") and not mine.get("Owner"):
@@ -160,6 +200,8 @@ def compare(newest_wb, older_path, set_aside):
             note = extra_note(r.get(note_col), mine.get(note_col))
             if note:
                 c["note"] = note
+            if fuzzy and "done" not in c:
+                continue  # a reworded row: only a tick is worth asking about
             if len(c) > 5:
                 changes.append(c)
     return changes, ""

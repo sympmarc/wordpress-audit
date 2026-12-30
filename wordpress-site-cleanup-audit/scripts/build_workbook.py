@@ -671,8 +671,8 @@ def older_record_sheet(wb, entries):
 
 def new_since_last(data, when):
     """Rows first found at this check, when there was an earlier one: (count, text) for the Scorecard."""
-    if not (data.get("previous_scores") or {}).get("_overall_date"):
-        return 0, ""
+    if not data.get("rechecked") or not (data.get("previous_scores") or {}).get("_overall_date"):
+        return 0, ""  # only a re-check (update_workbook.py) knows what is new; a conversion or rebuild doesn't
     found = [(tab, r) for tab in TABS for r in data.get("tabs", {}).get(tab, [])
              if (r.get("new_this_check") or r.get("first_found") == when) and r.get("priority") != "Info"]
     if not found:
