@@ -8,6 +8,8 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Logo, icon and header images** (#137): unused-looking files named the way WordPress names those crops (`cropped-…`, `…_site_icon.png`) are Info rows that say to check the site's settings before deleting, since exports don't include them. They stay out of the grouped folder rows.
+
 - **Ticks in older copies** (#128): `merge_ticks.py` checks every older audit of the same site, including those in `Earlier audits`, for rows ticked, dates, owners and notes the newest lacks, matching rows by what they say. It skips files not saved since the last check (each file's own saved time, remembered on a hidden "Older files checked" tab), marks rows the newest found again and set-aside files as needing the owner's word, and merges only approved changes into a copy of the newest. Re-checks record last month's file as checked.
 - **New since last check** (#139): a re-check lists what appeared since the last audit on the Scorecard (user accounts, plugins and security first), and the progress report counts new problems in the period.
 

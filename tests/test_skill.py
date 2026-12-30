@@ -1754,3 +1754,15 @@ def test_new_since_last_check(findings, tmp_path):
     run("progress_report.py", book2, "--out", report)
     facts = json.loads(report.read_text())["new_in_period"]
     assert facts["count"] >= 1 and facts["by_area"].get("User accounts") == 1
+
+
+@pytest.mark.parametrize("name,crops", [("jetpack-export.xml", 6), ("wordpress-com-export.xml", 1)])
+def test_logo_and_icon_crops_are_info(name, crops, tmp_path):
+    """#137: cropped-* and *_site_icon images, which exports can't show in use, are Info rows that say why."""
+    out = tmp_path / "f.json"
+    run("analyze_export.py", REAL / name, "--out", out)
+    rows = json.loads(out.read_text())["tabs"]["Unused media"]
+    info = [r for r in rows if r["kind"] == "Probably the logo, icon or header image"]
+    assert len(info) == crops and all(r["priority"] == "Info" for r in info)
+    assert all(re.search(r"cropped-|_site_icon", r["item"]) for r in info)
+    assert not any(re.search(r"cropped-|_site_icon", r["item"]) for r in rows if r["priority"] != "Info")

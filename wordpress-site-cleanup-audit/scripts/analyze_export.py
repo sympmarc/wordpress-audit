@@ -120,6 +120,7 @@ MISTYPED_SITES = {"twitter", "facebook", "youtube", "linkedin", "github", "insta
 CLOSED_SERVICES = ("plus.google.com", "picasaweb.google.com", "delicious.com", "del.icio.us", "stumbleupon.com",
                    "vine.co", "friendfeed.com", "posterous.com", "technorati.com", "orkut.com", "upcoming.yahoo.com",
                    "photobucket.com/albums", "geocities.com")
+SITE_IMAGE = re.compile(r"(^|/)cropped-|_site_icon\.(png|jpe?g|webp|gif)$|(^|/)site[-_]?icon[-_.]", re.I)
 PLACEHOLDER = re.compile(r"\{\s*[\w .-]{0,30}(placeholder|insert|your[ _]|first[ _]name|company|title|name)[\w .-]{0,30}\}"
                          r"|\[\s*insert [^\]]{1,40}\]|\blorem ipsum\b|\byour (text|title|content|headline) here\b", re.I)
 SALE = re.compile(r"\b(black friday|cyber monday|holiday sale|christmas sale|summer sale|spring sale|prime day|"
@@ -961,6 +962,17 @@ class Audit:
 
     def unused_rows(self, unused):
         """One row per file, or, on a big site, one row per upload folder with the full list kept for a CSV."""
+        # Exports leave out the logo, site icon and header image settings, but WordPress names those images
+        # predictably (#137): say so, as Info, and keep them out of the folder groups so they stay visible.
+        crops = [it for it in unused if SITE_IMAGE.search(short(it["file"]))]
+        for it in crops:
+            self.add("Unused media", "Info", short(it["file"]), self.edit(it),
+                     "Probably the site logo, site icon or header image: WordPress names those crops this way, "
+                     "and exports don't include those settings.",
+                     "Check the site's logo, icon and header settings before deleting it.",
+                     f"Uploaded {it['date'][:10]}; no use found in content, galleries or featured images.",
+                     "Probably the logo, icon or header image")
+        unused = [it for it in unused if it not in crops]
         if len(unused) <= 100:
             for it in unused:
                 self.add("Unused media", "Low", short(it["file"]), self.edit(it), "Possibly unused.",
