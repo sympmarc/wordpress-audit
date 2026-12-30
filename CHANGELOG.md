@@ -8,6 +8,8 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Copilot test plan** (#143): `docs/copilot-test-plan.md` holds the Microsoft 365 Copilot Chat tests, with prompts, what counts as a pass, and a results table. The README points to it.
+
 - **Check the export first** (#140): `analyze_export.py` warns when the export is more than two weeks old, and, with `--expect-site`, when it's from a different site than the earlier audits. The instructions say to act on these and the missing-content warnings before building.
 
 - **Pasting a fix by hand** (#136): `references/fixing.md` says how to reach the code view in both editors, to save a copy of the post first, to give the exact find-and-replace (or the whole post as a file when it has code samples), and to read the post back and compare it afterwards.

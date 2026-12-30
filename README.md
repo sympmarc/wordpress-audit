@@ -211,4 +211,4 @@ To release, pick the version by the rules at the top of `CHANGELOG.md`, update t
 
 Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.
 
-`SKILL.md` must stay under 20,000 characters for Microsoft 365 Copilot Chat, and the tests fail above 18,500 to leave room. Run `python3 tools/skill_size.py` to see how much each section uses. Put new instructions in `references/` unless every run needs them.
+`SKILL.md` must stay under 20,000 characters for Microsoft 365 Copilot Chat, and the tests fail above 18,500 to leave room. Run `python3 tools/skill_size.py` to see how much each section uses. Put new instructions in `references/` unless every run needs them. Before a minor release, run the tests in [`docs/copilot-test-plan.md`](docs/copilot-test-plan.md) in Microsoft 365 Copilot Chat.
