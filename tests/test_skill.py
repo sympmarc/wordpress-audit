@@ -1548,3 +1548,55 @@ def test_record_fixes_adds_charts_only_where_they_were(findings, tmp_path):
     out2 = tmp_path / "no charts.xlsx"
     p = run("record_fixes.py", "apply", plain, fx, out2, "--not-latest-ok")
     assert not charts(out2) and "no Scorecard charts" in p.stdout
+
+
+# --- Real exports, trimmed and anonymized (#81) ------------------------------
+REAL = FIXTURES / "real"
+
+
+@pytest.mark.parametrize("name, site, tabs, comments, media, unused", [
+    ("wordpress-com-export.xml", "https://mdapersonal.wordpress.com",
+     {"Unlinked pages": 1, "Broken links": 1, "Other checks": 1, "Unused media": 3, "Accessibility": 4},
+     {"approved": 11, "pingbacks": 1}, 22, 3),
+    ("jetpack-export.xml", "https://sympmarc.com",
+     {"Broken links": 13, "Unlinked pages": 4, "Drafts and private": 13, "Other checks": 2, "Store and media": 2,
+      "Unused media": 40, "Accessibility": 14},
+     {"approved": 19, "pingbacks": 7}, 44, 40),
+])
+def test_real_exports(name, site, tabs, comments, media, unused, tmp_path):
+    """Known results on real exports; a change here needs a reason (#62, #67, #74 showed only in real ones)."""
+    out = tmp_path / "f.json"
+    run("analyze_export.py", REAL / name, "--out", out)
+    d = json.loads(out.read_text())
+    assert d["site"] == site
+    assert {t: len(rows) for t, rows in d["tabs"].items() if rows} == tabs
+    assert d["facts"]["comments"] == comments
+    assert d["facts"]["media_files"] == media and len(d["facts"]["unused_media_all"] or []) in (0, unused)
+    text = json.dumps(d)
+    assert "files.wordpress.com" not in json.dumps(d["tabs"].get("Broken links", []))   # #62
+    assert not set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)) - {"owner@example.com"}
+
+
+def test_real_exports_hold_nothing_personal():
+    """The fixtures are public: only placeholder addresses and documentation IPs (192.0.2.x)."""
+    for f in REAL.glob("*.xml"):
+        t = f.read_text(encoding="utf-8")
+        emails = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", t))
+        assert all(e.endswith("@example.com") for e in emails), (f.name, emails - {e for e in emails if e.endswith("@example.com")})
+        assert all(ip.startswith("192.0.2.") for ip in re.findall(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", t)), f.name
+        assert not re.search(r"<wp:meta_key><!\[CDATA\[(geo_|fb_|facebook_|post_to_facebook|_wpas_|_publicize_)", t), f.name
+        for kind in ("feedback", "googlesitekit_email"):
+            assert f"<wp:post_type><![CDATA[{kind}]]>" not in t, (f.name, kind)
+        assert "Comment text removed." in t or "<wp:comment>" not in t
+        for item in t.split("<item>")[1:]:   # unpublished items keep their status, never their words
+            status = re.search(r"<wp:status><!\[CDATA\[([^\]]*)", item).group(1)
+            kind = re.search(r"<wp:post_type><!\[CDATA\[([^\]]*)", item).group(1)
+            if status not in ("publish", "inherit") and kind not in ("attachment", "nav_menu_item"):
+                assert "Text removed." in item and "Unpublished item" in item, (f.name, status, kind)
+
+
+def test_real_exports_have_no_logo_or_icon_settings():
+    """#74: exports don't carry the site logo, site icon or header image settings, only the images."""
+    t = (REAL / "jetpack-export.xml").read_text(encoding="utf-8")
+    assert "_site_icon.png" in t and "cropped-" in t
+    assert not re.search(r"<wp:option|site_logo|custom_logo|header_image", t)
