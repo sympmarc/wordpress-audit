@@ -4,6 +4,22 @@
 
 Every task that reads or writes an audit spreadsheet (a new audit, a re-check, a progress report, fixing, recording fixes) follows this file.
 
+## Filling in findings.json
+
+Add the results of the other checks to `findings.json`, then fill in:
+
+- `tabs`: each row has `priority`, `item`, `link`, `problem`, `fix`, `evidence` and `kind`, and optional `owner`. Tab names: Accessibility, Unlinked pages, Broken links, Drafts and private, User accounts, Plugins, Store and media, Unused media, Security and server, Other checks.
+- `summary`: numbered steps in priority order, each with `priority`, `action`, `why`, `tab` (where the details are), and optional `kinds` (the kinds of row it covers), `owner` and `notes`. A step has the same priority as the most serious open rows it covers. Group related rows into one step; aim for 10 to 20. Usual order: confirm backup; security; privacy; money; server errors; legal pages; things visitors see broken; housekeeping. Move up whatever prompted the audit.
+- `kind` names the problem in a few words, the same on every row with that problem ("Images missing alt text"). Rows of one kind are scored once, however many pages it affects. The script sets kinds; give your own rows one too.
+- `priorities_reviewed`: true once you have reviewed the priorities (below); while it is false, the grades are marked provisional.
+- `area_status`: for each tab, Checked, Partly checked, Not checked, Not applicable or Handled by host (only the first two are graded). Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. An area that was not checked must not get an A.
+- **A check you could not do is not a row.** "Security scan: not checked" belongs in `coverage` with status Not checked, not as a High row.
+- `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable, Handled by host) and `note`.
+- Checks that passed go in `coverage` with a short note, never as rows on a problem tab.
+- `outside_review` (optional): true for someone else's site, reviewed from outside.
+- `site_notes` (optional): one or two short lines shown beside the grade, such as "Dormant: the grade says little about this site" or "Private site: priorities reflect harm now".
+- `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
+
 ## Naming and saving
 
 **File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:

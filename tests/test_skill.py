@@ -1600,3 +1600,18 @@ def test_real_exports_have_no_logo_or_icon_settings():
     t = (REAL / "jetpack-export.xml").read_text(encoding="utf-8")
     assert "_site_icon.png" in t and "cropped-" in t
     assert not re.search(r"<wp:option|site_logo|custom_logo|header_image", t)
+
+
+# --- 1.8.0 ---------------------------------------------------------------------------------
+
+def test_skill_size_report():
+    """#144: the size report lists every section, adds up, and fails at Copilot's limit."""
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("skill_size", pathlib.Path(__file__).parent.parent / "tools" / "skill_size.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    parts = mod.sections(text)
+    assert sum(n for _, n in parts) == len(text)
+    assert [h for h, _ in parts][1:] == [l[3:].strip() for l in text.splitlines() if l.startswith("## ")]
+    assert mod.main(["x", str(SKILL / "SKILL.md")]) == 0
+    assert len(text) < 18500, "Leave room: move text to references/ (run tools/skill_size.py)"

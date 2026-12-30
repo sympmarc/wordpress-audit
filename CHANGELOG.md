@@ -8,6 +8,8 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Room in the instructions** (#144): `tools/skill_size.py` reports SKILL.md's size by section, CI prints it, and the tests fail above 18,500 characters. The access table and the `findings.json` field list moved to `references/connections.md` and `references/spreadsheets.md`, taking SKILL.md from 19,493 to about 17,100 characters.
+
 - **Forms and form responses** (#95): every form on the site is listed (Jetpack shortcodes and blocks, forms in synced patterns, and other form plugins), with where it sends by domain only. Shortcode forms, which don't show in Jetpack's Forms list, are Low. Stored responses are counted by status, year (real or spam) and page: responses from a page with no form are Medium, responses over two years old and a recent spam spike are Low. No names, emails or message text are kept.
 
 ## 1.7.1 (2026-12-29)

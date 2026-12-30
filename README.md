@@ -210,3 +210,5 @@ The tests run the scripts against a small sample export in `tests/fixtures` (exa
 To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
 
 Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.
+
+`SKILL.md` must stay under 20,000 characters for Microsoft 365 Copilot Chat, and the tests fail above 18,500 to leave room. Run `python3 tools/skill_size.py` to see how much each section uses. Put new instructions in `references/` unless every run needs them.
