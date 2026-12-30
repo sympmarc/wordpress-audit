@@ -120,6 +120,7 @@ MISTYPED_SITES = {"twitter", "facebook", "youtube", "linkedin", "github", "insta
 CLOSED_SERVICES = ("plus.google.com", "picasaweb.google.com", "delicious.com", "del.icio.us", "stumbleupon.com",
                    "vine.co", "friendfeed.com", "posterous.com", "technorati.com", "orkut.com", "upcoming.yahoo.com",
                    "photobucket.com/albums", "geocities.com")
+BLOCK_RE = re.compile(r"<!--\s+wp:([a-z0-9][a-z0-9-]*)/([a-z0-9][a-z0-9-]*)")
 SITE_IMAGE = re.compile(r"(^|/)cropped-|_site_icon\.(png|jpe?g|webp|gif)$|(^|/)site[-_]?icon[-_.]", re.I)
 PLACEHOLDER = re.compile(r"\{\s*[\w .-]{0,30}(placeholder|insert|your[ _]|first[ _]name|company|title|name)[\w .-]{0,30}\}"
                          r"|\[\s*insert [^\]]{1,40}\]|\blorem ipsum\b|\byour (text|title|content|headline) here\b", re.I)
@@ -1184,6 +1185,19 @@ class Audit:
         return [{"shortcode": k, "pages": len(v), "examples": sorted(v)[:5]}
                 for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))]
 
+    def blocks(self):
+        """Block namespaces other than core in published content (#111), to compare with active plugins.
+        Synced patterns and reusable blocks (wp_block) count too; template parts don't come in exports."""
+        found = defaultdict(set)
+        names = defaultdict(set)
+        for it in list(self.content.values()) + [x for x in self.pub.values() if x["type"] == "wp_block"]:
+            for ns, name in BLOCK_RE.findall(it["content"]):
+                if ns != "core":
+                    found[ns].add(it["link"] or it["title"])
+                    names[ns].add(name)
+        return [{"namespace": k, "pages": len(v), "blocks": sorted(names[k])[:8], "examples": sorted(v)[:5]}
+                for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))]
+
     def coupons(self):
         for it in self.items.values():
             if it["type"] != "shop_coupon" or it["status"] != "publish":
@@ -1324,6 +1338,7 @@ def main():
             "pages_and_posts_with_http_links": len(audit.http_links),
             "http_links_by_page": audit.http_links,
             "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
+            "blocks_to_compare_with_active_plugins": audit.blocks(),
             "comments": comment_counts,
             "forms": list(form_pages.values()),
             "form_responses": response_counts,

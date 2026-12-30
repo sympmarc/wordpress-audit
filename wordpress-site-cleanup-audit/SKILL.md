@@ -104,7 +104,7 @@ python3 -I <skill folder>/scripts/analyze_export.py EXPORT.xml [MORE.xml ...] \
 
 ## 4. Checks
 
-Do only the areas in scope. **Read `references/checks.md` before running them**, starting with "Before the detailed checks" (is the site still needed; private and Coming Soon sites): it says what to look for in each area and how to rule out false results. Include the optional and other checks it lists (visits, themes, email delivery, comments, form responses, search, outside links, staff email, speed, domain, legal pages) where they apply.
+Do only the areas in scope. **Read `references/checks.md` before running them**, starting with "Before the detailed checks" (is the site still needed; private and Coming Soon sites): it says what to look for in each area and how to rule out false results. Include the optional and other checks it lists (visits, themes, stale plugins and leftovers with `plugin_checks.py`, email delivery, comments, form responses, search, outside links, staff email, speed, domain, legal pages) where they apply.
 
 If the site shows a human-verification check, do not complete it; ask the user to.
 

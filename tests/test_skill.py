@@ -1781,3 +1781,75 @@ def test_export_check_old_and_other_site(tmp_path):
     assert "WARNING: The export was made" in res
     run("analyze_export.py", FIXTURES / "sample-export.xml", "--out", out, "--expect-site", "example.org")
     assert not any("earlier audits are for" in w for w in json.loads(out.read_text())["warnings"])
+
+
+def test_plugin_checks(findings, tmp_path):
+    """#109-#116: stale plugins and themes, PHP upgrade leads, inactive verdicts, orphan blocks, leftovers."""
+    findings["facts"]["blocks_to_compare_with_active_plugins"] = [
+        {"namespace": "coblocks", "pages": 2, "blocks": ["accordion"], "examples": ["https://www.example.org/about/"]},
+        {"namespace": "jetpack", "pages": 1, "blocks": ["contact-form"], "examples": ["https://www.example.org/"]}]
+    findings["facts"]["shortcodes_to_compare_with_active_plugins"] = [
+        {"shortcode": "oldslider", "pages": 1, "examples": ["https://www.example.org/history/"]}]
+    plugins = {
+        "site": {"wp_version": "6.9", "php_version": "7.4", "php_target": "8.3", "php_upgrade": "scheduled"},
+        "plugins": [
+            {"name": "Gravity Forms", "slug": "gravityforms", "active": True, "version": "1.9.1.2",
+             "wporg": {"last_updated": "2016-05-01", "tested": "4.5"}},
+            {"name": "Jetpack", "slug": "jetpack", "active": True, "wporg": {"last_updated": "2026-12-01", "tested": "6.9"}},
+            {"name": "Closed thing", "slug": "closed-thing", "active": True,
+             "wporg": {"closed": True, "closed_reason": "Security Issue"}},
+            {"name": "Old Slider", "slug": "old-slider", "active": False, "shortcodes": ["oldslider"],
+             "wporg": {"last_updated": "2026-01-01", "tested": "6.8"}},
+            {"name": "Tidy", "slug": "tidy", "active": False, "wporg": {"last_updated": "2026-06-01", "tested": "6.9",
+                                                                        "requires_php": "8.1"}},
+            {"name": "Custom", "slug": "custom", "active": True, "wporg": None},
+            {"name": "Old theme", "slug": "oldtheme", "type": "theme", "active": True,
+             "wporg": {"last_updated": "2019-01-01", "tested": "5.2"}}],
+        "leftovers": {"site_health_autoload": "critical",
+                      "autoload_options": [{"name": "wpseo_x", "bytes": 40000, "plugin": "Yoast SEO"}],
+                      "dropins": [{"file": "object-cache.php", "plugin": "Old Cache"}],
+                      "cron": [{"hook": "oldcache_purge", "plugin": "Old Cache"}, {"hook": "x", "plugin": "Jetpack"}]}}
+    pj, fj = tmp_path / "plugins.json", tmp_path / "f.json"
+    pj.write_text(json.dumps(plugins))
+    fj.write_text(json.dumps(findings))
+    out = tmp_path / "out.json"
+    run("plugin_checks.py", pj, fj, "--out", out, "--today", "2026-12-30")
+    d = json.loads(out.read_text())
+    pl = {r["item"]: r for r in d["tabs"]["Plugins"]}
+    gf = pl["Gravity Forms (active plugin)"]
+    assert gf["priority"] == "Medium" and gf["kind"] == "Stale plugins" and "Fluent Forms" in gf["fix"]
+    assert pl["Closed thing (active plugin)"]["priority"] == "High"
+    assert pl["Old theme (active theme)"]["kind"] == "Stale themes" and "staging" in pl["Old theme (active theme)"]["fix"]
+    assert "Jetpack (active plugin)" not in pl
+    assert pl["Old Slider (inactive plugin)"]["kind"] == "Inactive plugins: check first"
+    assert pl["Tidy (inactive plugin)"]["kind"] in ("Inactive plugins: safe to delete", "Updates held back by the PHP version")
+    assert any(r["kind"] == "Inactive plugins: safe to delete" and r["item"].startswith("Tidy") for r in d["tabs"]["Plugins"])
+    assert any(r["kind"] == "Updates held back by the PHP version" for r in d["tabs"]["Plugins"])
+    php = [r for r in d["tabs"]["Other checks"] if r["kind"] == "To test before the PHP upgrade"]
+    assert {r["item"] for r in php} == {"Gravity Forms (plugin)", "Old theme (theme)"} and all(r["priority"] == "High" for r in php)
+    blocks = [r for r in d["tabs"]["Broken links"] if r["kind"] == "Blocks from removed plugins"]
+    assert [r["item"] for r in blocks] == ["coblocks/ blocks"]
+    left = [r for r in d["tabs"]["Plugins"] if r["kind"] in ("Leftovers from removed plugins", "Large autoloaded options")]
+    assert {r["item"] for r in left} == {"Autoloaded options", "Settings left by Yoast SEO", "object-cache.php",
+                                         "Scheduled jobs left by Old Cache"}
+    cov = {c["check"]: c["status"] for c in d["coverage"]}
+    assert cov["Stale plugins and themes"] == "Partly checked" and cov["Leftovers from removed plugins"] == "Checked"
+    # The rows build into a spreadsheet.
+    d.update(complete(d))
+    d["area_status"].pop("Plugins")
+    out.write_text(json.dumps(d))
+    run("build_workbook.py", out, tmp_path / "Example site cleanup audit 2026-12-30.xlsx")
+
+
+def test_plugin_replacements_list_is_current():
+    """#109: every row has a slug, at least one alternative and a date; warn when a row is over a year old."""
+    text = (SKILL / "references" / "plugin-replacements.md").read_text(encoding="utf-8")
+    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in text.splitlines()
+            if l.startswith("|") and not l.startswith("|---") and not l.startswith("| Slug")]
+    assert rows
+    for r in rows:
+        assert len(r) == 6 and r[0] and r[3] and re.match(r"\d{4}-\d{2}-\d{2}$", r[5]), r
+        from datetime import date as _d
+        if (_d.today() - _d.fromisoformat(r[5])).days > 365:
+            import warnings
+            warnings.warn(f"plugin-replacements.md: the {r[0]} row was last checked {r[5]}; check it again")

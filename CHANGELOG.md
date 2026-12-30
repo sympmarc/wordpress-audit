@@ -8,6 +8,8 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Plugin and theme cleanup** (#109, #110, #111, #112, #114, #115, #116): `plugin_checks.py` turns what the audit looked up into rows with consistent priorities: stale plugins and themes (closed on WordPress.org, two years without an update, not tested with recent WordPress, expired license), updates held back by the site's PHP, PHP upgrade leads (no release since the target PHP came out, or a stated maximum below it), a verdict for each inactive plugin (safe to delete, or check first, with what still uses it), blocks whose plugin isn't active, and settings, drop-ins and scheduled jobs left by removed plugins. `analyze_export.py` lists every non-core block namespace in published content. `references/plugin-replacements.md` is a maintained list of replacement leads, starting with old Gravity Forms copies; a test warns when a row is over a year old.
+
 - **Copilot test plan** (#143): `docs/copilot-test-plan.md` holds the Microsoft 365 Copilot Chat tests, with prompts, what counts as a pass, and a results table. The README points to it.
 
 - **Check the export first** (#140): `analyze_export.py` warns when the export is more than two weeks old, and, with `--expect-site`, when it's from a different site than the earlier audits. The instructions say to act on these and the missing-content warnings before building.
