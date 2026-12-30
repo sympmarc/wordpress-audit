@@ -1584,6 +1584,7 @@ def test_real_exports_hold_nothing_personal():
         emails = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", t))
         assert all(e.endswith("@example.com") for e in emails), (f.name, emails - {e for e in emails if e.endswith("@example.com")})
         assert all(ip.startswith("192.0.2.") for ip in re.findall(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", t)), f.name
+        assert not re.search(r"<wp:meta_key><!\[CDATA\[(geo_|fb_|facebook_|post_to_facebook|_wpas_|_publicize_)", t), f.name
         for kind in ("feedback", "googlesitekit_email"):
             assert f"<wp:post_type><![CDATA[{kind}]]>" not in t, (f.name, kind)
         assert "Comment text removed." in t or "<wp:comment>" not in t

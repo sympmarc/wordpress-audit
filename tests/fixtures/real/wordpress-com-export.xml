@@ -1739,22 +1739,6 @@ M.]]></content:encoded>
 		<category domain="post_tag" nicename="travel"><![CDATA[Travel]]></category>
 		<category domain="post_tag" nicename="turkey"><![CDATA[Turkey]]></category>
 		<category domain="category" nicename="uncategorized"><![CDATA[Uncategorized]]></category>
-						<wp:postmeta>
-		<wp:meta_key><![CDATA[geo_latitude]]></wp:meta_key>
-		<wp:meta_value><![CDATA[37.919169]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[geo_longitude]]></wp:meta_key>
-		<wp:meta_value><![CDATA[29.120018]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[geo_accuracy]]></wp:meta_key>
-		<wp:meta_value><![CDATA[5]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[geo_public]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[tagazine-media]]></wp:meta_key>
 		<wp:meta_value><![CDATA[a:7:{s:7:"primary";s:100:"http://mdapersonal.files.wordpress.com/2010/08/l_2592_1936_2326c6f9-15a9-48c4-a239-c18a9596e353.jpeg";s:6:"images";a:3:{s:100:"http://mdapersonal.files.wordpress.com/2010/08/l_2592_1936_b1fa9fb6-7d61-4e10-9e90-6e3a2e0e633e.jpeg";a:6:{s:8:"file_url";s:100:"http://mdapersonal.files.wordpress.com/2010/08/l_2592_1936_b1fa9fb6-7d61-4e10-9e90-6e3a2e0e633e.jpeg";s:5:"width";s:3:"640";s:6:"height";s:3:"479";s:4:"type";s:5:"image";s:4:"area";s:6:"306560";s:9:"file_path";s:0:"";}s:100:"http://mdapersonal.files.wordpress.com/2010/08/l_2592_1936_2326c6f9-15a9-48c4-a239-c18a9596e353.jpeg";a:6:{s:8:"file_url";s:100:"http://mdapersonal.files.wordpress.com/2010/08/l_2592_1936_2326c6f9-15a9-48c4-a239-c18a9596e353.jpeg";s:5:"width";s:3:"640";s:6:"height";s:3:"479";s:4:"type";s:5:"image";s:4:"area";s:6:"306560";s:9:"file_path";s:0:"";}s:98:"http://mdapersonal.files.wordpress.com/2010/08/l_640_480_c51bc48d-2c1d-43df-9405-a5fe8690344f.jpeg";a:6:{s:8:"file_url";s:98:"http://mdapersonal.files.wordpress.com/2010/08/l_640_480_c51bc48d-2c1d-43df-9405-a5fe8690344f.jpeg";s:5:"width";s:3:"640";s:6:"height";s:3:"480";s:4:"type";s:5:"image";s:4:"area";s:6:"307200";s:9:"file_path";s:0:"";}}s:6:"videos";a:0:{}s:11:"image_count";s:1:"3";s:6:"author";s:7:"6320981";s:7:"blog_id";s:7:"7007209";s:9:"mod_stamp";s:19:"2010-08-27 16:20:46";}]]></wp:meta_value>

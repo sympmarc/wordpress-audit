@@ -11,6 +11,7 @@ Personal data removed or replaced:
 - comments: author, email, URL, IP address and text (comment type and status kept)
 - form responses (feedback) and Site Kit emails: dropped entirely
 - unpublished items (drafts, private, pending, future): title and text replaced, status kept
+- settings with a location (geo_*) or social accounts (Facebook, Jetpack Social): dropped
 - any other email address or IPv4 address anywhere: replaced
 """
 import re
@@ -76,6 +77,15 @@ def few_comments(item, keep=2):
 if not keep_all:
     items = [few_comments(it) for it in items]
 doc = head + "".join(items) + tail
+
+# Settings that identify where someone was or their social accounts
+PERSONAL_META = r"geo_\w*|fb_\w*|facebook_\w*|post_to_facebook\w*|_wpas_\w*|_publicize_\w*"
+doc_items = []
+for it in items:
+    it = re.sub(rf"\s*<wp:postmeta>\s*<wp:meta_key><!\[CDATA\[(?:{PERSONAL_META})\]\]></wp:meta_key>.*?</wp:postmeta>", "", it, flags=re.S)
+    doc_items.append(it)
+items = doc_items
+
 
 # Unpublished items: keep the status (the checks need it), never the words
 def unpublished(item):

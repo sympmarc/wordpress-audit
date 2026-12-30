@@ -8466,10 +8466,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_dont_email_post_to_subs]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
@@ -8529,10 +8525,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_dont_email_post_to_subs]]></wp:meta_key>
@@ -8839,14 +8831,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 		<wp:meta_value><![CDATA[default]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_author_post_id]]></wp:meta_key>
-		<wp:meta_value><![CDATA[4343210495346]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_related_posts_cache]]></wp:meta_key>
 		<wp:meta_value><![CDATA[a:1:{s:32:"bfc62710165ed7b51223b165689d40a3";a:2:{s:7:"expires";i:1661689041;s:7:"payload";a:6:{i:0;a:1:{s:2:"id";i:16340;}i:1;a:1:{s:2:"id";i:17127;}i:2;a:1:{s:2:"id";i:10123;}i:3;a:1:{s:2:"id";i:14965;}i:4;a:1:{s:2:"id";i:23184;}i:5;a:1:{s:2:"id";i:10808;}}}}]]></wp:meta_value>
 		</wp:postmeta>
@@ -8881,14 +8865,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_wp_page_template]]></wp:meta_key>
 		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[facebook_status_messages]]></wp:meta_key>
-		<wp:meta_value><![CDATA[a:1:{i:0;a:2:{s:7:"message";s:155:"Failed posting to your Facebook Timeline. Error: {&quot;message&quot;:&quot;Could not retrieve data from URL.&quot;,&quot;type&quot;:&quot;Exception&quot;}";s:5:"error";b:1;}}]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_related_posts_cache]]></wp:meta_key>
@@ -8952,10 +8928,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_dont_email_post_to_subs]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
@@ -9015,10 +8987,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[http://sympmarc.com]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_dont_email_post_to_subs]]></wp:meta_key>
@@ -9081,10 +9049,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[http://www.sympraxisconsulting.com]]></wp:meta_value>
 		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							</item>
 					<item>
 		<title><![CDATA[SharePoint Community Partners]]></title>
@@ -9141,10 +9105,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_wp_old_date]]></wp:meta_key>
@@ -9211,10 +9171,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[http://sympmarc.com/series-toc/]]></wp:meta_value>
 		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							</item>
 					<item>
 		<title><![CDATA[SPServices Stories]]></title>
@@ -9271,10 +9227,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[http://sympmarc.com/series/spservices-stories/]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_wp_old_date]]></wp:meta_key>
@@ -9342,10 +9294,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 		<wp:meta_value><![CDATA[http://sympmarc.com/series/unlocking-the-mysteries-of-data-view-web-part-xsl-tags/]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_wp_old_date]]></wp:meta_key>
 		<wp:meta_value><![CDATA[2021-08-19]]></wp:meta_value>
 		</wp:postmeta>
@@ -9409,10 +9357,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_dont_email_post_to_subs]]></wp:meta_key>
@@ -9510,10 +9454,6 @@ In this class, we’ll demystify some of these basic SharePoint capabilities to 
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_menu_item_url]]></wp:meta_key>
 		<wp:meta_value><![CDATA[http://sympraxisconsulting.com]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_publicize_pending]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							</item>
 					<item>
@@ -10015,14 +9955,6 @@ Waltham, MA</td>
 		<wp:meta_value><![CDATA[default]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_social_plugin_settings_box_like]]></wp:meta_key>
-		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_social_plugin_settings_box_recommendations_bar]]></wp:meta_key>
-		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_dont_email_post_to_subs]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
@@ -10059,30 +9991,6 @@ Waltham, MA</td>
 		<wp:meta_key><![CDATA[_edit_last]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_social_plugin_settings_box_like]]></wp:meta_key>
-		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_social_plugin_settings_box_recommendations_bar]]></wp:meta_key>
-		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_pages]]></wp:meta_key>
-		<wp:meta_value><![CDATA[a:0:{}]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_pages_message]]></wp:meta_key>
-		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_friends]]></wp:meta_key>
-		<wp:meta_value><![CDATA[a:0:{}]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_friends_message]]></wp:meta_key>
-		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
 							</item>
 					<item>
 		<title><![CDATA[Unpublished item 16012]]></title>
@@ -10108,33 +10016,9 @@ Waltham, MA</td>
 		<wp:post_password><![CDATA[]]></wp:post_password>
 		<wp:is_sticky>0</wp:is_sticky>
 										<category domain="category" nicename="sharepoint"><![CDATA[SharePoint]]></category>
-						<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_social_plugin_settings_box_like]]></wp:meta_key>
-		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_edit_last]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_social_plugin_settings_box_recommendations_bar]]></wp:meta_key>
-		<wp:meta_value><![CDATA[default]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_pages]]></wp:meta_key>
-		<wp:meta_value><![CDATA[a:0:{}]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_pages_message]]></wp:meta_key>
-		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_friends]]></wp:meta_key>
-		<wp:meta_value><![CDATA[a:0:{}]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[fb_mentioned_friends_message]]></wp:meta_key>
-		<wp:meta_value><![CDATA[]]></wp:meta_value>
 		</wp:postmeta>
 							</item>
 					<item>
@@ -10333,14 +10217,6 @@ Waltham, MA</td>
 		<wp:meta_value><![CDATA[default]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[post_to_facebook_timeline]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_mobile_page_template]]></wp:meta_key>
 		<wp:meta_value><![CDATA[Default Template]]></wp:meta_value>
 		</wp:postmeta>
@@ -10404,10 +10280,6 @@ Waltham, MA</td>
 		<wp:post_type><![CDATA[page]]></wp:post_type>
 		<wp:post_password><![CDATA[]]></wp:post_password>
 		<wp:is_sticky>0</wp:is_sticky>
-														<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_related_posts_cache]]></wp:meta_key>
 		<wp:meta_value><![CDATA[a:1:{s:32:"bfc62710165ed7b51223b165689d40a3";a:2:{s:7:"expires";i:1661689041;s:7:"payload";a:6:{i:0;a:1:{s:2:"id";i:39167;}i:1;a:1:{s:2:"id";i:14965;}i:2;a:1:{s:2:"id";i:10123;}i:3;a:1:{s:2:"id";i:10808;}i:4;a:1:{s:2:"id";i:17127;}i:5;a:1:{s:2:"id";i:16327;}}}}]]></wp:meta_value>
@@ -10631,10 +10503,6 @@ Waltham, MA</td>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_spost_short_title]]></wp:meta_key>
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[post_to_facebook_timeline]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_edit_last]]></wp:meta_key>
@@ -11085,14 +10953,6 @@ document.location =
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_skip_2063464]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_skip_2063473]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_jetpack_related_posts_cache]]></wp:meta_key>
 		<wp:meta_value><![CDATA[a:1:{s:32:"8f6677c9d6b0f903e98ad32ec61f8deb";a:2:{s:7:"expires";i:1663212873;s:7:"payload";a:3:{i:0;a:1:{s:2:"id";i:10433;}i:1;a:1:{s:2:"id";i:9896;}i:2;a:1:{s:2:"id";i:10729;}}}}]]></wp:meta_value>
 		</wp:postmeta>
@@ -11345,14 +11205,6 @@ So, to compare your event date to today's date, it's a quick test:
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_syntaxhighlighter_encoded]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_skip_2063473]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_skip_7039375]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:comment>
@@ -11671,19 +11523,11 @@ return ret;
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[post_to_facebook_timeline]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_spost_short_title]]></wp:meta_key>
 		<wp:meta_value><![CDATA[]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_syntaxhighlighter_encoded]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
@@ -11852,10 +11696,6 @@ return ret;
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[71264]]></wp:meta_value>
 		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:comment>
 			<wp:comment_id>204148</wp:comment_id>
 			<wp:comment_author><![CDATA[Commenter 17]]></wp:comment_author>
@@ -11997,10 +11837,6 @@ return ret;
 		<category domain="post_tag" nicename="security"><![CDATA[security]]></category>
 		<category domain="post_tag" nicename="onedrive"><![CDATA[OneDrive]]></category>
 		<category domain="post_tag" nicename="sharing-links"><![CDATA[sharing links]]></category>
-						<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[80627]]></wp:meta_value>
@@ -12254,10 +12090,6 @@ return ret;
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[80922]]></wp:meta_value>
 		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:comment>
 			<wp:comment_id>205060</wp:comment_id>
 			<wp:comment_author><![CDATA[Commenter 19]]></wp:comment_author>
@@ -12505,10 +12337,6 @@ return ret;
 		<category domain="post_tag" nicename="portability"><![CDATA[portability]]></category>
 		<category domain="post_tag" nicename="microsoft-365-copilot"><![CDATA[Microsoft 365 Copilot]]></category>
 		<category domain="series" nicename="the-ai-knowledge-portability-problem"><![CDATA[The AI Knowledge Portability Problem]]></category>
-						<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_series_part_61133625]]></wp:meta_key>
 		<wp:meta_value><![CDATA[2]]></wp:meta_value>
@@ -12750,10 +12578,6 @@ return ret;
 		<category domain="post_tag" nicename="portability"><![CDATA[portability]]></category>
 		<category domain="post_tag" nicename="microsoft-365-copilot"><![CDATA[Microsoft 365 Copilot]]></category>
 		<category domain="series" nicename="the-ai-knowledge-portability-problem"><![CDATA[The AI Knowledge Portability Problem]]></category>
-						<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_series_part_61133625]]></wp:meta_key>
 		<wp:meta_value><![CDATA[3]]></wp:meta_value>
@@ -13145,10 +12969,6 @@ return ret;
 		<wp:meta_value><![CDATA[80978]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_series_part_61133625]]></wp:meta_key>
 		<wp:meta_value><![CDATA[5]]></wp:meta_value>
 		</wp:postmeta>
@@ -13500,10 +13320,6 @@ return ret;
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[80974]]></wp:meta_value>
 		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							</item>
 					<item>
 		<title><![CDATA[The Journey Was Part of the Trip - Part 1: No Destination in Mind]]></title>
@@ -13699,10 +13515,6 @@ First trip to Japan. We’d like to see great things. What’s a common itinerar
 						<wp:postmeta>
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[81050]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_series_part_61133633]]></wp:meta_key>
@@ -13976,10 +13788,6 @@ First trip to Japan. We’d like to see great things. What’s a common itinerar
 		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[81467]]></wp:meta_value>
 		</wp:postmeta>
@@ -14205,10 +14013,6 @@ First trip to Japan. We’d like to see great things. What’s a common itinerar
 						<wp:postmeta>
 		<wp:meta_key><![CDATA[_series_part_61133633]]></wp:meta_key>
 		<wp:meta_value><![CDATA[2]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
@@ -14541,10 +14345,6 @@ Set-PnPPropertyBagValue -Key "LastModifiedSFs_&lt;id&gt;"  -Value "01/01/2000 00
 		<category domain="post_tag" nicename="sharepoint-online"><![CDATA[SharePoint Online]]></category>
 		<category domain="post_tag" nicename="document-sets"><![CDATA[Document Sets]]></category>
 		<category domain="post_tag" nicename="content-type-hub"><![CDATA[Content Type Hub]]></category>
-						<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
-		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
 		<wp:meta_value><![CDATA[81435]]></wp:meta_value>
@@ -14738,10 +14538,6 @@ Set-PnPPropertyBagValue -Key "LastModifiedSFs_&lt;id&gt;"  -Value "01/01/2000 00
 						<wp:postmeta>
 		<wp:meta_key><![CDATA[_series_part_61133634]]></wp:meta_key>
 		<wp:meta_value><![CDATA[2]]></wp:meta_value>
-		</wp:postmeta>
-							<wp:postmeta>
-		<wp:meta_key><![CDATA[_wpas_done_all]]></wp:meta_key>
-		<wp:meta_value><![CDATA[1]]></wp:meta_value>
 		</wp:postmeta>
 							<wp:postmeta>
 		<wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key>
