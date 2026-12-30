@@ -1232,6 +1232,8 @@ def main():
     ap.add_argument("exports", nargs="+")
     ap.add_argument("--out", required=True)
     ap.add_argument("--site")
+    ap.add_argument("--expect-site", default="",
+                    help="the site the earlier audits are for: warn if the export is from another one (#140)")
     ap.add_argument("--alias", action="append", default=[])
     ap.add_argument("--live-links")
     ap.add_argument("--include-store", action="store_true")
@@ -1283,6 +1285,24 @@ def main():
             problems.append(f"No {label} in this export; related results are incomplete.")
     if types["attachment"] and not (types["page"] and types["post"]):
         problems.append("Media was compared with partial content, so 'possibly unused' is overstated.")
+    # Is the export fit to build on? (#140) Old exports miss recent changes; another site's export misleads.
+    from email.utils import parsedate_to_datetime
+    for d in dates:
+        try:
+            made = parsedate_to_datetime(d).date()
+        except (TypeError, ValueError):
+            continue
+        age = (today - made).days
+        if age > 14:
+            problems.append(f"The export was made {age} days ago ({made}): recent changes and fixes won't show. "
+                            "Ask for a fresh one before building the audit.")
+            break
+    if a.expect_site:
+        want = re.sub(r"^(https?://)?(www\.)?", "", a.expect_site.lower()).strip("/")
+        have = re.sub(r"^(https?://)?(www\.)?", "", (audit.base or "").lower()).strip("/")
+        if want and have and want != have:
+            problems.append(f"The export is from {audit.base}, but the earlier audits are for {a.expect_site}. "
+                            "Check it's the right site (not staging or another site) before going on.")
 
     rank = {"High": 0, "Medium": 1, "Low": 2, "Info": 3}
     for rows in audit.tabs.values():

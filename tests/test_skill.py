@@ -1766,3 +1766,18 @@ def test_logo_and_icon_crops_are_info(name, crops, tmp_path):
     assert len(info) == crops and all(r["priority"] == "Info" for r in info)
     assert all(re.search(r"cropped-|_site_icon", r["item"]) for r in info)
     assert not any(re.search(r"cropped-|_site_icon", r["item"]) for r in rows if r["priority"] != "Info")
+
+
+def test_export_check_old_and_other_site(tmp_path):
+    """#140: an old export, or one from another site, is flagged before the audit is built on it."""
+    old = tmp_path / "old.xml"
+    old.write_text((FIXTURES / "sample-export.xml").read_text().replace(
+        "<pubDate>Thu, 17 Dec 2026 00:00:00 +0000</pubDate>", "<pubDate>Mon, 02 Mar 2026 00:00:00 +0000</pubDate>", 1))
+    out = tmp_path / "f.json"
+    res = run("analyze_export.py", old, "--out", out, "--expect-site", "https://www.another.example.com").stdout
+    warns = json.loads(out.read_text())["warnings"]
+    assert any("days ago (2026-03-02)" in w for w in warns)
+    assert any("earlier audits are for https://www.another.example.com" in w for w in warns)
+    assert "WARNING: The export was made" in res
+    run("analyze_export.py", FIXTURES / "sample-export.xml", "--out", out, "--expect-site", "example.org")
+    assert not any("earlier audits are for" in w for w in json.loads(out.read_text())["warnings"])

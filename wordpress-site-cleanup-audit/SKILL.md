@@ -95,10 +95,12 @@ Only once section 1 is answered. Needed for unlinked pages, broken links, drafts
 
 ```
 python3 -I <skill folder>/scripts/analyze_export.py EXPORT.xml [MORE.xml ...] \
-  --live-links links.txt --out findings.json
+  --live-links links.txt --out findings.json [--expect-site SITE]
 ```
 
-3. Read the printed warnings first: they say when results are incomplete. Options (store data, other hostnames, classic themes, media the settings use) and what `findings.json` holds are in "Running the export script" in `references/checks.md`. Its rows are **leads, not conclusions**: verify them, then edit the file before building the spreadsheet. If the script cannot run, do the same checks by hand and say so.
+   With earlier audits, pass their site as `--expect-site`.
+
+3. Read the printed warnings first: they say when results are incomplete, the export is old, or it's from another site; ask for a fresh or complete export before building on it. Options (store data, other hostnames, classic themes, media the settings use) and what `findings.json` holds are in "Running the export script" in `references/checks.md`. Its rows are **leads, not conclusions**: verify them, then edit the file before building the spreadsheet. If the script cannot run, do the same checks by hand and say so.
 
 ## 4. Checks
 

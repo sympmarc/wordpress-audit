@@ -42,7 +42,8 @@ Options for `analyze_export.py`:
 - `--alias old.example.org`: the site had another hostname. WordPress.com upload addresses (`<site>.files.wordpress.com`) are handled without it.
 - `--site https://…`: the export's address is wrong.
 - `--classic-theme`: a classic (non-block) theme, whose menus aren't in the content.
-- `--used-media 84,86`: media IDs the site's settings use, such as the site logo, site icon and header image. Read them from the connection's site settings where you can; an export doesn't include them.
+- `--used-media 84,86`: media IDs the site's settings use, such as the site logo, site icon and header image. Read them from the connection's site settings where you can; an export doesn't include them. Without them, images named the way WordPress names logo, icon and header crops (`cropped-…`, `…_site_icon.png`) are Info rows, not "possibly unused".
+- `--expect-site example.org`: the site the earlier audits are for. It warns if the export is from another site, as it does when the export is more than two weeks old or lacks pages, posts, media or menus. Act on those warnings before building: ask for a fresh or complete export, or go on and mark the affected checks "Partly checked", saying why.
 
 `findings.json` has rows for each tab, plus `facts` (counts, shortcodes, order totals) to use in later checks.
 
