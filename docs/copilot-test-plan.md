@@ -10,8 +10,9 @@ Copilot Chat runs the skill differently from Claude: no network, no package inst
 4. Put in it:
    - `tests/fixtures/sample-export.xml` (example.org, no real data);
    - a **copy** of a real audit spreadsheet you're allowed to use for testing;
-   - an `Earlier audits` subfolder holding an older copy of that spreadsheet, with one extra row ticked in it that the newer copy lacks.
-5. Start a new chat for each test, so each one starts clean.
+   - an `Earlier audits` subfolder holding a copy of an older audit of the same site.
+5. **Make a tick for test 4 to find.** Open the older copy in `Earlier audits` in Excel, pick a row that is open (☐) in both files (on Broken links, say), change it to ☑, put a date in Date fixed, and save. Without this, test 4 has nothing to merge.
+6. Start a new chat for each test, so each one starts clean.
 
 ## Tests
 
