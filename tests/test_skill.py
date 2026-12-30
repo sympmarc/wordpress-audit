@@ -1869,3 +1869,14 @@ def test_merge_ticks_reworded_step(findings, tmp_path):
     run("merge_ticks.py", "check", new, old, "--out", changes)
     c = json.loads(changes.read_text())["changes"]
     assert len(c) == 1 and c[0]["tab"] == "Summary" and c[0]["row"] and "similar wording" in c[0]["ask"]
+
+
+def test_set_aside_by_name_when_folders_are_lost(findings, tmp_path):
+    """Copilot Chat flattens folders when it copies files in: --set-aside names the Earlier audits files instead."""
+    old, new = _two_audits(findings, tmp_path)
+    _tick(old, "Store and media", "FREE100")
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, old, "--out", changes, "--set-aside", old.name)
+    assert json.loads(changes.read_text())["changes"][0]["set_aside"]
+    out = run("find_audits.py", tmp_path, "--set-aside", old.name).stdout
+    assert "Skipped 1 file(s) in an 'Earlier audits' folder" in out and old.name not in out.split("Skipped")[0]

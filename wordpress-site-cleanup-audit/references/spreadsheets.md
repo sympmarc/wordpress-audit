@@ -69,6 +69,8 @@ A shared audit can keep being ticked after a newer one exists: people keep using
 python3 -I <skill folder>/scripts/merge_ticks.py check NEWEST.xlsx FOLDER [FOLDER ...] --out changes.json
 ```
 
+If bringing the files into your working space lost their folders (Microsoft 365 Copilot Chat copies them into one flat folder), add `--set-aside` with the name of each file that was in `Earlier audits`, here and for `find_audits.py`; check the owner's folder listing for which ones they were. Never say a file was outside `Earlier audits` because the copies sit side by side.
+
 It reads only. For each older file it says whether it was skipped (not saved since the last check: every `.xlsx` records when it was saved, and the newest audit remembers each older file's saved time on a hidden tab), checked with nothing new, or has changes: rows ticked done, fixed dates, owners and notes that the newest lacks. Rows are matched by what they say, not their row number, so an older file with the same number of ticks on different rows is still caught.
 
 - Say in a line which older files were checked, skipped or had changes.

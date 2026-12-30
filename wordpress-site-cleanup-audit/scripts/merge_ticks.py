@@ -15,7 +15,8 @@ but missing from the newest. Every .xlsx records when it was last saved (docProp
 the newest audit keeps a hidden "Older files checked" tab with each older file's saved
 time at its last check: a file saved no later than that is skipped. Files in an
 "Earlier audits" folder (set aside by Start fresh) are compared too, but their changes
-are marked "set_aside": ask before merging those. A row ticked in an older file that the
+are marked "set_aside": ask before merging those. Where copying files in lost their folders
+(Microsoft 365 Copilot Chat does this), name those files with --set-aside. A row ticked in an older file that the
 newest audit found again is marked "ask" (the problem may be back). Reads only.
 
 apply: writes OUT.xlsx, a copy of NEWEST with the changes in changes.json applied (remove
@@ -220,7 +221,8 @@ def check(a):
         if not info["date"] or site_key(info) != site_key(me):
             continue  # not an audit, or another site's: never mention it
         name, saved = os.path.basename(p), saved_time(p)
-        set_aside = "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]
+        set_aside = ("earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]
+                     or name in set(a.set_aside or []) or os.path.abspath(p) in {os.path.abspath(x) for x in a.set_aside or []})
         entry = {"file": name, "path": p, "date": info["date"], "saved": saved, "set_aside": set_aside}
         if saved and record.get(name) and saved <= record[name]:
             entry["status"] = "skipped: not saved since the last check"
@@ -308,6 +310,8 @@ def main():
     c.add_argument("newest")
     c.add_argument("files", nargs="+")
     c.add_argument("--out", required=True)
+    c.add_argument("--set-aside", nargs="*", default=[], metavar="FILE",
+                   help="files that were in an Earlier audits folder, when copying them in lost their folders")
     p = sub.add_parser("apply")
     p.add_argument("newest")
     p.add_argument("changes")

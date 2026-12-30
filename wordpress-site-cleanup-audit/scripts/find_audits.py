@@ -155,12 +155,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--set-aside", nargs="*", default=[], metavar="FILE",
+                    help="files that were in an Earlier audits folder, when copying them in lost their folders")
     a = ap.parse_args()
     given, problems = expand(a.files)
     if not given:
         sys.exit("No spreadsheets to compare:\n- " + "\n- ".join(problems))
     # Spreadsheets set aside by Start fresh live in an "Earlier audits" folder: never work from them.
-    set_aside = [p for p in given if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
+    named = {os.path.basename(x) for x in a.set_aside} | {os.path.abspath(x) for x in a.set_aside}
+    set_aside = [p for p in given if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]
+                 or os.path.basename(p) in named or os.path.abspath(p) in named]
     files = [p for p in given if p not in set_aside]
     if set_aside and not files:
         sys.exit("Every file given is in an 'Earlier audits' folder, set aside by Start fresh. Give the current audit.")
