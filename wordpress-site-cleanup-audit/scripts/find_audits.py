@@ -34,7 +34,7 @@ NAME = re.compile(r"^.+ site cleanup audit \d{4}-\d{2}-\d{2}( [\w -]+)?\.xlsx$")
 def describe(path):
     name = os.path.basename(path)
     info = {"file": path, "name": name, "site": "", "date": "", "layout": "not an audit",
-            "steps_done": None, "steps": None, "ticked": 0, "version": "", "name_ok": bool(NAME.match(name)),
+            "steps_done": None, "steps": None, "ticked": 0, "archived": 0, "version": "", "name_ok": bool(NAME.match(name)),
             "name_problem": ""}
     if re.search(r"\.xlsx\.xlsx$", name, re.I):
         info["name_problem"] = "the extension appears twice (.xlsx.xlsx)"
@@ -69,6 +69,9 @@ def describe(path):
         if t in wb.sheetnames:
             ws = wb[t]
             info["ticked"] += sum(1 for r in range(HEADER + 1, ws.max_row + 1) if ws.cell(r, 1).value == DONE)
+    if "Archive" in wb.sheetnames:  # resolved at a re-check: they count as done
+        ws = wb["Archive"]
+        info["archived"] = sum(1 for r in range(HEADER + 1, ws.max_row + 1) if ws.cell(r, 3).value)
     return info
 
 
@@ -137,9 +140,9 @@ def warnings(found):
             if other["date"] == newest["date"]:
                 out.append(f"'{newest['name']}' and '{other['name']}' record the same date; check which one "
                            "has the latest ticks before using either.")
-            elif other["ticked"] > newest["ticked"] or (other["steps_done"] or 0) > (newest["steps_done"] or 0):
+            elif other["ticked"] + other["archived"] > newest["ticked"] + newest["archived"] or (other["steps_done"] or 0) > (newest["steps_done"] or 0):
                 out.append(f"'{other['name']}' is older but has more ticks than '{newest['name']}'; fixes may have "
-                           "been recorded in the wrong file. Compare them before going on.")
+                           "been recorded in the wrong file. Run merge_ticks.py check before going on.")
     for f in found:
         if f["layout"] == INCOMPLETE:
             out.append(f"'{f['name']}' is not a complete audit; don't work from it. Suggest deleting it.")
@@ -152,12 +155,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--set-aside", nargs="*", default=[], metavar="FILE",
+                    help="files that were in an Earlier audits folder, when copying them in lost their folders")
     a = ap.parse_args()
     given, problems = expand(a.files)
     if not given:
         sys.exit("No spreadsheets to compare:\n- " + "\n- ".join(problems))
     # Spreadsheets set aside by Start fresh live in an "Earlier audits" folder: never work from them.
-    set_aside = [p for p in given if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]]
+    named = {os.path.basename(x) for x in a.set_aside} | {os.path.abspath(x) for x in a.set_aside}
+    set_aside = [p for p in given if "earlier audits" in os.path.normpath(p).lower().split(os.sep)[:-1]
+                 or os.path.basename(p) in named or os.path.abspath(p) in named]
     files = [p for p in given if p not in set_aside]
     if set_aside and not files:
         sys.exit("Every file given is in an 'Earlier audits' folder, set aside by Start fresh. Give the current audit.")
@@ -176,6 +183,7 @@ def main():
     for f in found:
         steps = f"{f['steps_done']} of {f['steps']} steps" if f["steps"] is not None else "no Summary"
         print(f"{f['date'] or '----------'}  {f['site'] or '?'}  [{f['layout']}]  {steps}, {f['ticked']} rows ticked"
+              f"{', ' + str(f['archived']) + ' archived' if f['archived'] else ''}"
               f"{', v' + f['version'] if f['version'] else ''}  {f['name']}")
     if len(latest) == 1:
         f = next(iter(latest.values()))

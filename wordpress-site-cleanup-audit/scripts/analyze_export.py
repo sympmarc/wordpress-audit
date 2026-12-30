@@ -120,6 +120,8 @@ MISTYPED_SITES = {"twitter", "facebook", "youtube", "linkedin", "github", "insta
 CLOSED_SERVICES = ("plus.google.com", "picasaweb.google.com", "delicious.com", "del.icio.us", "stumbleupon.com",
                    "vine.co", "friendfeed.com", "posterous.com", "technorati.com", "orkut.com", "upcoming.yahoo.com",
                    "photobucket.com/albums", "geocities.com")
+BLOCK_RE = re.compile(r"<!--\s+wp:([a-z0-9][a-z0-9-]*)/([a-z0-9][a-z0-9-]*)")
+SITE_IMAGE = re.compile(r"(^|/)cropped-|_site_icon\.(png|jpe?g|webp|gif)$|(^|/)site[-_]?icon[-_.]", re.I)
 PLACEHOLDER = re.compile(r"\{\s*[\w .-]{0,30}(placeholder|insert|your[ _]|first[ _]name|company|title|name)[\w .-]{0,30}\}"
                          r"|\[\s*insert [^\]]{1,40}\]|\blorem ipsum\b|\byour (text|title|content|headline) here\b", re.I)
 SALE = re.compile(r"\b(black friday|cyber monday|holiday sale|christmas sale|summer sale|spring sale|prime day|"
@@ -961,6 +963,17 @@ class Audit:
 
     def unused_rows(self, unused):
         """One row per file, or, on a big site, one row per upload folder with the full list kept for a CSV."""
+        # Exports leave out the logo, site icon and header image settings, but WordPress names those images
+        # predictably (#137): say so, as Info, and keep them out of the folder groups so they stay visible.
+        crops = [it for it in unused if SITE_IMAGE.search(short(it["file"]))]
+        for it in crops:
+            self.add("Unused media", "Info", short(it["file"]), self.edit(it),
+                     "Probably the site logo, site icon or header image: WordPress names those crops this way, "
+                     "and exports don't include those settings.",
+                     "Check the site's logo, icon and header settings before deleting it.",
+                     f"Uploaded {it['date'][:10]}; no use found in content, galleries or featured images.",
+                     "Probably the logo, icon or header image")
+        unused = [it for it in unused if it not in crops]
         if len(unused) <= 100:
             for it in unused:
                 self.add("Unused media", "Low", short(it["file"]), self.edit(it), "Possibly unused.",
@@ -1172,6 +1185,19 @@ class Audit:
         return [{"shortcode": k, "pages": len(v), "examples": sorted(v)[:5]}
                 for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))]
 
+    def blocks(self):
+        """Block namespaces other than core in published content (#111), to compare with active plugins.
+        Synced patterns and reusable blocks (wp_block) count too; template parts don't come in exports."""
+        found = defaultdict(set)
+        names = defaultdict(set)
+        for it in list(self.content.values()) + [x for x in self.pub.values() if x["type"] == "wp_block"]:
+            for ns, name in BLOCK_RE.findall(it["content"]):
+                if ns != "core":
+                    found[ns].add(it["link"] or it["title"])
+                    names[ns].add(name)
+        return [{"namespace": k, "pages": len(v), "blocks": sorted(names[k])[:8], "examples": sorted(v)[:5]}
+                for k, v in sorted(found.items(), key=lambda kv: -len(kv[1]))]
+
     def coupons(self):
         for it in self.items.values():
             if it["type"] != "shop_coupon" or it["status"] != "publish":
@@ -1220,6 +1246,8 @@ def main():
     ap.add_argument("exports", nargs="+")
     ap.add_argument("--out", required=True)
     ap.add_argument("--site")
+    ap.add_argument("--expect-site", default="",
+                    help="the site the earlier audits are for: warn if the export is from another one (#140)")
     ap.add_argument("--alias", action="append", default=[])
     ap.add_argument("--live-links")
     ap.add_argument("--include-store", action="store_true")
@@ -1271,6 +1299,24 @@ def main():
             problems.append(f"No {label} in this export; related results are incomplete.")
     if types["attachment"] and not (types["page"] and types["post"]):
         problems.append("Media was compared with partial content, so 'possibly unused' is overstated.")
+    # Is the export fit to build on? (#140) Old exports miss recent changes; another site's export misleads.
+    from email.utils import parsedate_to_datetime
+    for d in dates:
+        try:
+            made = parsedate_to_datetime(d).date()
+        except (TypeError, ValueError):
+            continue
+        age = (today - made).days
+        if age > 14:
+            problems.append(f"The export was made {age} days ago ({made}): recent changes and fixes won't show. "
+                            "Ask for a fresh one before building the audit.")
+            break
+    if a.expect_site:
+        want = re.sub(r"^(https?://)?(www\.)?", "", a.expect_site.lower()).strip("/")
+        have = re.sub(r"^(https?://)?(www\.)?", "", (audit.base or "").lower()).strip("/")
+        if want and have and want != have:
+            problems.append(f"The export is from {audit.base}, but the earlier audits are for {a.expect_site}. "
+                            "Check it's the right site (not staging or another site) before going on.")
 
     rank = {"High": 0, "Medium": 1, "Low": 2, "Info": 3}
     for rows in audit.tabs.values():
@@ -1292,6 +1338,7 @@ def main():
             "pages_and_posts_with_http_links": len(audit.http_links),
             "http_links_by_page": audit.http_links,
             "shortcodes_to_compare_with_active_plugins": audit.shortcodes(),
+            "blocks_to_compare_with_active_plugins": audit.blocks(),
             "comments": comment_counts,
             "forms": list(form_pages.values()),
             "form_responses": response_counts,

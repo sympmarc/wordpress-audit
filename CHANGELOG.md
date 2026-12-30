@@ -6,7 +6,26 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
-## Unreleased
+## 1.8.0 (2026-12-30)
+
+**Re-running audits:** not needed sooner. The next monthly re-check picks up the new checks. Before it, check older shared copies for ticks (`merge_ticks.py`), especially where an audit spreadsheet was sent to other people.
+
+- **Plugin and theme cleanup** (#109, #110, #111, #112, #114, #115, #116): `plugin_checks.py` turns what the audit looked up into rows with consistent priorities: stale plugins and themes (closed on WordPress.org, two years without an update, not tested with recent WordPress, expired license), updates held back by the site's PHP, PHP upgrade leads (no release since the target PHP came out, or a stated maximum below it), a verdict for each inactive plugin (safe to delete, or check first, with what still uses it), blocks whose plugin isn't active, and settings, drop-ins and scheduled jobs left by removed plugins. `analyze_export.py` lists every non-core block namespace in published content. `references/plugin-replacements.md` is a maintained list of replacement leads, starting with old Gravity Forms copies; a test warns when a row is over a year old.
+
+- **Copilot test plan** (#143): `docs/copilot-test-plan.md` holds the Microsoft 365 Copilot Chat tests, with prompts, what counts as a pass, and a results table. The README points to it.
+
+- **Check the export first** (#140): `analyze_export.py` warns when the export is more than two weeks old, and, with `--expect-site`, when it's from a different site than the earlier audits. The instructions say to act on these and the missing-content warnings before building.
+
+- **Pasting a fix by hand** (#136): `references/fixing.md` says how to reach the code view in both editors, to save a copy of the post first, to give the exact find-and-replace (or the whole post as a file when it has code samples), and to read the post back and compare it afterwards.
+
+- **Logo, icon and header images** (#137): unused-looking files named the way WordPress names those crops (`cropped-…`, `…_site_icon.png`) are Info rows that say to check the site's settings before deleting, since exports don't include them. They stay out of the grouped folder rows.
+
+- **Ticks in older copies** (#128): `merge_ticks.py` checks every older audit of the same site, including those in `Earlier audits`, for rows ticked, dates, owners and notes the newest lacks, matching rows by what they say. It skips files not saved since the last check (each file's own saved time, remembered on a hidden "Older files checked" tab), marks rows the newest found again and set-aside files as needing the owner's word, and merges only approved changes into a copy of the newest. Re-checks record last month's file as checked.
+- **Delivering in Copilot Chat:** a changed spreadsheet is delivered as a new, uniquely named file in Created (it can't be saved back over the original), never as a `sandbox://` link. Checking an existing spreadsheet makes its own `findings.json` and carries verify, suggested steps, the rebuild and verify again through without stopping.
+- **Set-aside files without their folders:** `find_audits.py` and `merge_ticks.py` take `--set-aside FILE` for files that were in `Earlier audits`, since Microsoft 365 Copilot Chat copies files into one flat folder.
+- **New since last check** (#139): a re-check lists what appeared since the last audit on the Scorecard (user accounts, plugins and security first), and the progress report counts new problems in the period.
+
+- **Room in the instructions** (#144): `tools/skill_size.py` reports SKILL.md's size by section, CI prints it, and the tests fail above 18,500 characters. The access table and the `findings.json` field list moved to `references/connections.md` and `references/spreadsheets.md`, taking SKILL.md from 19,493 to about 17,100 characters.
 
 - **Forms and form responses** (#95): every form on the site is listed (Jetpack shortcodes and blocks, forms in synced patterns, and other form plugins), with where it sends by domain only. Shortcode forms, which don't show in Jetpack's Forms list, are Low. Stored responses are counted by status, year (real or spam) and page: responses from a page with no form are Medium, responses over two years old and a recent spam spike are Low. No names, emails or message text are kept.
 

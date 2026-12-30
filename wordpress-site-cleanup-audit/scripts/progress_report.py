@@ -154,7 +154,8 @@ def main():
             continue
         for r in rows(wb[tab]):
             tab_rows.setdefault(tab, []).append({"priority": r.get("Priority"), "kind": r.get("Kind"),
-                                                 "item": r.get("Item"), "done": r.get("Done") == DONE})
+                                                 "item": r.get("Item"), "done": r.get("Done") == DONE,
+                                                 "first_found": day(r.get("First found"))})
             if r.get("Priority") == "Info":
                 continue
             if r.get("Done") == DONE:
@@ -213,6 +214,14 @@ def main():
         before = [h for h in comparable if h["Date"] < a.since]
         base = before[-1] if before else base
 
+    # Problems that appeared during the period (#139): first found after the first check, or since --since.
+    first_check = min((h["Date"] for h in history if h.get("Date")), default="")
+    start = a.since or first_check
+    appeared = [(t, r) for t, rs in tab_rows.items() for r in rs if r["priority"] != "Info" and r["first_found"]
+                and r["first_found"] != first_check and r["first_found"] >= start]
+    new_since = {"count": len(appeared), "high": sum(1 for _, r in appeared if r["priority"] == "High"),
+                 "still_open": sum(1 for _, r in appeared if not r["done"]),
+                 "by_area": dict(Counter(t for t, _ in appeared))} if first_check else None
     steps = [r for r in rows(wb["Summary"])] if "Summary" in wb.sheetnames else []
     lighthouse = []
     if "Page scores" in wb.sheetnames:
@@ -245,6 +254,8 @@ def main():
                    "open_now": dict(open_now[t]), "fixed_in_period": dict(by_area.get(t, {}))}
                   for t in TABS],
         "fixed_in_period": len(fixed),
+        # New problems found during the period, e.g. a new admin account: say so, not only what was fixed.
+        "new_in_period": new_since,
         # A quiet period: nothing ticked, no Summary step done and no check run since --since.
         "nothing_changed": bool(a.since) and not fixed and not any(
             day(s.get("Date fixed")) >= a.since for s in steps if s.get("Done") == DONE) and not any(
@@ -288,6 +299,9 @@ def main():
     print(f"work done: {current['work_done']}%; high-priority problems fixed: {current['high_fixed']} of "
           f"{current['high_total']}; urgent security, money or privacy problems open: {current['urgent']}")
     print(f"fixed in period: {len(fixed)} {out['fixed_by_priority']}; undated left out: {undated}")
+    if new_since:
+        print(f"new in period: {new_since['count']} ({new_since['high']} high, {new_since['still_open']} still open) "
+              f"{new_since['by_area']}")
     kinds = Counter(p["kind"] for p in changed_pages)
     print(f"pages to check: {kinds.get('public', 0)} public, {kinds.get('admin', 0)} admin-only, "
           f"{kinds.get('file', 0)} private-looking files; fixes with no link: {out['fixes_without_link']}")

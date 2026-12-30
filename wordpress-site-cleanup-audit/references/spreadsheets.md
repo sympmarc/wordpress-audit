@@ -4,6 +4,22 @@
 
 Every task that reads or writes an audit spreadsheet (a new audit, a re-check, a progress report, fixing, recording fixes) follows this file.
 
+## Filling in findings.json
+
+Add the results of the other checks to `findings.json`, then fill in:
+
+- `tabs`: each row has `priority`, `item`, `link`, `problem`, `fix`, `evidence` and `kind`, and optional `owner`. Tab names: Accessibility, Unlinked pages, Broken links, Drafts and private, User accounts, Plugins, Store and media, Unused media, Security and server, Other checks.
+- `summary`: numbered steps in priority order, each with `priority`, `action`, `why`, `tab` (where the details are), and optional `kinds` (the kinds of row it covers), `owner` and `notes`. A step has the same priority as the most serious open rows it covers. Group related rows into one step; aim for 10 to 20. Usual order: confirm backup; security; privacy; money; server errors; legal pages; things visitors see broken; housekeeping. Move up whatever prompted the audit.
+- `kind` names the problem in a few words, the same on every row with that problem ("Images missing alt text"). Rows of one kind are scored once, however many pages it affects. The script sets kinds; give your own rows one too.
+- `priorities_reviewed`: true once you have reviewed the priorities (below); while it is false, the grades are marked provisional.
+- `area_status`: for each tab, Checked, Partly checked, Not checked, Not applicable or Handled by host (only the first two are graded). Tabs left out count as Checked if they appear in `tabs`, otherwise Not checked. An area that was not checked must not get an A.
+- **A check you could not do is not a row.** "Security scan: not checked" belongs in `coverage` with status Not checked, not as a High row.
+- `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable, Handled by host) and `note`.
+- Checks that passed go in `coverage` with a short note, never as rows on a problem tab.
+- `outside_review` (optional): true for someone else's site, reviewed from outside.
+- `site_notes` (optional): one or two short lines shown beside the grade, such as "Dormant: the grade says little about this site" or "Private site: priorities reflect harm now".
+- `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
+
 ## Naming and saving
 
 **File names.** Every audit spreadsheet, first or later, is named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
@@ -32,7 +48,7 @@ soffice --headless --convert-to xlsx --outdir recalculated "<Site> site cleanup 
 
 Then run `build_workbook.py --tidy-recalculated recalculated/<file>.xlsx`: LibreOffice writes a chart ID that Excel's file checks reject, and this fixes it in place. Check that it worked: opened with openpyxl and `data_only=True`, the Scorecard's Overall score (B4) holds a number, not None. If LibreOffice is not available, say so: Excel works the scores out on opening, but previews may be blank until then. Take the grade from what `build_workbook.py` prints.
 
-**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. When it says a tab's High rows have no High step, or the steps are out of order, run `build_workbook.py --suggest-steps findings.json SUGGESTED.json`: it adds the missing High steps and puts the open steps in priority order. Reword the added steps so they say what to do, then build from that file and verify again. Name the rebuilt file with today's date, so it isn't mistaken for the file it came from. To check a spreadsheet that already exists (asked whether it's ready to deliver, with no new export), first turn it back into findings with `convert_workbook.py AUDIT.xlsx findings.json`, then run the same check. Always run these scripts on the file itself; never judge readiness from what search shows of it. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished.
+**Deliver that file itself.** First run `python3 -I <skill folder>/scripts/build_workbook.py --verify findings.json FILE.xlsx`. Never rebuild, shorten or edit it afterwards; ticks and scores depend on its exact symbols. If something is wrong, fix `findings.json` and build again. When it says a tab's High rows have no High step, or the steps are out of order, run `build_workbook.py --suggest-steps findings.json SUGGESTED.json`: it adds the missing High steps and puts the open steps in priority order. Reword the added steps so they say what to do, then build from that file and verify again. Name the rebuilt file with today's date, so it isn't mistaken for the file it came from. To check a spreadsheet that already exists (asked whether it's ready to deliver, with no new export), first turn it back into findings with `convert_workbook.py AUDIT.xlsx findings.json`, then run the same check. Always run these scripts on the file itself; never judge readiness from what search shows of it. In Copilot Chat every save makes another copy (" 1", " 2"), so build and recalculate in a temporary folder, save only the final file, and name any extra copies to delete. Never give a partial file the audit's name. If it can't be saved where the owner asked, use this assistant's normal save location or a download, and say where to move it. If it can't be delivered, say so; the audit isn't finished. Microsoft 365 Copilot Chat may run its own file check afterwards and report `XLSX_FORMULA_INVALID` on the Scorecard or Summary without naming a cell. Those formulas use only functions Excel has had since 2007 (IF, SUMIFS, COUNTIF, IFERROR, SUMPRODUCT), so when `--verify` has passed, say the skill's check passed and the warning names no formula; don't call the file unready because of it. Suggest opening it in Excel to confirm, and never accepting an offer from Excel to repair it.
 
 **openpyxl.** The build script needs it; if it isn't installed, the scripts use the copy bundled in the release ZIPs. If `build_workbook.py` can't run at all, see Without the build script, below. For Google Sheets, upload the Excel file; don't write cells one by one. If the owner has an audit spreadsheet already, update it and keep their ticks, owners and notes.
 
@@ -42,7 +58,25 @@ Copies pile up: renamed files, a copy in another folder, an older audit beside a
 
 1. Gather every audit spreadsheet in the owner's audit folder, and any other folder they mention. Copilot Chat saves its own in OneDrive Documents > Copilot > Created, so look there too. With a cloud drive connector, list the folder and download each one.
 2. Run `python3 -I <skill folder>/scripts/find_audits.py FOLDER` (or the files themselves). It searches the folder, and skips anything in an `Earlier audits` subfolder and Excel's `~$` lock files. If the folder holds audits of more than one site, it gives the file to work from for each site: use the one for the site being audited, ask if that isn't clear, and don't mention the others. It lists each file's site, recorded date, steps done, rows ticked and layout, newest first, and says which to work from.
-3. Act on its warnings. If two files for the same site look current (same date, or an older one with more ticks), show the owner both and ask which to use, or offer to copy the missing ticks and notes across with `record_fixes.py`. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
+3. Act on its warnings. If two files for the same site record the same date, show the owner both and ask which to use. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
+4. Then check the older copies for ticks the chosen file lacks (next section).
+
+## Ticks in older copies
+
+A shared audit can keep being ticked after a newer one exists: people keep using the copy they were sent. So **every time** you work from an audit (a re-check, fixes, recording fixes, a progress report, or a new audit when there are earlier ones), check all the older audits of the same site first, including those in `Earlier audits`:
+
+```
+python3 -I <skill folder>/scripts/merge_ticks.py check NEWEST.xlsx FOLDER [FOLDER ...] --out changes.json
+```
+
+If bringing the files into your working space lost their folders (Microsoft 365 Copilot Chat copies them into one flat folder), add `--set-aside` with the name of each file that was in `Earlier audits`, here and for `find_audits.py`; check the owner's folder listing for which ones they were. Never say a file was outside `Earlier audits` because the copies sit side by side.
+
+It reads only. For each older file it says whether it was skipped (not saved since the last check: every `.xlsx` records when it was saved, and the newest audit remembers each older file's saved time on a hidden tab), checked with nothing new, or has changes: rows ticked done, fixed dates, owners and notes that the newest lacks. Rows are matched by what they say, not their row number, so an older file with the same number of ticks on different rows is still caught.
+
+- Say in a line which older files were checked, skipped or had changes.
+- Show the changes and ask before merging. Changes marked **ask** (the newest audit found that problem again) or **set aside** (from `Earlier audits`, after Start fresh) need the owner's word for each. An owner that differs is never replaced; mention it. Changes with no matching row in the newest audit can't be merged; list them so the owner can check whether they still apply.
+- Remove from `changes.json` any change the owner doesn't want (keep its `files` list whole), then `python3 -I <skill folder>/scripts/merge_ticks.py apply NEWEST.xlsx changes.json NEWEST.xlsx`. It fills in only blanks in the newest file, records every file listed as checked, and never changes an older file. Recalculate and deliver as above.
+- Run it even when nothing seems to have changed: a quick check costs little, and only it knows which files were saved since. Then suggest telling everyone which file is current, so the older copies stop being used.
 
 ## Older spreadsheets
 

@@ -242,6 +242,7 @@ def main():
                     continue
             if not prev:
                 r["first_found"] = today
+                r["new_this_check"] = True  # shown as "New since last check" on the Scorecard (#139)
                 count["new"] += 1
                 continue
             matched.add(k)
@@ -341,6 +342,13 @@ def main():
         first = re.search(r"(\d{4}-\d{2}-\d{2})", str(wb["Summary"]["A2"].value or "")) if "Summary" in wb.sheetnames else None
         prev["_overall_date"] = first.group(1) if first else "the last check"
     new["previous_scores"] = prev
+    # Older files merge_ticks.py has checked, plus last month's file itself: its ticks are carried over now.
+    from build_workbook import read_older_record
+    from merge_ticks import saved_time
+    record = {e[0]: e for e in read_older_record(wb)}
+    record[os.path.basename(old_path)] = [os.path.basename(old_path), saved_time(old_path), today]
+    new["older_files_checked"] = list(record.values())
+    new["rechecked"] = True
     history = read_history(wb)
     if prev and not any(h.get("date") == prev.get("_overall_date") and "grade" in h for h in history):
         # Record the last check under the current rules, so progress has a fair starting point.

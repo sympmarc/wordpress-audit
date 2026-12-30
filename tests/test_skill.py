@@ -1600,3 +1600,283 @@ def test_real_exports_have_no_logo_or_icon_settings():
     t = (REAL / "jetpack-export.xml").read_text(encoding="utf-8")
     assert "_site_icon.png" in t and "cropped-" in t
     assert not re.search(r"<wp:option|site_logo|custom_logo|header_image", t)
+
+
+# --- 1.8.0 ---------------------------------------------------------------------------------
+
+def test_skill_size_report():
+    """#144: the size report lists every section, adds up, and fails at Copilot's limit."""
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("skill_size", pathlib.Path(__file__).parent.parent / "tools" / "skill_size.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    parts = mod.sections(text)
+    assert sum(n for _, n in parts) == len(text)
+    assert [h for h, _ in parts][1:] == [l[3:].strip() for l in text.splitlines() if l.startswith("## ")]
+    assert mod.main(["x", str(SKILL / "SKILL.md")]) == 0
+    assert len(text) < 18500, "Leave room: move text to references/ (run tools/skill_size.py)"
+
+
+def _tick(path, tab, word, when="2026-12-20", owner=None):
+    wb = load_workbook(path)
+    ws = wb[tab]
+    col = {c.value: c.column for c in ws[4]}
+    title = "What to do" if tab == "Summary" else "Item"
+    for n in range(5, ws.max_row + 1):
+        if word in str(ws.cell(n, col[title]).value or ""):
+            ws.cell(n, 1).value, ws.cell(n, col["Date fixed"]).value = DONE, when
+            if owner:
+                ws.cell(n, col["Owner"]).value = owner
+            wb.save(path)
+            return n
+    raise AssertionError(f"{word} not on {tab}")
+
+
+def _two_audits(findings, tmp_path):
+    f = tmp_path / "f.json"
+    data = complete(findings, "2026-12-01")
+    f.write_text(json.dumps(data))
+    old = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, old)
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    new = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    run("build_workbook.py", f, new)
+    return old, new
+
+
+def test_merge_ticks_from_an_older_shared_copy(findings, tmp_path):
+    """#128: ticks made in an older copy after a newer audit exists are found, merged, and then skipped."""
+    old, new = _two_audits(findings, tmp_path)
+    _tick(old, "Store and media", "FREE100", owner="Office manager")
+    _tick(new, "Summary", "Confirm a recent backup")  # same number of ticks, on a different row
+    changes = tmp_path / "changes.json"
+    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    report = json.loads(changes.read_text())
+    assert [e["file"] for e in report["files"]] == [old.name] and "1 change" in out
+    c = report["changes"][0]
+    assert c["tab"] == "Store and media" and c["done"] and c["date_fixed"] == "2026-12-20" and c["owner"] == "Office manager"
+    merged = tmp_path / "merged.xlsx"
+    res = run("merge_ticks.py", "apply", new, changes, merged).stdout
+    assert "Merged 1" in res and "Recorded 1" in res
+    wb = load_workbook(merged)
+    ws = wb["Store and media"]
+    assert ws.cell(c["row"], 1).value == DONE
+    assert wb["Older files checked"].sheet_state == "hidden"
+    assert run("find_audits.py", merged, "--json").returncode == 0
+    # Nothing saved in the older file since: skipped next time; the older file itself is unchanged.
+    again = run("merge_ticks.py", "check", merged, old, "--out", changes).stdout
+    assert "skipped" in again and not json.loads(changes.read_text())["changes"]
+    # A rebuild of the newest keeps the record.
+    f = tmp_path / "f.json"
+    rebuilt = tmp_path / "rebuilt.xlsx"
+    run("build_workbook.py", f, rebuilt, "--keep-ticks", merged)
+    assert "Older files checked" in load_workbook(rebuilt).sheetnames
+
+
+def test_merge_ticks_asks_about_set_aside_and_found_again(findings, tmp_path):
+    old, new = _two_audits(findings, tmp_path)
+    aside = tmp_path / "Earlier audits"
+    aside.mkdir()
+    moved = aside / old.name
+    old.rename(moved)
+    _tick(moved, "Store and media", "FREE100")
+    wb = load_workbook(new)
+    ws = wb["Store and media"]
+    col = {c.value: c.column for c in ws[4]}
+    for n in range(5, ws.max_row + 1):
+        if "FREE100" in str(ws.cell(n, 3).value):
+            ws.cell(n, col["Evidence"]).value = "Marked done on 2026-12-10, but still found on 2026-12-15. " + str(ws.cell(n, col["Evidence"]).value)
+    wb.save(new)
+    changes = tmp_path / "changes.json"
+    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    c = json.loads(changes.read_text())["changes"][0]
+    assert c["set_aside"] and c["ask"] and "SET ASIDE" in out and "ASK" in out
+
+
+def test_merge_ticks_skips_archived_rows(findings, tmp_path):
+    """Rows the newest audit archived at a re-check are resolved there: nothing to merge, no false warning."""
+    f1 = tmp_path / "f1.json"
+    f1.write_text(json.dumps(complete(findings)))
+    old = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f1, old)
+    _tick(old, "Store and media", "FREE100")
+    month2 = complete(json.loads(f1.read_text()), "2026-12-15")
+    month2["tabs"]["Store and media"] = [x for x in month2["tabs"]["Store and media"] if "FREE100" not in x["item"]]
+    f2, merged = tmp_path / "f2.json", tmp_path / "merged.json"
+    f2.write_text(json.dumps(month2))
+    run("update_workbook.py", old, f2, merged, "--resolved", "archive")
+    new = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    run("build_workbook.py", merged, new)
+    changes = tmp_path / "changes.json"
+    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    assert "skipped" in out  # the re-check recorded last month's file as checked
+    import time; time.sleep(1.1)
+    load_workbook(old).save(old)  # someone opens and saves the old copy again
+    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    assert "nothing the newest lacks" in out  # its tick is in the newest file's Archive
+    assert "more ticks" not in run("find_audits.py", tmp_path).stdout
+
+
+def test_merge_ticks_ignores_other_sites(findings, tmp_path):
+    old, new = _two_audits(findings, tmp_path)
+    data = complete(findings, "2026-12-10")
+    data["site"] = "Another site (another.example.com)"
+    f = tmp_path / "other.json"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, tmp_path / "Another site cleanup audit 2026-12-10.xlsx")
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, tmp_path, "--out", changes)
+    assert "Another" not in changes.read_text()
+
+
+def test_new_since_last_check(findings, tmp_path):
+    """#139: a re-check lists what appeared since the last audit, on the Scorecard and in the progress report."""
+    f1 = tmp_path / "f1.json"
+    f1.write_text(json.dumps(complete(findings)))
+    book1 = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f1, book1)
+    assert not any("New since" in str(c.value) for row in load_workbook(book1)["Scorecard"].iter_rows() for c in row)
+    month2 = complete(json.loads(f1.read_text()), "2026-12-15")
+    month2["tabs"]["User accounts"] = [{"priority": "High", "item": "New admin: helper", "link": "", "problem": "An administrator account nobody mentioned.",
+                                        "fix": "Check who it is.", "evidence": "Users list", "kind": "Unexpected administrator"}]
+    month2["area_status"].pop("User accounts")
+    f2, merged = tmp_path / "f2.json", tmp_path / "merged.json"
+    f2.write_text(json.dumps(month2))
+    run("update_workbook.py", book1, f2, merged, "--resolved", "archive")
+    assert json.loads(merged.read_text())["older_files_checked"][0][0] == book1.name
+    book2 = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    out = run("build_workbook.py", merged, book2).stdout
+    assert "New since last check: 1 (1 high): 1 User accounts" in out
+    cells = [str(c.value) for row in load_workbook(book2)["Scorecard"].iter_rows() for c in row if c.value]
+    assert any(c.startswith("New since last check: 1") for c in cells)
+    report = tmp_path / "p.json"
+    run("progress_report.py", book2, "--out", report)
+    facts = json.loads(report.read_text())["new_in_period"]
+    assert facts["count"] >= 1 and facts["by_area"].get("User accounts") == 1
+
+
+@pytest.mark.parametrize("name,crops", [("jetpack-export.xml", 6), ("wordpress-com-export.xml", 1)])
+def test_logo_and_icon_crops_are_info(name, crops, tmp_path):
+    """#137: cropped-* and *_site_icon images, which exports can't show in use, are Info rows that say why."""
+    out = tmp_path / "f.json"
+    run("analyze_export.py", REAL / name, "--out", out)
+    rows = json.loads(out.read_text())["tabs"]["Unused media"]
+    info = [r for r in rows if r["kind"] == "Probably the logo, icon or header image"]
+    assert len(info) == crops and all(r["priority"] == "Info" for r in info)
+    assert all(re.search(r"cropped-|_site_icon", r["item"]) for r in info)
+    assert not any(re.search(r"cropped-|_site_icon", r["item"]) for r in rows if r["priority"] != "Info")
+
+
+def test_export_check_old_and_other_site(tmp_path):
+    """#140: an old export, or one from another site, is flagged before the audit is built on it."""
+    old = tmp_path / "old.xml"
+    old.write_text((FIXTURES / "sample-export.xml").read_text().replace(
+        "<pubDate>Thu, 17 Dec 2026 00:00:00 +0000</pubDate>", "<pubDate>Mon, 02 Mar 2026 00:00:00 +0000</pubDate>", 1))
+    out = tmp_path / "f.json"
+    res = run("analyze_export.py", old, "--out", out, "--expect-site", "https://www.another.example.com").stdout
+    warns = json.loads(out.read_text())["warnings"]
+    assert any("days ago (2026-03-02)" in w for w in warns)
+    assert any("earlier audits are for https://www.another.example.com" in w for w in warns)
+    assert "WARNING: The export was made" in res
+    run("analyze_export.py", FIXTURES / "sample-export.xml", "--out", out, "--expect-site", "example.org")
+    assert not any("earlier audits are for" in w for w in json.loads(out.read_text())["warnings"])
+
+
+def test_plugin_checks(findings, tmp_path):
+    """#109-#116: stale plugins and themes, PHP upgrade leads, inactive verdicts, orphan blocks, leftovers."""
+    findings["facts"]["blocks_to_compare_with_active_plugins"] = [
+        {"namespace": "coblocks", "pages": 2, "blocks": ["accordion"], "examples": ["https://www.example.org/about/"]},
+        {"namespace": "jetpack", "pages": 1, "blocks": ["contact-form"], "examples": ["https://www.example.org/"]}]
+    findings["facts"]["shortcodes_to_compare_with_active_plugins"] = [
+        {"shortcode": "oldslider", "pages": 1, "examples": ["https://www.example.org/history/"]}]
+    plugins = {
+        "site": {"wp_version": "6.9", "php_version": "7.4", "php_target": "8.3", "php_upgrade": "scheduled"},
+        "plugins": [
+            {"name": "Gravity Forms", "slug": "gravityforms", "active": True, "version": "1.9.1.2",
+             "wporg": {"last_updated": "2016-05-01", "tested": "4.5"}},
+            {"name": "Jetpack", "slug": "jetpack", "active": True, "wporg": {"last_updated": "2026-12-01", "tested": "6.9"}},
+            {"name": "Closed thing", "slug": "closed-thing", "active": True,
+             "wporg": {"closed": True, "closed_reason": "Security Issue"}},
+            {"name": "Old Slider", "slug": "old-slider", "active": False, "shortcodes": ["oldslider"],
+             "wporg": {"last_updated": "2026-01-01", "tested": "6.8"}},
+            {"name": "Tidy", "slug": "tidy", "active": False, "wporg": {"last_updated": "2026-06-01", "tested": "6.9",
+                                                                        "requires_php": "8.1"}},
+            {"name": "Custom", "slug": "custom", "active": True, "wporg": None},
+            {"name": "Old theme", "slug": "oldtheme", "type": "theme", "active": True,
+             "wporg": {"last_updated": "2019-01-01", "tested": "5.2"}}],
+        "leftovers": {"site_health_autoload": "critical",
+                      "autoload_options": [{"name": "wpseo_x", "bytes": 40000, "plugin": "Yoast SEO"}],
+                      "dropins": [{"file": "object-cache.php", "plugin": "Old Cache"}],
+                      "cron": [{"hook": "oldcache_purge", "plugin": "Old Cache"}, {"hook": "x", "plugin": "Jetpack"}]}}
+    pj, fj = tmp_path / "plugins.json", tmp_path / "f.json"
+    pj.write_text(json.dumps(plugins))
+    fj.write_text(json.dumps(findings))
+    out = tmp_path / "out.json"
+    run("plugin_checks.py", pj, fj, "--out", out, "--today", "2026-12-30")
+    d = json.loads(out.read_text())
+    pl = {r["item"]: r for r in d["tabs"]["Plugins"]}
+    gf = pl["Gravity Forms (active plugin)"]
+    assert gf["priority"] == "Medium" and gf["kind"] == "Stale plugins" and "Fluent Forms" in gf["fix"]
+    assert pl["Closed thing (active plugin)"]["priority"] == "High"
+    assert pl["Old theme (active theme)"]["kind"] == "Stale themes" and "staging" in pl["Old theme (active theme)"]["fix"]
+    assert "Jetpack (active plugin)" not in pl
+    assert pl["Old Slider (inactive plugin)"]["kind"] == "Inactive plugins: check first"
+    assert pl["Tidy (inactive plugin)"]["kind"] in ("Inactive plugins: safe to delete", "Updates held back by the PHP version")
+    assert any(r["kind"] == "Inactive plugins: safe to delete" and r["item"].startswith("Tidy") for r in d["tabs"]["Plugins"])
+    assert any(r["kind"] == "Updates held back by the PHP version" for r in d["tabs"]["Plugins"])
+    php = [r for r in d["tabs"]["Other checks"] if r["kind"] == "To test before the PHP upgrade"]
+    assert {r["item"] for r in php} == {"Gravity Forms (plugin)", "Old theme (theme)"} and all(r["priority"] == "High" for r in php)
+    blocks = [r for r in d["tabs"]["Broken links"] if r["kind"] == "Blocks from removed plugins"]
+    assert [r["item"] for r in blocks] == ["coblocks/ blocks"]
+    left = [r for r in d["tabs"]["Plugins"] if r["kind"] in ("Leftovers from removed plugins", "Large autoloaded options")]
+    assert {r["item"] for r in left} == {"Autoloaded options", "Settings left by Yoast SEO", "object-cache.php",
+                                         "Scheduled jobs left by Old Cache"}
+    cov = {c["check"]: c["status"] for c in d["coverage"]}
+    assert cov["Stale plugins and themes"] == "Partly checked" and cov["Leftovers from removed plugins"] == "Checked"
+    # The rows build into a spreadsheet.
+    d.update(complete(d))
+    d["area_status"].pop("Plugins")
+    out.write_text(json.dumps(d))
+    run("build_workbook.py", out, tmp_path / "Example site cleanup audit 2026-12-30.xlsx")
+
+
+def test_plugin_replacements_list_is_current():
+    """#109: every row has a slug, at least one alternative and a date; warn when a row is over a year old."""
+    text = (SKILL / "references" / "plugin-replacements.md").read_text(encoding="utf-8")
+    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in text.splitlines()
+            if l.startswith("|") and not l.startswith("|---") and not l.startswith("| Slug")]
+    assert rows
+    for r in rows:
+        assert len(r) == 6 and r[0] and r[3] and re.match(r"\d{4}-\d{2}-\d{2}$", r[5]), r
+        from datetime import date as _d
+        if (_d.today() - _d.fromisoformat(r[5])).days > 365:
+            import warnings
+            warnings.warn(f"plugin-replacements.md: the {r[0]} row was last checked {r[5]}; check it again")
+
+
+def test_merge_ticks_reworded_step(findings, tmp_path):
+    """A Summary step reworded between versions is matched by similar wording, and marked to ask about."""
+    old, new = _two_audits(findings, tmp_path)
+    wb = load_workbook(old)
+    ws = wb["Summary"]
+    for n in range(5, ws.max_row + 1):
+        if "FREE100" in str(ws.cell(n, 4).value):
+            ws.cell(n, 4).value = "Remove the FREE100 coupon from the store."
+            ws.cell(n, 1).value = DONE
+    wb.save(old)
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, old, "--out", changes)
+    c = json.loads(changes.read_text())["changes"]
+    assert len(c) == 1 and c[0]["tab"] == "Summary" and c[0]["row"] and "similar wording" in c[0]["ask"]
+
+
+def test_set_aside_by_name_when_folders_are_lost(findings, tmp_path):
+    """Copilot Chat flattens folders when it copies files in: --set-aside names the Earlier audits files instead."""
+    old, new = _two_audits(findings, tmp_path)
+    _tick(old, "Store and media", "FREE100")
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, old, "--out", changes, "--set-aside", old.name)
+    assert json.loads(changes.read_text())["changes"][0]["set_aside"]
+    out = run("find_audits.py", tmp_path, "--set-aside", old.name).stdout
+    assert "Skipped 1 file(s) in an 'Earlier audits' folder" in out and old.name not in out.split("Skipped")[0]

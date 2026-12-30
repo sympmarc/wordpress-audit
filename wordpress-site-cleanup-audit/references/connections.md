@@ -27,3 +27,16 @@ On a small site (about 25 posts and pages or fewer) a connection that can read e
 4. In `coverage`, say the content came from the connection, not an export.
 
 If the connection can't read some of it (drafts, say), ask for the export instead. On larger sites, always ask for the export: the script is quicker and more thorough with it.
+
+## What each kind of access allows
+
+| Check | WordPress.com / Jetpack tools | wp-admin in a browser | Export only | Public address only |
+|---|---|---|---|---|
+| Unlinked pages, drafts, unused media | Yes | Yes, with export | Yes; menus need "All content" | No |
+| Broken links, menus | Yes | Yes | Suspects only | Pages that can be reached |
+| Accessibility | Yes, plus live pages | Yes | Content only | Live pages only |
+| Users | Yes | Yes | No | No |
+| Plugins | Yes; on WordPress.com, plans with plugins only | Yes | No | No |
+| Store totals, coupons | Partly | Yes | Often partly; see below | No |
+| Backups, security scan | Yes, on plans that include them | If a plugin or the host shows them | No | No |
+| Server metrics and logs | Some plans | Host's control panel; Tools > Site Health | No | No |

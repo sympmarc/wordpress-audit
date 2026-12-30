@@ -650,6 +650,43 @@ def verify(data, path):
     return bad
 
 
+OLDER_RECORD = "Older files checked"
+
+
+def read_older_record(wb):
+    """[[file, saved time at last check, checked on]] from the hidden tab merge_ticks.py keeps."""
+    if OLDER_RECORD not in wb.sheetnames:
+        return []
+    return [[str(v or "") for v in line[:3]] for line in wb[OLDER_RECORD].iter_rows(min_row=2, values_only=True)
+            if line and line[0]]
+
+
+def older_record_sheet(wb, entries):
+    ws = wb.create_sheet(OLDER_RECORD)
+    ws.append(["File", "Saved time at last check", "Checked on"])
+    for e in sorted(entries, key=lambda e: e[0]):
+        ws.append(list(e[:3]))
+    ws.sheet_state = "hidden"
+
+
+def new_since_last(data, when):
+    """Rows first found at this check, when there was an earlier one: (count, text) for the Scorecard."""
+    if not data.get("rechecked") or not (data.get("previous_scores") or {}).get("_overall_date"):
+        return 0, ""  # only a re-check (update_workbook.py) knows what is new; a conversion or rebuild doesn't
+    found = [(tab, r) for tab in TABS for r in data.get("tabs", {}).get(tab, [])
+             if (r.get("new_this_check") or r.get("first_found") == when) and r.get("priority") != "Info"]
+    if not found:
+        return 0, "New since last check: none"
+    by_tab = {}
+    for tab, _ in found:
+        by_tab[tab] = by_tab.get(tab, 0) + 1
+    first = ["User accounts", "Plugins", "Security and server"]
+    order = sorted(by_tab, key=lambda t: (t not in first, first.index(t) if t in first else 0, -by_tab[t]))
+    high = sum(1 for _, r in found if r.get("priority") == "High")
+    return len(found), (f"New since last check: {len(found)}" + (f" ({high} high)" if high else "") + ": "
+                        + ", ".join(f"{by_tab[t]} {t}" for t in order))
+
+
 def build(data, out, blank):
     wb = Workbook()
     wb.remove(wb.active)
@@ -713,6 +750,13 @@ def build(data, out, blank):
               f"{len(rows)} resolved item{'s' if len(rows) != 1 else ''} from earlier checks" if rows
               else "Resolved items from earlier checks", 30)
     scorecard(wb, data, site, when, blank)
+    if not blank:
+        n_new, new_text = new_since_last(data, when)
+        if new_text:  # beside "Resolved since last check" (#139)
+            put(wb["Scorecard"], HEAD_ROW + 8, 3, new_text, color="8A5A00" if n_new else "555555")
+            print(new_text)
+    if data.get("older_files_checked"):
+        older_record_sheet(wb, data["older_files_checked"])
     wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WordPress site cleanup audit skill)"
     wb.properties.title = f"Site cleanup audit: {site}"
     wb.properties.version = VERSION
@@ -781,6 +825,8 @@ def keep_ticks(data, path):
             ev = str(prev.get("Evidence") or "")
             if ev.startswith(str(r.get("evidence") or "")) and len(ev) > len(str(r.get("evidence") or "")):
                 r["evidence"] = ev  # notes added when fixes were recorded
+    if read_older_record(wb) and not data.get("older_files_checked"):
+        data["older_files_checked"] = read_older_record(wb)  # which older files merge_ticks.py has checked
     n_steps = 0
     if "Summary" in wb.sheetnames:
         steps = {" ".join(str(r.get("What to do") or "").lower().split()): r for r in rows(wb["Summary"])}
