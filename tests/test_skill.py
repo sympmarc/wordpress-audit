@@ -1615,3 +1615,142 @@ def test_skill_size_report():
     assert [h for h, _ in parts][1:] == [l[3:].strip() for l in text.splitlines() if l.startswith("## ")]
     assert mod.main(["x", str(SKILL / "SKILL.md")]) == 0
     assert len(text) < 18500, "Leave room: move text to references/ (run tools/skill_size.py)"
+
+
+def _tick(path, tab, word, when="2026-12-20", owner=None):
+    wb = load_workbook(path)
+    ws = wb[tab]
+    col = {c.value: c.column for c in ws[4]}
+    title = "What to do" if tab == "Summary" else "Item"
+    for n in range(5, ws.max_row + 1):
+        if word in str(ws.cell(n, col[title]).value or ""):
+            ws.cell(n, 1).value, ws.cell(n, col["Date fixed"]).value = DONE, when
+            if owner:
+                ws.cell(n, col["Owner"]).value = owner
+            wb.save(path)
+            return n
+    raise AssertionError(f"{word} not on {tab}")
+
+
+def _two_audits(findings, tmp_path):
+    f = tmp_path / "f.json"
+    data = complete(findings, "2026-12-01")
+    f.write_text(json.dumps(data))
+    old = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f, old)
+    data["audit_date"] = "2026-12-15"
+    f.write_text(json.dumps(data))
+    new = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    run("build_workbook.py", f, new)
+    return old, new
+
+
+def test_merge_ticks_from_an_older_shared_copy(findings, tmp_path):
+    """#128: ticks made in an older copy after a newer audit exists are found, merged, and then skipped."""
+    old, new = _two_audits(findings, tmp_path)
+    _tick(old, "Store and media", "FREE100", owner="Office manager")
+    _tick(new, "Summary", "Confirm a recent backup")  # same number of ticks, on a different row
+    changes = tmp_path / "changes.json"
+    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    report = json.loads(changes.read_text())
+    assert [e["file"] for e in report["files"]] == [old.name] and "1 change" in out
+    c = report["changes"][0]
+    assert c["tab"] == "Store and media" and c["done"] and c["date_fixed"] == "2026-12-20" and c["owner"] == "Office manager"
+    merged = tmp_path / "merged.xlsx"
+    res = run("merge_ticks.py", "apply", new, changes, merged).stdout
+    assert "Merged 1" in res and "Recorded 1" in res
+    wb = load_workbook(merged)
+    ws = wb["Store and media"]
+    assert ws.cell(c["row"], 1).value == DONE
+    assert wb["Older files checked"].sheet_state == "hidden"
+    assert run("find_audits.py", merged, "--json").returncode == 0
+    # Nothing saved in the older file since: skipped next time; the older file itself is unchanged.
+    again = run("merge_ticks.py", "check", merged, old, "--out", changes).stdout
+    assert "skipped" in again and not json.loads(changes.read_text())["changes"]
+    # A rebuild of the newest keeps the record.
+    f = tmp_path / "f.json"
+    rebuilt = tmp_path / "rebuilt.xlsx"
+    run("build_workbook.py", f, rebuilt, "--keep-ticks", merged)
+    assert "Older files checked" in load_workbook(rebuilt).sheetnames
+
+
+def test_merge_ticks_asks_about_set_aside_and_found_again(findings, tmp_path):
+    old, new = _two_audits(findings, tmp_path)
+    aside = tmp_path / "Earlier audits"
+    aside.mkdir()
+    moved = aside / old.name
+    old.rename(moved)
+    _tick(moved, "Store and media", "FREE100")
+    wb = load_workbook(new)
+    ws = wb["Store and media"]
+    col = {c.value: c.column for c in ws[4]}
+    for n in range(5, ws.max_row + 1):
+        if "FREE100" in str(ws.cell(n, 3).value):
+            ws.cell(n, col["Evidence"]).value = "Marked done on 2026-12-10, but still found on 2026-12-15. " + str(ws.cell(n, col["Evidence"]).value)
+    wb.save(new)
+    changes = tmp_path / "changes.json"
+    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    c = json.loads(changes.read_text())["changes"][0]
+    assert c["set_aside"] and c["ask"] and "SET ASIDE" in out and "ASK" in out
+
+
+def test_merge_ticks_skips_archived_rows(findings, tmp_path):
+    """Rows the newest audit archived at a re-check are resolved there: nothing to merge, no false warning."""
+    f1 = tmp_path / "f1.json"
+    f1.write_text(json.dumps(complete(findings)))
+    old = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f1, old)
+    _tick(old, "Store and media", "FREE100")
+    month2 = complete(json.loads(f1.read_text()), "2026-12-15")
+    month2["tabs"]["Store and media"] = [x for x in month2["tabs"]["Store and media"] if "FREE100" not in x["item"]]
+    f2, merged = tmp_path / "f2.json", tmp_path / "merged.json"
+    f2.write_text(json.dumps(month2))
+    run("update_workbook.py", old, f2, merged, "--resolved", "archive")
+    new = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    run("build_workbook.py", merged, new)
+    changes = tmp_path / "changes.json"
+    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    assert "skipped" in out  # the re-check recorded last month's file as checked
+    import time; time.sleep(1.1)
+    load_workbook(old).save(old)  # someone opens and saves the old copy again
+    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    assert "nothing the newest lacks" in out  # its tick is in the newest file's Archive
+    assert "more ticks" not in run("find_audits.py", tmp_path).stdout
+
+
+def test_merge_ticks_ignores_other_sites(findings, tmp_path):
+    old, new = _two_audits(findings, tmp_path)
+    data = complete(findings, "2026-12-10")
+    data["site"] = "Another site (another.example.com)"
+    f = tmp_path / "other.json"
+    f.write_text(json.dumps(data))
+    run("build_workbook.py", f, tmp_path / "Another site cleanup audit 2026-12-10.xlsx")
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, tmp_path, "--out", changes)
+    assert "Another" not in changes.read_text()
+
+
+def test_new_since_last_check(findings, tmp_path):
+    """#139: a re-check lists what appeared since the last audit, on the Scorecard and in the progress report."""
+    f1 = tmp_path / "f1.json"
+    f1.write_text(json.dumps(complete(findings)))
+    book1 = tmp_path / "Example site cleanup audit 2026-12-01.xlsx"
+    run("build_workbook.py", f1, book1)
+    assert not any("New since" in str(c.value) for row in load_workbook(book1)["Scorecard"].iter_rows() for c in row)
+    month2 = complete(json.loads(f1.read_text()), "2026-12-15")
+    month2["tabs"]["User accounts"] = [{"priority": "High", "item": "New admin: helper", "link": "", "problem": "An administrator account nobody mentioned.",
+                                        "fix": "Check who it is.", "evidence": "Users list", "kind": "Unexpected administrator"}]
+    month2["area_status"].pop("User accounts")
+    f2, merged = tmp_path / "f2.json", tmp_path / "merged.json"
+    f2.write_text(json.dumps(month2))
+    run("update_workbook.py", book1, f2, merged, "--resolved", "archive")
+    assert json.loads(merged.read_text())["older_files_checked"][0][0] == book1.name
+    book2 = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
+    out = run("build_workbook.py", merged, book2).stdout
+    assert "New since last check: 1 (1 high): 1 User accounts" in out
+    cells = [str(c.value) for row in load_workbook(book2)["Scorecard"].iter_rows() for c in row if c.value]
+    assert any(c.startswith("New since last check: 1") for c in cells)
+    report = tmp_path / "p.json"
+    run("progress_report.py", book2, "--out", report)
+    facts = json.loads(report.read_text())["new_in_period"]
+    assert facts["count"] >= 1 and facts["by_area"].get("User accounts") == 1

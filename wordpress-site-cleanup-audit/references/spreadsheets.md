@@ -58,7 +58,23 @@ Copies pile up: renamed files, a copy in another folder, an older audit beside a
 
 1. Gather every audit spreadsheet in the owner's audit folder, and any other folder they mention. Copilot Chat saves its own in OneDrive Documents > Copilot > Created, so look there too. With a cloud drive connector, list the folder and download each one.
 2. Run `python3 -I <skill folder>/scripts/find_audits.py FOLDER` (or the files themselves). It searches the folder, and skips anything in an `Earlier audits` subfolder and Excel's `~$` lock files. If the folder holds audits of more than one site, it gives the file to work from for each site: use the one for the site being audited, ask if that isn't clear, and don't mention the others. It lists each file's site, recorded date, steps done, rows ticked and layout, newest first, and says which to work from.
-3. Act on its warnings. If two files for the same site look current (same date, or an older one with more ticks), show the owner both and ask which to use, or offer to copy the missing ticks and notes across with `record_fixes.py`. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
+3. Act on its warnings. If two files for the same site record the same date, show the owner both and ask which to use. Point out mistyped names (`.xlsx.xlsx`, `..xlsx`) and stray copies, and suggest renaming or deleting them, but never do either yourself.
+4. Then check the older copies for ticks the chosen file lacks (next section).
+
+## Ticks in older copies
+
+A shared audit can keep being ticked after a newer one exists: people keep using the copy they were sent. So **every time** you work from an audit (a re-check, fixes, recording fixes, a progress report, or a new audit when there are earlier ones), check all the older audits of the same site first, including those in `Earlier audits`:
+
+```
+python3 -I <skill folder>/scripts/merge_ticks.py check NEWEST.xlsx FOLDER [FOLDER ...] --out changes.json
+```
+
+It reads only. For each older file it says whether it was skipped (not saved since the last check: every `.xlsx` records when it was saved, and the newest audit remembers each older file's saved time on a hidden tab), checked with nothing new, or has changes: rows ticked done, fixed dates, owners and notes that the newest lacks. Rows are matched by what they say, not their row number, so an older file with the same number of ticks on different rows is still caught.
+
+- Say in a line which older files were checked, skipped or had changes.
+- Show the changes and ask before merging. Changes marked **ask** (the newest audit found that problem again) or **set aside** (from `Earlier audits`, after Start fresh) need the owner's word for each. An owner that differs is never replaced; mention it. Changes with no matching row in the newest audit can't be merged; list them so the owner can check whether they still apply.
+- Remove from `changes.json` any change the owner doesn't want (keep its `files` list whole), then `python3 -I <skill folder>/scripts/merge_ticks.py apply NEWEST.xlsx changes.json NEWEST.xlsx`. It fills in only blanks in the newest file, records every file listed as checked, and never changes an older file. Recalculate and deliver as above.
+- Run it even when nothing seems to have changed: a quick check costs little, and only it knows which files were saved since. Then suggest telling everyone which file is current, so the older copies stop being used.
 
 ## Older spreadsheets
 

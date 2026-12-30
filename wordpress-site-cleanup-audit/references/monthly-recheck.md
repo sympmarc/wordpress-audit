@@ -8,7 +8,7 @@ Start from the latest spreadsheet: see `spreadsheets.md`, Which spreadsheet to s
 
 ## Steps
 
-1. Get the latest audit spreadsheet and a fresh export. Save the new one as `<Site> site cleanup audit YYYY-MM-DD.xlsx`, dated today (see `spreadsheets.md`, Naming and saving). Never overwrite a file from another day.
+1. Get the latest audit spreadsheet and a fresh export. Check the older copies for ticks it lacks and merge the approved ones first (`spreadsheets.md`, Ticks in older copies), so the re-check starts from every fix anyone recorded. Save the new one as `<Site> site cleanup audit YYYY-MM-DD.xlsx`, dated today (see `spreadsheets.md`, Naming and saving). Never overwrite a file from another day.
 2. Ask, if not already answered, what to do with resolved items:
    - **Archive** (default): move them to an Archive tab, with the date and how each was resolved. Keeps a record of the work done.
    - **Purge:** delete them. Shorter file, no history.
@@ -27,7 +27,7 @@ python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cle
 
    The merge keeps Done, Owner, Date fixed, Notes and First found for anything found again. It treats rows that are ticked, or no longer found on a rechecked tab, as resolved. If a row was ticked but the problem is still there, it unticks it and says so in Evidence.
 5. Rewrite the Summary for this month: drop steps that are finished, add new ones, and re-order by priority. Steps whose wording is unchanged keep their ticks and notes.
-6. Before finishing, follow SKILL.md, section 6, then tell the owner what changed since last month: the grade and work-done change, how many items are new, still open and resolved, and which were ticked but are still found. Point out anything that has been open for several months. Offer a progress report (references/progress-report.md) if the owner reports to anyone.
+6. Before finishing, follow SKILL.md, section 6, then tell the owner what changed since last month: the grade and work-done change, how many items are new, still open and resolved (the build prints "New since last check", which is also on the Scorecard: name new user accounts, plugins and High rows first, since they may mean someone changed the site), and which were ticked but are still found. Point out anything that has been open for several months. Offer a progress report (references/progress-report.md) if the owner reports to anyone.
 
 "No longer found" is not proof of a fix. A page can drop out of the results because the check changed or the export was incomplete. If the export or access is narrower than last month, say so and keep those rows instead of resolving them (leave the tab out of `findings.json`).
 

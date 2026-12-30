@@ -34,7 +34,7 @@ NAME = re.compile(r"^.+ site cleanup audit \d{4}-\d{2}-\d{2}( [\w -]+)?\.xlsx$")
 def describe(path):
     name = os.path.basename(path)
     info = {"file": path, "name": name, "site": "", "date": "", "layout": "not an audit",
-            "steps_done": None, "steps": None, "ticked": 0, "version": "", "name_ok": bool(NAME.match(name)),
+            "steps_done": None, "steps": None, "ticked": 0, "archived": 0, "version": "", "name_ok": bool(NAME.match(name)),
             "name_problem": ""}
     if re.search(r"\.xlsx\.xlsx$", name, re.I):
         info["name_problem"] = "the extension appears twice (.xlsx.xlsx)"
@@ -69,6 +69,9 @@ def describe(path):
         if t in wb.sheetnames:
             ws = wb[t]
             info["ticked"] += sum(1 for r in range(HEADER + 1, ws.max_row + 1) if ws.cell(r, 1).value == DONE)
+    if "Archive" in wb.sheetnames:  # resolved at a re-check: they count as done
+        ws = wb["Archive"]
+        info["archived"] = sum(1 for r in range(HEADER + 1, ws.max_row + 1) if ws.cell(r, 3).value)
     return info
 
 
@@ -137,9 +140,9 @@ def warnings(found):
             if other["date"] == newest["date"]:
                 out.append(f"'{newest['name']}' and '{other['name']}' record the same date; check which one "
                            "has the latest ticks before using either.")
-            elif other["ticked"] > newest["ticked"] or (other["steps_done"] or 0) > (newest["steps_done"] or 0):
+            elif other["ticked"] + other["archived"] > newest["ticked"] + newest["archived"] or (other["steps_done"] or 0) > (newest["steps_done"] or 0):
                 out.append(f"'{other['name']}' is older but has more ticks than '{newest['name']}'; fixes may have "
-                           "been recorded in the wrong file. Compare them before going on.")
+                           "been recorded in the wrong file. Run merge_ticks.py check before going on.")
     for f in found:
         if f["layout"] == INCOMPLETE:
             out.append(f"'{f['name']}' is not a complete audit; don't work from it. Suggest deleting it.")
@@ -176,6 +179,7 @@ def main():
     for f in found:
         steps = f"{f['steps_done']} of {f['steps']} steps" if f["steps"] is not None else "no Summary"
         print(f"{f['date'] or '----------'}  {f['site'] or '?'}  [{f['layout']}]  {steps}, {f['ticked']} rows ticked"
+              f"{', ' + str(f['archived']) + ' archived' if f['archived'] else ''}"
               f"{', v' + f['version'] if f['version'] else ''}  {f['name']}")
     if len(latest) == 1:
         f = next(iter(latest.values()))

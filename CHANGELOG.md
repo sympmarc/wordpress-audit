@@ -8,6 +8,9 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Ticks in older copies** (#128): `merge_ticks.py` checks every older audit of the same site, including those in `Earlier audits`, for rows ticked, dates, owners and notes the newest lacks, matching rows by what they say. It skips files not saved since the last check (each file's own saved time, remembered on a hidden "Older files checked" tab), marks rows the newest found again and set-aside files as needing the owner's word, and merges only approved changes into a copy of the newest. Re-checks record last month's file as checked.
+- **New since last check** (#139): a re-check lists what appeared since the last audit on the Scorecard (user accounts, plugins and security first), and the progress report counts new problems in the period.
+
 - **Room in the instructions** (#144): `tools/skill_size.py` reports SKILL.md's size by section, CI prints it, and the tests fail above 18,500 characters. The access table and the `findings.json` field list moved to `references/connections.md` and `references/spreadsheets.md`, taking SKILL.md from 19,493 to about 17,100 characters.
 
 - **Forms and form responses** (#95): every form on the site is listed (Jetpack shortcodes and blocks, forms in synced patterns, and other form plugins), with where it sends by domain only. Shortcode forms, which don't show in Jetpack's Forms list, are Low. Stored responses are counted by status, year (real or spam) and page: responses from a page with no form are Medium, responses over two years old and a recent spam spike are Low. No names, emails or message text are kept.
