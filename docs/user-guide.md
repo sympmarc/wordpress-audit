@@ -1,0 +1,152 @@
+<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
+
+# User guide
+
+This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.8.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wordpress-audit#install) in the README.
+
+**Contents**
+
+1. [Before you start](#1-before-you-start)
+2. [Your first audit](#2-your-first-audit)
+3. [Working through the spreadsheet](#3-working-through-the-spreadsheet)
+4. [Monthly re-checks and progress reports](#4-monthly-re-checks-and-progress-reports)
+5. [Fixing things](#5-fixing-things)
+6. [Accessibility](#6-accessibility)
+7. [What the audit doesn't do](#7-what-the-audit-doesnt-do)
+8. [Claude and Microsoft 365 Copilot Chat](#8-claude-and-microsoft-365-copilot-chat)
+9. [Troubleshooting](#9-troubleshooting)
+
+## 1. Before you start
+
+**How the assistant reaches your site.** The more it can see, the more it can check.
+
+| Access | What it allows |
+| --- | --- |
+| A connection (WordPress.com, Jetpack, or a plugin such as WPVibe) | Reads content, plugins, users and settings directly. Some connections also show backups, security scans and server health. |
+| Your site's export | Everything in your content: pages, posts, media, menus, forms. Not plugins' settings, users' last logins or the server. |
+| The public site only | What visitors see: broken links, rendered pages, accessibility on live pages. |
+
+The audit always says what it couldn't check, and marks those rows "Not checked" with the reason. The README's [Connections](https://github.com/sympmarc/wordpress-audit#connections) table says which connection fits your site.
+
+**Getting the export.** In your site's dashboard, go to **Tools > Export**, choose **All content** and click **Download Export File**. You get a file ending in `.xml`. Attach the `.xml` itself, not a ZIP of it. If the download fails on a big site, export each type of content separately (posts, pages, media and so on) and attach them all. An export more than two weeks old gets a warning, since the site has probably changed since.
+
+**Where files go.** Pick one folder per site and keep every audit spreadsheet for that site in it. The skill looks there for earlier audits, so it can carry your ticks and notes forward. Exports can hold personal details (form responses, order notes, email addresses), so keep them somewhere private and delete them when you're done.
+
+**Time and cost.** Allow about an hour for a first audit, mostly the assistant working while you answer a few questions. Monthly re-checks are quicker. The skill is free; it runs on your assistant's plan, and a full audit uses a fair share of that plan's usage allowance.
+
+## 2. Your first audit
+
+Ask something like "Audit my WordPress site at example.org". The first time, the assistant introduces the skill and its limits, then asks a few questions:
+
+- what you want (the whole audit, or one part such as broken links or unlinked pages)
+- what prompted it (a redesign, a new volunteer, a security scare)
+- how it can reach the site
+- where the spreadsheet should go
+
+It then says what it will check, what it won't, and what it needs from you. Nothing on the site changes during an audit.
+
+**What you get** is one spreadsheet named `<Site> site cleanup audit YYYY-MM-DD.xlsx`:
+
+- **Scorecard:** a grade for each area, an overall score, how much is done, and charts that update as you tick things off. The overall grade leans toward security and money, and stays low while urgent problems are open. If only part of the site could be checked, the score says "Limited".
+- **Summary:** numbered steps in the order to do them, starting with backups and security.
+- **A tab for each area** (accessibility, unlinked pages, broken links, drafts, users, plugins, store and media, security and server, other checks), with one row per problem: what's wrong, a link, a suggested fix, and space for an owner and a date.
+- **What was checked:** how far each check reached, and what wasn't checked.
+
+Findings are leads to check, not proof. Read the Evidence column before acting on a row.
+
+## 3. Working through the spreadsheet
+
+1. Start at the top of the **Summary**.
+2. Fix things, or hand them out with the **Owner** column.
+3. Tick each row's box when it's done and fill in **Date fixed**. The grades and charts update as you go.
+
+**Fixed somewhere else?** If staff, your host or another chat fixed something, tell the assistant: "The broken links on the Events page are fixed." It finds the matching rows, shows you which, and ticks them once you agree.
+
+**Sharing copies.** You can send the spreadsheet to a board member or a colleague. People sometimes keep ticking their own copy long after a newer audit exists. Before a re-check, put any copies you got back in the site's folder (or attach them) and ask the assistant to check them. It looks only at copies saved since it last checked them, brings their ticks and notes into the newest audit, and asks you about anything that doesn't match cleanly, such as a row the newest audit found again. If you keep older audits in a separate folder, say so, and it won't treat them as shared copies.
+
+**Rows that were resolved** move to the **Archive** tab at the next re-check, with how each was resolved.
+
+## 4. Monthly re-checks and progress reports
+
+**Re-check** about once a month: "Re-check the site and update last month's audit spreadsheet." The assistant:
+
+- keeps your ticks, owners and notes
+- adds anything new, and shows it on the Scorecard as "New since last check"
+- moves what was fixed to the Archive
+- adds a point to the score history
+
+More often than monthly is rarely worth it. A new version of the skill says in the [changelog](https://github.com/sympmarc/wordpress-audit/blob/main/CHANGELOG.md) whether re-running sooner is worth it.
+
+**Progress report.** For a board, staff or a funder, ask "Write a progress report on the website for the board." You get a plain-language Word document named `<Site> site progress report YYYY-MM-DD.docx`: what was fixed, what's left and what's new. It gives totals for anything personal, so it's safe to forward.
+
+**Several sites?** Ask for a summary across them, and you get one table of every site's grade and open problems.
+
+## 5. Fixing things
+
+The audit only looks. If you ask the assistant to fix something, it:
+
+- confirms there's a recent backup first
+- says exactly what will change, one step or one batch at a time, and waits for your OK
+- checks the result on the live site
+- records the fix in the latest spreadsheet straight away
+
+Some things to know:
+
+- **Published edits go live immediately.** There's no undo button beyond your backup and WordPress's revisions.
+- **Updates to PHP, WordPress or big plugins** should be tried on a staging copy first.
+- **Unlinked or old pages** are unpublished before they're deleted, with a redirect if the address may be bookmarked or printed.
+- **Image descriptions (alt text)** saved in the Media Library don't update images already placed on pages, so those pages need editing too. The assistant works in batches of about 20, and won't guess who is in a photo.
+- **When you have to paste a fix yourself** (the connection can't write, or refuses a post), the assistant saves a copy of the post first, tells you where the code view is, gives you the exact text to find and replace, and reads the post back afterwards to check that only the intended lines changed.
+
+## 6. Accessibility
+
+**What it checks now:**
+
+- **In your content:** images with no description, linked images with no description, file names used as descriptions, heading order, vague link text ("click here"), links that show a raw web address, tables without header cells, and embedded frames without a title.
+- **On live pages:** unnamed buttons and links, form fields without labels, contrast, keyboard menus and the skip link, overlapping text, and phone width. On a small site it looks at every page; on a larger one, the home page, one page of each type, the most visited pages, and pages with wide images, tables or embeds.
+- **Google Lighthouse scores** for live pages, where the assistant has a browser, on a Page scores tab.
+
+**What it can't tell you.** Please read this if your site has a legal deadline.
+
+- **The audit is evidence, not certification.** It never says a site is compliant or conforms to a standard. At most it says no failures were found in what was checked. It isn't legal advice.
+- **Automated checks find only part of the problem.** Lighthouse and similar tools catch many common failures, and a Lighthouse score of 100 means no automated check failed, not that the page is accessible. Hand checks cover only the pages sampled.
+- **No screen-reader testing**, unless a person does it.
+- **Documents and video** (PDFs, Word files, captions) are listed for checking, not judged.
+- **Before a legal deadline**, get an expert review that includes screen-reader testing.
+
+**Coming next** (issues [#151](https://github.com/sympmarc/wordpress-audit/issues/151) to [#154](https://github.com/sympmarc/wordpress-audit/issues/154)): each row will name the WCAG success criterion it fails, starting with WCAG 2.1 Level AA (the standard the US ADA Title II web rule uses), with a tab showing every criterion as passed, failed or not checked. Other standards can follow, since the skill is used in many countries. Old content counts too: posts, PDFs and past events aren't excused just because they're old.
+
+## 7. What the audit doesn't do
+
+The audit looks at your site's structure and at what's broken for visitors. It doesn't judge your writing.
+
+- **In scope:** raw shortcodes left by missing plugins, broken links, unlinked or duplicate pages, menu items that go nowhere, missing image descriptions and vague links, old copies of pages that contradict the current ones, and notices whose dates have passed.
+- **Out of scope:** rewording, tone, proofreading, search-engine wording, and whether a page is any good. If you want those, use a tool made for the job; the assistant can point you to one.
+
+It also doesn't decide which of two contradicting pages is right. It tells you that they disagree, and which one visitors can find.
+
+## 8. Claude and Microsoft 365 Copilot Chat
+
+The skill is built in Claude and tested in Microsoft 365 Copilot Chat ("Copilot" below). Both make the same spreadsheet, but Copilot works differently:
+
+- **It needs an export.** Copilot Chat can't connect to a WordPress site.
+- **It saves new files in OneDrive**, in **Documents > Copilot > Created**. It can't save a change back into an existing file, so an updated spreadsheet arrives as a new file named `<original name> updated YYYY-MM-DD.xlsx`. Move it into your site's folder afterwards. If a file with that name exists, OneDrive adds " 1", " 2" and so on.
+- **It keeps a copy of each export you attach**, in **Microsoft Copilot Chat Files**. Delete those copies when you're done.
+- **It tends to stop between steps.** If it stops, or says an answer is provisional, reply "run the check" or "keep going".
+- **It may flatten folders** when it brings files in, so it can't always tell shared copies from older audits. If it asks, say which is which.
+- **Its file checker can raise a false alarm** about formulas. If Excel opens the file and the Scorecard shows grades, the file is fine.
+- **Excel may open the file read-only** with an **Enable Editing** button. That's normal for downloaded files.
+
+## 9. Troubleshooting
+
+**The assistant shows an old version of the skill.** A newly added version is used from your next new chat. Some assistants keep old and new versions side by side with the same name, so remove the old one first, or check which one you're starting. Ask "What version is this skill?" to be sure.
+
+**It can't open my export.** Attach the `.xml` file itself, not a ZIP, and not a link to a copy in cloud storage. If the file fails to parse, re-export; very large sites may need one export per content type.
+
+**My ticks didn't carry over.** Make sure the spreadsheet with your ticks is in the site's folder or attached, and that its name ends in the audit date. Then ask the assistant to check it for ticks.
+
+**A row says something was fixed, but it's still broken.** Untick it and tell the assistant. Re-checks look again, and rows the newest audit finds again are flagged rather than archived.
+
+**The grade went down after I fixed things.** A re-check can find new problems, or reach parts of the site it couldn't before. "New since last check" on the Scorecard shows what was added.
+
+**Something else.** [Open an issue](https://github.com/sympmarc/wordpress-audit/issues/new). Leave out your site's address and anything personal unless you're happy for it to be public.

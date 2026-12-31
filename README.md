@@ -6,6 +6,8 @@ Most WordPress sites collect clutter: pages nobody links to anymore, broken link
 
 Created by Marc D. Anderson, [Sympraxis Consulting](https://sympraxisconsulting.com). Free to use under the [MIT License](LICENSE).
 
+The **[user guide](docs/user-guide.md)** covers running audits, working through the spreadsheet, re-checks, fixing things and what the audit can't tell you.
+
 ## Is this for me?
 
 It's meant for whoever looks after a WordPress site, whether that's your job or you're the volunteer who got handed the nonprofit's website. You don't need to know code.
