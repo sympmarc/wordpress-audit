@@ -42,7 +42,7 @@ The audit always says what it couldn't check, and marks those rows "Not checked"
   - The scripts need Python, and Lighthouse needs Node. A Mac usually offers to install Python the first time it's needed; on Windows you install both yourself.
   - The skill's commands on your own computer have been tested on a Mac, not yet on Windows.
   - For the hand screen-reader check, a Mac has VoiceOver built in. Many blind visitors use Windows with NVDA (free) or JAWS, so NVDA on a PC is closer to what they hear.
-  - In Safari, Tab skips links unless you turn on "Press Tab to highlight each item" in Safari's Advanced settings. Don't mistake that for a problem with the site.
+  - On a Mac, Tab skips many links and buttons until you turn on two settings: **System Settings > Keyboard > Keyboard navigation**, and in Safari, **Safari > Settings > Advanced > Press Tab to highlight each item on a webpage**. Without them, a keyboard test can fail when the site is fine.
 
 **Time and cost.** Allow about an hour for a first audit, mostly the assistant working while you answer a few questions. Monthly re-checks are quicker. The skill is free; it runs on your assistant's plan, and a full audit uses a fair share of that plan's usage allowance.
 
