@@ -34,6 +34,16 @@ The audit always says what it couldn't check, and marks those rows "Not checked"
 
 **Where files go.** Pick one folder per site and keep every audit spreadsheet for that site in it. The skill looks there for earlier audits, so it can carry your ticks and notes forward. Exports can hold personal details (form responses, order notes, email addresses), so keep them somewhere private and delete them when you're done.
 
+**Where you run it.** The skill works the same everywhere, but the device you use decides which tools the assistant can reach.
+
+- **A phone (or the web app).** Easy for running an audit and reading the results. The assistant works in the cloud, using a cloud browser for live pages. That browser can't make its window narrower than about 500 pixels, can't run Lighthouse or other page scripts, and can't hand what it reads on a page to the skill's scripts. For an outside review that means only the pages it samples get checked.
+- **A laptop or desktop with the Claude desktop app.** If the chat is linked to your computer, the assistant can also use tools there: download a site's public page lists and run the export script on them, run Lighthouse, and check reflow at 320 pixels (or 400% zoom). Use this for a thorough check, especially before a deadline.
+- **PC or Mac.** The spreadsheet comes out the same. A few things differ:
+  - The scripts need Python, and Lighthouse needs Node. A Mac usually offers to install Python the first time it's needed; on Windows you install both yourself.
+  - Running the skill's scripts on your own Windows computer hasn't been tested yet.
+  - For the hand screen-reader check, a Mac has VoiceOver built in. Many blind visitors use Windows with NVDA (free) or JAWS, so NVDA on a PC is closer to what they hear.
+  - On a Mac, Tab skips many links and buttons until you turn on two settings: **System Settings > Keyboard > Keyboard navigation**, and in Safari, **Safari > Settings > Advanced > Press Tab to highlight each item on a webpage**. Without them, a keyboard test can fail when the site is fine.
+
 **Time and cost.** Allow about an hour for a first audit, mostly the assistant working while you answer a few questions. Monthly re-checks are quicker. The skill is free; it runs on your assistant's plan, and a full audit uses a fair share of that plan's usage allowance.
 
 ## 2. Your first audit
@@ -127,6 +137,19 @@ Some things to know:
 - **Documents and video** are listed, not judged: their tags, reading order and captions need checking by hand.
 - **Old content isn't automatically exempt.** Under the ADA Title II rule, an old file is exempt only if it meets every archived-content condition, and even exempt content must be made accessible when someone asks. Which applies is for you, or your counsel, to decide.
 - **Before a legal deadline**, get an expert review that includes screen-reader testing.
+
+### Checking a site you don't own
+
+The accessibility checks are useful on their own as a free first look for a neighbor: another library, a town committee, a nonprofit you volunteer with. Tell the assistant the site isn't yours, and it does an **outside review**:
+
+- **Public pages only.** No connection, no export, no sign-in, and nothing that probes security. It doesn't look at user lists or anyone's names.
+- **A sample of pages.** By default the home page and a handful of others. Ask for the ones that matter most to visitors, such as hours, contact, events, the catalog or search, and any donation or sign-up form: forms and menus are where public sites most often fail.
+- **What it does on each page:** reads it the way a screen reader sees it (names of buttons, links and pictures, headings, frames), tries the keyboard and the skip link, and checks the page at phone width. Lighthouse runs only where the assistant's browser can run it.
+- **The spreadsheet says what it is.** The Scorecard says "Limited: outside review of public pages", and Coverage lists what wasn't checked. The Accessibility criteria tab shows what failed and leaves most criteria "Not checked", which is accurate for an outside look.
+
+**What an outside review can't see:** the rest of the site's content, old posts and documents, the theme's settings, anything behind a sign-in, and anything a screen reader would catch that the page code doesn't show. Contrast taken from a screenshot is an estimate, and the row says so. The owner's own export is the next step if they want the whole picture.
+
+**Handing it over.** Ask the assistant for a short cover note to go with it. Keep it friendly and plain: what you looked at, the one or two things that matter most, and that it's an outside look, not an audit or a compliance check. Don't call the site "non-compliant", and don't offer to fix things unless they ask. Whether a legal deadline applies to them is theirs to decide.
 
 ## 7. What the audit doesn't do
 
