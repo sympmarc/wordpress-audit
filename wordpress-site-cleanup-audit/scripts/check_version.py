@@ -7,7 +7,7 @@
 
 Prints one line and always exits 0, so a failed check never stops an audit:
   up to date: 1.3.0
-  update available: 1.3.0 -> 1.4.0 https://github.com/sympmarc/wordpress-audit/releases/latest
+  update available: 1.3.0 -> 1.4.0 https://github.com/sympmarc/wp-audit-skill/releases/latest
   could not check: <reason>
 Tries the GitHub releases API, then the repository's version tags with `git ls-remote` (which
 works where git is allowed but the API is blocked). Every release gets its tag when it is
@@ -26,8 +26,8 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import VERSION  # noqa: E402
 
-API = "https://api.github.com/repos/sympmarc/wordpress-audit/releases/latest"
-REPO = "https://github.com/sympmarc/wordpress-audit"
+API = "https://api.github.com/repos/sympmarc/wp-audit-skill/releases/latest"
+REPO = "https://github.com/sympmarc/wp-audit-skill"
 PAGE = REPO + "/releases/latest"
 
 
