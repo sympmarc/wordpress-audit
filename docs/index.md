@@ -2,6 +2,8 @@
 
 # WP Audit Skill
 
+![WP Audit Skill, an AI skill: your AI assistant audits the site, and you get a spreadsheet to work through. Beside it, a sample Scorecard with an overall B and graded rows for security, cleanup and accessibility.](brand/banner-strip@2x.png)
+
 A cleanup audit for WordPress sites, run by your AI assistant.
 
 Most WordPress sites collect clutter: pages nobody links to anymore, broken links, old plugins, forgotten user accounts, images nobody uses. This skill has your AI assistant go through the site, find that sort of thing, and hand you a spreadsheet you can work through: what to fix first, why, and a box to tick when it's done. Next month, it checks again and updates the same spreadsheet.

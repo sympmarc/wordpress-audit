@@ -1,5 +1,7 @@
 # WP Audit Skill
 
+![WP Audit Skill, an AI skill: your AI assistant audits the site, and you get a spreadsheet to work through. Beside it, a sample Scorecard with an overall B and graded rows for security, cleanup and accessibility.](docs/brand/banner-strip@2x.png)
+
 A cleanup audit for WordPress sites, run by your AI assistant. (The skill itself is still called `wordpress-site-cleanup-audit` until version 1.9.0.)
 
 [![Latest release](https://img.shields.io/github/v/release/sympmarc/wp-audit-skill)](https://github.com/sympmarc/wp-audit-skill/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wp-audit-skill/total)](https://github.com/sympmarc/wp-audit-skill/releases) [![Tests](https://github.com/sympmarc/wp-audit-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/sympmarc/wp-audit-skill/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/sympmarc/wp-audit-skill)](LICENSE)

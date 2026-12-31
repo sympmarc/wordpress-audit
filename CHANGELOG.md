@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Logo and banners** (#155): the mark (four area tiles and a green tick), banners in two sizes and a tab icon, in `docs/brand/`, shown on the docs site and the README.
 - **History**: `docs/history.md`, a timeline of the project from the first audits to now, linked from the docs home page.
 - **New name** (#161): the project is now WP Audit Skill, at github.com/sympmarc/wp-audit-skill, with the docs at sympmarc.github.io/wp-audit-skill. Old repo links redirect. The skill's own name changes in 1.9.0.
 - **User guide** (#155): `docs/user-guide.md`, with a home page for GitHub Pages. Covers audits, the spreadsheet, re-checks, fixing, accessibility limits and Copilot Chat differences.

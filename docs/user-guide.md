@@ -1,5 +1,7 @@
 <!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
 
+![WP Audit Skill, an AI skill: your AI assistant audits the site, and you get a spreadsheet to work through. Beside it, a sample Scorecard with an overall B and graded rows for security, cleanup and accessibility.](brand/banner-strip@2x.png)
+
 # User guide
 
 This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.8.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wp-audit-skill#install) in the README.
