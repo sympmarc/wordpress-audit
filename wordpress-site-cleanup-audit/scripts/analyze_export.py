@@ -28,6 +28,7 @@ from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from privacy import has_email, redact  # noqa: E402
+from wcag import EXPORT_PARTLY, contrast  # noqa: E402
 
 PRIVATE_TYPES = re.compile(
     r"^(shop_order.*|shop_subscription|feedback|flamingo_.*|.*_entry|.*_entries|"
@@ -107,6 +108,7 @@ def file_name_alt(alt, src):
 # Hosts no visitor can reach: left over from an old server or platform.
 PRIVATE_HOST = re.compile(r"^(localhost|[^.]+|.+\.(local|internal|lan|intranet|corp|home)|10\.\d+\.\d+\.\d+|"
                           r"192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+)(:\d+)?$", re.I)
+OLD_PICTURE_PATH = re.compile(r"/_layouts/|/Lists/|/SiteAssets/|/PublishingImages/|/Style%20Library/|/Style Library/", re.I)
 OLD_PLATFORM_PATH = re.compile(r"\.aspx\b|/_layouts/|/Lists/|/cgi-bin/|\.cfm\b|\.asp\b|\.jsp\b|\.nsf\b", re.I)
 # Windows Live Writer / SkyDrive file names carry an account code such as "0003bffd870ea14f@live.com".
 LIVE_ID = re.compile(r"(?<![0-9a-z])[0-9a-f]{12,}@(live|hotmail|msn|outlook)\.com", re.I)
@@ -279,6 +281,16 @@ def read_item(el):
     return it
 
 
+POOR_ALT = re.compile(r"\s*(an? )?(image|picture|photo|photograph|graphic|screenshot|pic) of\b", re.I)
+BLOCK_ATTRS = re.compile(r"<!--\s*wp:([\w/-]+)\s+(\{.*?\})\s*/?-->", re.S)
+DOCUMENT = re.compile(r"\.(pdf|docx?|pptx?|xlsx?|odt|ods|odp|rtf)$", re.I)
+NOTICE = re.compile(r"flyer|flier|notice|newsletter|schedule|hours|agenda|event|poster|announce|closing|closed|"
+                    r"calendar|program|brochure|bulletin", re.I)
+DOC_ROWS = 60
+ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
+FAKE_BULLET = re.compile(r"\s*[\u2022\u00b7\u25aa\u25e6\u2023\u2013\u2014*-]\s+\S")
+
+
 class Page(HTMLParser):
     """Collect links, images, headings, tables and iframes from page content."""
 
@@ -291,9 +303,19 @@ class Page(HTMLParser):
         self.a = None
         self.tables = []
         self.empty_links = 0
+        # 1.9.0 accessibility checks (#153, #123)
+        self.no_text_links, self.empty_headings, self.fake_lists, self.new_window = [], 0, 0, 0
+        self.alts = []  # (alt, src) for site-wide repeats
+        self.media_embeds = 0
+        self.inline_colors = []  # (text color, background color) set on one element
+        self.h = None  # text of the heading being read
+        self.p = None  # lines of the paragraph being read
+        self.bullet_run = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if a.get("style"):
+            self.handle_starttag_style(a)
         if tag == "a":
             self.close_link()
             href = (a.get("href") or "").strip()
@@ -303,7 +325,9 @@ class Page(HTMLParser):
             if a.get("href"):
                 self.hrefs.append(a["href"])
                 self.a = {"text": "", "label": a.get("aria-label") or a.get("title") or "",
-                          "alt": "", "img": None}
+                          "alt": "", "img": None, "href": a["href"],
+                          "hidden": (a.get("aria-hidden") or "").lower() == "true",
+                          "blank": (a.get("target") or "").lower() == "_blank"}
         elif tag == "img":
             src = a.get("src") or ""
             self.srcs.append(src)
@@ -311,6 +335,10 @@ class Page(HTMLParser):
                 if part.strip():
                     self.srcs.append(part.split()[0])
             alt = a.get("alt")
+            if alt and alt.strip():
+                self.alts.append((" ".join(alt.split()), src))
+                if self.h is not None:
+                    self.h += alt
             if self.a is not None:
                 self.a["img"] = src
                 self.a["alt"] += alt or ""
@@ -327,14 +355,33 @@ class Page(HTMLParser):
                 self.srcs.append(a["poster"])
             if tag == "iframe" and not (a.get("title") or "").strip():
                 self.frames_no_title += 1
+            if tag in ("video", "audio") or re.search(r"youtube\.com|youtu\.be|vimeo\.com|wistia|soundcloud",
+                                                     a.get("src") or "", re.I):
+                self.media_embeds += 1
         elif re.fullmatch(r"h[1-6]", tag):
             self.headings.append(int(tag[1]))
+            self.h = a.get("aria-label") or ""
+        elif tag == "p":
+            self.p = [""]
+        elif tag == "br" and self.p is not None:
+            self.p.append("")
         elif tag == "table":
             self.tables.append(False)
         elif tag == "th" and self.tables:
             self.tables[-1] = True
 
+    def handle_starttag_style(self, a):
+        style = (a.get("style") or "").lower()
+        fg = re.search(r"(?<![-\w])color\s*:\s*(#[0-9a-f]{3,6})\b", style)
+        bg = re.search(r"background(?:-color)?\s*:\s*(#[0-9a-f]{3,6})\b", style)
+        if fg and bg:
+            self.inline_colors.append((fg.group(1), bg.group(1)))
+
     def handle_data(self, data):
+        if self.h is not None:
+            self.h += data
+        if self.p is not None:
+            self.p[-1] += data
         if self.a is not None:
             self.a["text"] += data
 
@@ -342,7 +389,12 @@ class Page(HTMLParser):
         a, self.a = self.a, None
         if not a:
             return
-        words = " ".join(a["text"].split())
+        words = " ".join(ZERO_WIDTH.sub("", a["text"]).split())
+        if a["blank"] and not re.search(r"new (window|tab)|opens? in", f"{words} {a['label']}", re.I):
+            self.new_window += 1
+        if a["img"] is None and not words and not a["label"].strip() and not a["hidden"] \
+                and not a["href"].startswith("#"):
+            self.no_text_links.append(a["href"])  # read out as an address, or nothing (#123)
         if a["img"] is not None and not (words or a["alt"].strip() or a["label"].strip()):
             self.bare_linked.append(a["img"])
             if a["img"] in self.no_alt:  # report it once, as a linked image
@@ -353,6 +405,22 @@ class Page(HTMLParser):
             self.url_text.append(words)
 
     def handle_endtag(self, tag):
+        if re.fullmatch(r"h[1-6]", tag) and self.h is not None:
+            if not ZERO_WIDTH.sub("", self.h).strip():
+                self.empty_headings += 1
+            self.h = None
+        elif tag == "p" and self.p is not None:
+            bullets = sum(1 for line in self.p if FAKE_BULLET.match(line))
+            if bullets >= 2:
+                self.fake_lists += 1  # several typed bullets in one paragraph
+                self.bullet_run = 0
+            elif bullets == 1 and len([x for x in self.p if x.strip()]) == 1:
+                self.bullet_run += 1  # one typed bullet per paragraph: a list made of paragraphs
+                if self.bullet_run == 2:
+                    self.fake_lists += 1
+            else:
+                self.bullet_run = 0
+            self.p = None
         if tag == "a":
             self.close_link()
         elif tag == "table" and self.tables and not self.tables.pop():
@@ -441,6 +509,7 @@ class Audit:
         self.media_used, self.media_ids = set(), set()
         self.outside = defaultdict(set)  # address on another site -> titles of public pages linking to it
         self.private_links = defaultdict(set)  # host no visitor can reach -> pages
+        self.broken_pictures = defaultdict(set)  # host of pictures that can't load -> pages (#122)
         self.old_paths = defaultdict(set)      # another platform's path pattern on the site's own address -> pages
         self.unreadable = defaultdict(set)     # addresses that can't be parsed (placeholders like [your blog URL]) -> pages
         self.empty_link_pages = []
@@ -581,6 +650,14 @@ class Audit:
             self.media_refs(it, body)
             if not public:
                 continue
+            where = it["title"] or it["link"]
+            for u in page.srcs:  # pictures from a server no visitor can reach, or an old platform's paths (#122)
+                u = u.strip().replace("&amp;", "&")
+                if re.match(r"https?://", u, re.I) and readable(u):
+                    h = self.host(u)
+                    if (PRIVATE_HOST.match(h) and not EXAMPLE_HOSTS.match(h)) or \
+                            (h == self.host(self.base) and OLD_PICTURE_PATH.search(u)):
+                        self.broken_pictures[h].add(where)
             for u in page.hrefs:
                 u = u.strip().replace("&amp;", "&").rstrip(".,;")
                 if not re.match(r"https?://", u, re.I):
@@ -873,6 +950,12 @@ class Audit:
 
     def leftovers(self):
         """Links left from an old server or platform, and links to services that have closed."""
+        for host, pages in sorted(self.broken_pictures.items(), key=lambda x: -len(x[1])):
+            self.add("Broken links", "Medium", f"Pictures from {host}", "",
+                     f"{len(pages)} page(s) show pictures from {host}, which visitors can't load.",
+                     "Upload each picture to the Media Library and replace it in the page; search and replace on "
+                     "the server name won't bring the picture back.",
+                     f"For example: {examples(sorted(pages))}", "Pictures that don't load")
         for host, pages in sorted(self.private_links.items(), key=lambda x: -len(x[1])):
             bare = host.split(":")[0].lower()
             if bare in MISTYPED_SITES:
@@ -1058,6 +1141,121 @@ class Audit:
                 self.add("Accessibility", "Medium", it["title"], it["link"],
                          f"{p.frames_no_title} embedded frame(s) without a title.", "Add a title to each.",
                          "Found in the export", "Embedded frames without a title")
+            self.accessibility_more(it, p)
+        self.accessibility_site()
+
+    def accessibility_more(self, it, p):
+        """The 1.9.0 content checks (#153, #123): one row per page and kind."""
+        t, link = it["title"], it["link"]
+        if p.no_text_links:
+            self.add("Accessibility", "Medium", t, link, f"{len(p.no_text_links)} link(s) with no text, picture or label.",
+                     "Give each link words, or remove links left empty (often a thumbnail moved out of its link).",
+                     f"For example: {examples(p.no_text_links)}", "Links with no text")
+        if p.empty_headings:
+            self.add("Accessibility", "Medium", t, link, f"{p.empty_headings} empty heading(s).",
+                     "Delete empty headings, or give them text. Use spacing, not headings, for gaps.",
+                     "Found in the export", "Empty headings")
+        if p.fake_lists:
+            self.add("Accessibility", "Low", t, link, f"{p.fake_lists} list(s) typed with dashes or bullets.",
+                     "Use the List block, so screen readers announce a list and its length.",
+                     "Found in the export", "Lists typed as paragraphs")
+        if p.media_embeds:
+            self.add("Accessibility", "Low", t, link, f"{p.media_embeds} video or audio embed(s) to check by hand.",
+                     "Check each has accurate captions (not only automatic ones) and, for audio, a transcript.",
+                     "Captions can't be checked from the export", "Videos and audio to check for captions")
+        poor = [a for a, _ in p.alts if POOR_ALT.match(a)]
+        if poor:
+            self.add("Accessibility", "Low", t, link, f"{len(poor)} alt text(s) that start \"image of\" or similar.",
+                     "Drop the opening words: screen readers already say it's an image.",
+                     f"For example: {examples(poor)}", "Alt text that starts \"image of\"")
+        long_alt = [a for a, _ in p.alts if len(a) > 250]
+        if long_alt:
+            self.add("Accessibility", "Low", t, link, f"{len(long_alt)} very long alt text(s), over 250 characters.",
+                     "Keep alt text to a sentence; put longer descriptions in the caption or page text.",
+                     f"For example: {examples([a[:60] + '...' for a in long_alt])}", "Very long alt text")
+        low = []
+        for m in BLOCK_ATTRS.finditer(it.get("content") or ""):
+            try:
+                color = (json.loads(m.group(2)).get("style") or {}).get("color") or {}
+            except (ValueError, AttributeError):
+                continue
+            ratio = contrast(color.get("text"), color.get("background")) if isinstance(color, dict) else None
+            if ratio is not None and ratio < 4.5:
+                low.append((ratio, color["text"], color["background"]))
+        for fg, bg in p.inline_colors:
+            ratio = contrast(fg, bg)
+            if ratio is not None and ratio < 4.5:
+                low.append((ratio, fg, bg))
+        if low:
+            worst = min(low)
+            self.add("Accessibility", "Medium", t, link,
+                     f"{len(low)} block(s) with text and background colors below 4.5:1 (lowest {worst[0]}:1, "
+                     f"{worst[1]} on {worst[2]}).",
+                     "Darken the text or lighten the background until it reaches 4.5:1 (3:1 for large or bold "
+                     "headings). The block's color settings show the ratio in most editors.",
+                     "Colors set on blocks in the export; the theme's own colors aren't checked here",
+                     "Low-contrast colors set on blocks")
+
+    def accessibility_site(self):
+        """Site-wide accessibility checks: repeated alt text, documents, and an accessibility statement."""
+        blank = [(it["title"], self.pages[i].new_window) for i, it in self.content.items() if self.pages[i].new_window]
+        if blank:  # advisory (WCAG 3.2.5 is AAA), so one row for the site rather than one per page
+            self.add("Accessibility", "Low", f"{sum(n for _, n in blank)} links on {len(blank)} pages open a new window", "",
+                     "Links open a new window or tab without saying so, which disorients screen-reader and keyboard users.",
+                     "Add \"(opens in a new tab)\" to the link text, or let links open in the same window.",
+                     f"For example: {examples([t for t, _ in sorted(blank, key=lambda x: -x[1])])}",
+                     "Links that open a new window without saying so")
+        uses = defaultdict(set)
+        for i, it in self.content.items():
+            for alt, src in self.pages[i].alts:
+                if len(alt) > 3 and src:
+                    uses[alt.lower()].add(media_key(src))
+        repeated = sorted((a for a, srcs in uses.items() if len(srcs) > 1), key=lambda a: -len(uses[a]))
+        if repeated:
+            self.add("Accessibility", "Low", f"{len(repeated)} alt text(s) used for different pictures", "",
+                     "The same alt text describes different pictures, so screen-reader users can't tell them apart.",
+                     "Describe each picture, or mark purely decorative ones as decorative. A logo used in "
+                     "several places is fine.", f"For example: {examples(repeated)}", "Same alt text on different pictures")
+        uploaded = {media_key(m["file"]): m["date"][:10] for m in self.items.values()
+                    if m["type"] == "attachment" and m.get("file")}
+        docs = defaultdict(set)
+        for i, it in self.content.items():
+            for h in self.pages[i].hrefs:
+                if DOCUMENT.search(h.split("#")[0]):
+                    docs[h.split("#")[0].split("?")[0]].add(i)
+        old = (date.today() - timedelta(days=730)).isoformat()
+        page_like, other = [], []
+        for url, where in sorted(docs.items()):
+            name = unquote(url.rstrip("/").rsplit("/", 1)[-1])
+            day = uploaded.get(media_key(url), "")
+            pages = examples([self.content[w]["title"] for w in where])
+            note = f"Linked from {pages}." + (f" Uploaded {day}." if day else "")
+            if day and day < old:
+                note += (" Older than two years: an archive-review candidate. Under the US ADA Title II rule, "
+                         "old content is exempt only if it meets all the archived-content conditions; check with "
+                         "counsel rather than assuming it is.")
+            (page_like if len(where) == 1 and NOTICE.search(name) else other).append((name, url, note))
+        for rows, pri, kind, problem, fix in (
+                (page_like, "Medium", "Documents that could be pages",
+                 "A notice-style document (flyer, newsletter, schedule or similar) posted as a file.",
+                 "Turn it into a page or post: accessible from the start, easier to find and to read on a phone. "
+                 "Then unpublish the file and point the old link at the page."),
+                (other, "Low", "Documents to check by hand",
+                 "A document linked from the site. Its accessibility can't be judged from the export.",
+                 "Check it has tags, a title, a language and a sensible reading order (PDF), or headings and alt "
+                 "text (Word). Forms and official records stay documents; fix or replace any that fail.")):
+            for name, url, note in rows[:DOC_ROWS]:
+                self.add("Accessibility", pri, name, url, problem, fix, note, kind)
+            if len(rows) > DOC_ROWS:
+                self.add("Accessibility", pri, f"{len(rows) - DOC_ROWS} more {kind.lower()}", "",
+                         problem, fix, "Not listed one by one; the assistant can list them.", kind)
+        pages = [it for it in self.content.values() if it["type"] == "page"]
+        if pages and not any(re.search(r"accessib", f"{it['title']} {it.get('slug', '')}", re.I) for it in pages):
+            self.add("Accessibility", "Info", "No accessibility statement", "",
+                     "No page says what accessibility standard the site aims for or how to ask for help.",
+                     "Add a short page: the standard you aim for (such as WCAG 2.1 AA), known problems, and how to "
+                     "ask for an accessible version. Link it from the footer.",
+                     "No published page with \"accessibility\" in its title or address", "Accessibility statement")
 
     def forms_in(self, content, seen=()):
         """{(kind of form, where it sends)} for the forms in some content, following synced and saved forms."""
@@ -1344,6 +1542,8 @@ def main():
             "form_responses": response_counts,
             "outside_links": audit.outside_links(),
             "unused_media_all": audit.unused_list,
+            # Criteria the export's content checks reach, in part (content only, not the theme): see wcag.py
+            "wcag_partly_checked_from_export": EXPORT_PARTLY,
         },
         # Set to true once each kind's starting priority has been reviewed for this site (SKILL.md, section 5).
         "priorities_reviewed": False,

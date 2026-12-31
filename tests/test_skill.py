@@ -1556,11 +1556,11 @@ REAL = FIXTURES / "real"
 
 @pytest.mark.parametrize("name, site, tabs, comments, media, unused", [
     ("wordpress-com-export.xml", "https://mdapersonal.wordpress.com",
-     {"Unlinked pages": 1, "Broken links": 1, "Other checks": 1, "Unused media": 3, "Accessibility": 4},
+     {"Unlinked pages": 1, "Broken links": 1, "Other checks": 1, "Unused media": 3, "Accessibility": 6},
      {"approved": 11, "pingbacks": 1}, 22, 3),
     ("jetpack-export.xml", "https://sympmarc.com",
      {"Broken links": 13, "Unlinked pages": 4, "Drafts and private": 13, "Other checks": 2, "Store and media": 2,
-      "Unused media": 40, "Accessibility": 14},
+      "Unused media": 40, "Accessibility": 16},
      {"approved": 19, "pingbacks": 7}, 44, 40),
 ])
 def test_real_exports(name, site, tabs, comments, media, unused, tmp_path):

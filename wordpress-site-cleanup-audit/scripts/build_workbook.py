@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
                      VERSION, archive_counts, archive_weight, clean_kind, limited, summarize)
 from privacy import KEEP_TABS, redact  # noqa: E402
+import wcag  # noqa: E402
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
 from openpyxl import Workbook, load_workbook
@@ -46,6 +47,10 @@ COLUMNS = [("Done", 7), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem"
            ("First found", 13), ("Kind", 26)]
 PAGE_SCORES = [("Page", 34), ("Link", 44), ("Score", 8), ("Date checked", 13), ("Main issues", 60)]
 PAGE_SCORES_TAB = "Page scores"
+CRITERIA_TAB = "Accessibility criteria"
+HAND_TAB = "Hand checks"
+CRITERIA_COLS = [("Criterion", 11), ("Name", 44), ("Level", 8), ("Result", 18), ("Open problems", 10),
+                 ("How it was checked", 70)]
 HELPERS = ["Counted", "Weight"]  # hidden formula columns L and M on each detail tab
 ARCHIVE = [("Original tab", 18), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
            ("Evidence", 42), ("Owner", 16), ("First found", 13), ("Date fixed", 13),
@@ -221,6 +226,22 @@ def scorecard(wb, data, site, when, blank):
         c.font = Font(name=FONT, size=11, bold=True, color="8A5A00")
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=HEAD_ROW, start_column=3, end_row=HEAD_ROW + 1, end_column=9)
+        # Desktop Excel doesn't grow merged rows to fit, so the note was cut off (#160): size the rows here.
+        per_line = 80  # characters across columns C to I at 11 pt bold
+        lines = sum(max(1, -(-len(n) // per_line)) for n in notes)
+        if lines > 2:
+            ws.row_dimensions[HEAD_ROW + 1].height = 15 * lines - 19 + 4
+    deadline = None if blank else data.get("accessibility_deadline")
+    if deadline and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(deadline)):  # (#157)
+        y, m, d = (int(x) for x in str(deadline).split("-"))
+        res = f"'{CRITERIA_TAB}'!$D${HEADER + 1}:$D${HEADER + len(wcag.CRITERIA)}"
+        lvl = f"'{CRITERIA_TAB}'!$C${HEADER + 1}:$C${HEADER + len(wcag.CRITERIA)}"
+        put(ws, HEAD_ROW + 10, 1, "Accessibility deadline", bold=True)
+        ws.cell(HEAD_ROW + 10, 2).value = (
+            f'="{deadline}: "&MAX(0,DATE({y},{m},{d})-TODAY())&" days left. {wcag.STANDARD}: "'
+            f'&COUNTIFS({res},"Fails",{lvl},"A")&" A and "&COUNTIFS({res},"Fails",{lvl},"AA")&" AA criteria failing, "'
+            f'&COUNTIF({res},"Not checked")&" not checked (see {CRITERIA_TAB})."')
+        ws.cell(HEAD_ROW + 10, 2).alignment = Alignment(horizontal="left", vertical="top")
     # URGENT holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
     put(ws, HEAD_ROW + 9, 1, "Capped", bold=True)
     ws.cell(HEAD_ROW + 9, 2).alignment = Alignment(horizontal="left", vertical="top")
@@ -432,6 +453,87 @@ def history_row(data, when):
     return row
 
 
+def wcag_evidence(r):
+    """An Accessibility row's Evidence, starting with the WCAG criteria it fails (#151)."""
+    ev = str(r.get("evidence") or "")
+    if ev.startswith("WCAG:"):
+        return ev
+    tag = wcag.label(wcag.criteria_for(r.get("kind") or r.get("item") or "", r.get("problem") or "", r.get("wcag")))
+    return f"{tag} {ev}".strip() if tag else ev
+
+
+def criteria_checked(data):
+    """{criterion: (fully checked?, how)} from what the run says it checked (#152). Fully only when it says so."""
+    out = {}
+
+    def note(cid, how, full=False):
+        was_full, hows = out.get(cid, (False, []))
+        out[cid] = (was_full or full, hows + [how] if how and how not in hows else hows)
+    for cid in (data.get("facts") or {}).get("wcag_partly_checked_from_export") or []:
+        note(cid, "Content in the export (not the theme or live pages)")
+    pages = data.get("lighthouse") or []
+    if pages:
+        for cid in wcag.LIGHTHOUSE_PARTLY:
+            note(cid, f"Lighthouse automated checks on {len(pages)} page{'s' if len(pages) != 1 else ''}")
+    hand = data.get("hand_checks") or []
+    for name, _, ids in wcag.HAND_CHECKS:
+        done = [h for h in hand if (h.get("checks") or {}).get(name) in ("Pass", "Fail")]
+        for cid in ids if done else []:
+            note(cid, f"By hand on {len(done)} page{'s' if len(done) != 1 else ''} ({name.lower()})")
+    for c in data.get("wcag_checked") or []:
+        if isinstance(c, dict) and c.get("id") in wcag.NAMES:
+            note(c["id"], c.get("how", ""), bool(c.get("full")))
+    return out
+
+
+def criteria_sheet(wb, data, blank):
+    """One row per WCAG criterion: Fails (open rows say so), Partly checked, No failures found or Not checked."""
+    checked = {} if blank else criteria_checked(data)
+    acc = f"'Accessibility'!$G${HEADER + 1}:$G${DETAIL_ROWS}"
+    done = f"'Accessibility'!$A${HEADER + 1}:$A${DETAIL_ROWS}"
+    rows = []
+    for cid, name, level in wcag.CRITERIA + wcag.BEYOND:
+        full, hows = checked.get(cid, (False, []))
+        static = "No failures found" if full else ("Partly checked" if hows else "Not checked")
+        rows.append({"Criterion": cid, "Name": name, "Level": level + (" (beyond 2.1)" if (cid, name, level) in wcag.BEYOND else ""),
+                     "Result": static, "How it was checked": "; ".join(hows) or ("" if blank else "Not checked")})
+    ws = sheet(wb, CRITERIA_TAB, CRITERIA_COLS, rows, f"Accessibility criteria ({wcag.STANDARD})", "", 0)
+    first, last = HEADER + 1, HEADER + len(rows)
+    res, lvl = f"$D${first}:$D${last}", f"$C${first}:$C${last}"
+    for r, row in enumerate(rows, first):
+        ws.cell(r, 5).value = f'=COUNTIFS({acc},"* "&A{r}&" *",{done},"{OPEN}")'
+        ws.cell(r, 4).value = f'=IF(E{r}>0,"Fails","{row["Result"]}")'
+        ws.cell(r, 5).alignment = Alignment(horizontal="center", vertical="top")
+    ws["A2"] = (f'="Fails: "&COUNTIFS({res},"Fails",{lvl},"A")&" at level A and "&COUNTIFS({res},"Fails",{lvl},"AA")'
+                f'&" at AA. Partly checked: "&COUNTIF({res},"Partly checked")&". Not checked: "&COUNTIF({res},"Not checked")'
+                f'&". Evidence, not a conformance claim: get an expert review, with a screen reader, before a legal deadline."')
+    ws["A2"].font = Font(name=FONT, size=11, color="5A6570")
+    pos = wb.sheetnames.index(HAND_TAB if HAND_TAB in wb.sheetnames else
+                              PAGE_SCORES_TAB if PAGE_SCORES_TAB in wb.sheetnames else "Accessibility")
+    wb.move_sheet(ws, offset=pos + 1 - wb.sheetnames.index(CRITERIA_TAB))
+    return ws
+
+
+def hand_sheet(wb, pages, when):
+    """The fixed hand checks for each sampled live page (#154): Pass, Fail, Not checked or Not applicable."""
+    cols = [("Page", 30), ("Link", 40)] + [(n, 13) for n, _, _ in wcag.HAND_CHECKS] + [("Date checked", 13)]
+    rows = []
+    for h in pages:
+        row = {"Page": h.get("page", ""), "Link": h.get("link", ""), "Date checked": h.get("date", when)}
+        for n, _, _ in wcag.HAND_CHECKS:
+            row[n] = (h.get("checks") or {}).get(n) or "Not checked"
+        rows.append(row)
+    ws = sheet(wb, HAND_TAB, cols, rows, "Hand checks on live pages",
+               "Each sampled page, checked by a person or an assistant with a browser. Focus not hidden and "
+               "Target size go beyond WCAG 2.1. Every Fail also has a row on the Accessibility tab.", 10)
+    last = HEADER + len(rows) + 10
+    dv = DataValidation(type="list", formula1='"' + ",".join(wcag.HAND_RESULTS) + '"', allow_blank=True)
+    ws.add_data_validation(dv)
+    dv.add(f"C{HEADER + 1}:{get_column_letter(2 + len(wcag.HAND_CHECKS))}{last}")
+    anchor = PAGE_SCORES_TAB if PAGE_SCORES_TAB in wb.sheetnames else "Accessibility"
+    wb.move_sheet(ws, offset=wb.sheetnames.index(anchor) + 1 - wb.sheetnames.index(HAND_TAB))
+
+
 def history_sheet(wb, rows):
     cols = HISTORY_COLS + [(t, 12, t) for t in TABS]
     ws = wb.create_sheet("History")
@@ -547,7 +649,8 @@ def order_notes(data):
     """Summary and priority disagreements that must be fixed before delivering (not only warned about)."""
     out = [n for n in priority_notes(data) if "no High step" in n]
     rank = {p: i for i, p in enumerate(STEP_PRIORITIES)}
-    steps = [s for s in data.get("summary", []) if not s.get("done") and s.get("priority") in rank]
+    # a step marked "first" (keep, retire or redirect a dormant site, #121) may lead whatever its priority
+    steps = [s for s in data.get("summary", []) if not s.get("done") and s.get("priority") in rank and not s.get("first")]
     for a, b in zip(steps, steps[1:]):
         if rank[b["priority"]] < rank[a["priority"]]:
             out.append(f"Summary steps aren't in priority order: \"{b['action'][:50]}\" ({b['priority']}) "
@@ -711,7 +814,8 @@ def build(data, out, blank):
         found = data.get("tabs", {}).get(tab, [])
         rows = [{"Done": DONE if r.get("done") else OPEN, "Priority": r["priority"], "Item": r["item"],
                  "Link": r.get("link", ""), "Problem": r["problem"], "Suggested fix": r["fix"],
-                 "Evidence": r["evidence"], "Owner": r.get("owner", ""),
+                 "Evidence": wcag_evidence(r) if tab == "Accessibility" else r["evidence"],
+                 "Owner": r.get("owner", ""),
                  "Date fixed": r.get("date_fixed", ""), "First found": r.get("first_found", when),
                  "Kind": clean_kind(r.get("kind") or r["item"])}
                 for r in found]
@@ -735,6 +839,9 @@ def build(data, out, blank):
         for r in range(HEADER + 1, HEADER + len(prow) + 1):
             ws.cell(r, 3).alignment = Alignment(horizontal="center", vertical="top")
         wb.move_sheet(ws, offset=wb.sheetnames.index("Accessibility") + 1 - wb.sheetnames.index(PAGE_SCORES_TAB))
+    if data.get("hand_checks"):
+        hand_sheet(wb, data["hand_checks"], when)
+    criteria_sheet(wb, data, blank)
     cov = [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
            for c in data.get("coverage", [])]
     sheet(wb, "What was checked", COVERAGE, cov, "What was checked", "Anything not listed here was not checked.", 30)

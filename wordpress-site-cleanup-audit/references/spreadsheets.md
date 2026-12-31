@@ -19,6 +19,10 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `outside_review` (optional): true for someone else's site, reviewed from outside.
 - `site_notes` (optional): one or two short lines shown beside the grade, such as "Dormant: the grade says little about this site" or "Private site: priorities reflect harm now".
 - `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
+- `accessibility_deadline`, `hand_checks` and `wcag_checked` (optional): a legal or other deadline, the hand checks on live pages, and criteria checked fully. See `accessibility.md`. A row may also carry `wcag` (a list of criteria) to name what it fails.
+- `first` on a summary step (optional): lets that one step lead whatever its priority. Only for the dormant-site decision in `checks.md`.
+
+**In Microsoft 365 Copilot Chat** a changed file can't be saved over its original. Deliver each result as a new file in Documents > Copilot > Created, named `<original name> updated YYYY-MM-DD.xlsx` (a rebuild: the audit's name and today's date) unless that name is taken, with its link, never a `sandbox://` one. Save only the finished, verified file: build and recalculate in your working space, and never save the untidied first build or another copy beside it.
 
 ## Naming and saving
 

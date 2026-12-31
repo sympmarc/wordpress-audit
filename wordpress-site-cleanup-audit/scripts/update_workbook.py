@@ -256,10 +256,14 @@ def main():
             else:
                 count["still open"] += 1
 
+    passed = re.compile(r"(passed|checks? (that )?passed|no problems?)\b", re.I)
     for k, prev in old.items():
         if k in matched:
             continue
         tab = prev["tab"]
+        if passed.match(prev.get("kind") or prev.get("item") or ""):
+            count["passed notes dropped"] = count.get("passed notes dropped", 0) + 1  # a check that passed, not a fix (#120)
+            continue
         if tab not in rechecked and not prev["done"]:
             tabs.setdefault(tab, []).append(prev)
             count["kept, not rechecked"] += 1
@@ -331,6 +335,25 @@ def main():
 
     new["archive"] = archive
     new["resolved_this_check"] = count["resolved"]
+    # Keep the accessibility deadline and the last hand checks unless this check sets new ones (#157, #154).
+    if not new.get("accessibility_deadline") and "Scorecard" in wb.sheetnames:
+        sc = wb["Scorecard"]
+        for r in range(1, 20):
+            if sc.cell(r, 1).value == "Accessibility deadline":
+                m = re.search(r"\d{4}-\d{2}-\d{2}", str(sc.cell(r, 2).value or ""))
+                if m:
+                    new["accessibility_deadline"] = m.group(0)
+    if not new.get("hand_checks") and "Hand checks" in wb.sheetnames:
+        hs = wb["Hand checks"]
+        head = [c.value for c in hs[HEADER]]
+        kept_hand = []
+        for r in range(HEADER + 1, hs.max_row + 1):
+            row = dict(zip(head, (c.value for c in hs[r])))
+            if row.get("Page"):
+                kept_hand.append({"page": row["Page"], "link": row.get("Link") or "", "date": day(row.get("Date checked")),
+                                  "checks": {k: v for k, v in row.items() if k not in ("Page", "Link", "Date checked") and v}})
+        if kept_hand:
+            new["hand_checks"] = kept_hand
     # Last check, scored with the current rules so the comparison is fair.
     present = {t: old_rows[t] for t in TABS if t in wb.sheetnames}
     status = {t: old_status.get(t, "Checked" if t in present else "Not checked") for t in TABS}
