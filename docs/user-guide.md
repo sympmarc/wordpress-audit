@@ -34,6 +34,16 @@ The audit always says what it couldn't check, and marks those rows "Not checked"
 
 **Where files go.** Pick one folder per site and keep every audit spreadsheet for that site in it. The skill looks there for earlier audits, so it can carry your ticks and notes forward. Exports can hold personal details (form responses, order notes, email addresses), so keep them somewhere private and delete them when you're done.
 
+**Where you run it.** The skill works the same everywhere, but the device you use decides which tools the assistant can reach.
+
+- **A phone (or the web app).** Easy for running an audit and reading the results. The assistant works in the cloud, using a cloud browser for live pages. That browser can't make its window narrower than about 500 pixels, can't run Lighthouse or other page scripts, and can't hand what it reads on a page to the skill's scripts. For an outside review that means only the pages it samples get checked.
+- **A laptop or desktop with the Claude desktop app.** If the chat is linked to your computer, the assistant can also use tools there: download a site's public page lists and run the export script on them, run Lighthouse, and check reflow at 320 pixels (or 400% zoom). Use this for a thorough check, especially before a deadline.
+- **PC or Mac.** The spreadsheet comes out the same. A few things differ:
+  - The scripts need Python, and Lighthouse needs Node. A Mac usually offers to install Python the first time it's needed; on Windows you install both yourself.
+  - The skill's commands on your own computer have been tested on a Mac, not yet on Windows.
+  - For the hand screen-reader check, a Mac has VoiceOver built in. Many blind visitors use Windows with NVDA (free) or JAWS, so NVDA on a PC is closer to what they hear.
+  - In Safari, Tab skips links unless you turn on "Press Tab to highlight each item" in Safari's Advanced settings. Don't mistake that for a problem with the site.
+
 **Time and cost.** Allow about an hour for a first audit, mostly the assistant working while you answer a few questions. Monthly re-checks are quicker. The skill is free; it runs on your assistant's plan, and a full audit uses a fair share of that plan's usage allowance.
 
 ## 2. Your first audit
