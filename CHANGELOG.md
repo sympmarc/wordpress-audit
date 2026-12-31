@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **User guide** (#155): `docs/user-guide.md`, with a home page for GitHub Pages. Covers audits, the spreadsheet, re-checks, fixing, accessibility limits and Copilot Chat differences.
 - **Replacement list**: two rows from real audits. XRDS-Simple (closed on WordPress.org; delete, nothing replaces it) and PuSHPress (not updated in about five years; WebSub is the maintained alternative).
 
 ## 1.8.0 (2026-12-30)
