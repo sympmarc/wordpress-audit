@@ -24,7 +24,11 @@ It gives the overall score and grade now (from today's ticks, and whether it is 
 
 If `lighthouse.pages` is not zero, give the median and lowest page score in one line, and explain that Lighthouse scores each live page with automated checks while the Accessibility grade counts open problems, so the two can differ.
 
-If `nothing_changed` is true, nothing was ticked, no Summary step was done and no re-check ran in the period. Say so, and suggest recording any fixes first (`record-fixes.md`) or skipping this report; write it only if the owner still wants it. `new_in_period` counts problems first found during the period (by area, how many High, how many still open): mention them plainly in "What's next", naming new user accounts or plugins, so readers see the site changing as well as the fixes. It is empty for a first audit. Weekly reports work from ticks alone: new problems, and confirmation that fixes worked on the site, come only from a re-check.
+If `nothing_changed` is true, nothing was ticked, no Summary step was done and no re-check ran in the period. Say so, and suggest recording any fixes first (`record-fixes.md`) or skipping this report; write it only if the owner still wants it. `new_in_period` counts problems first found during the period (by area, how many High, how many still open): mention them plainly in "What's next", naming new user accounts or plugins, so readers see the site changing as well as the fixes. It is empty for a first audit.
+
+**Accessibility** (`accessibility`, when the Accessibility area was checked): add a short section in plain words. Say how many WCAG 2.1 AA criteria are failing at level A and AA, which ones in everyday terms ("some pictures have no description"), how many were only partly checked or not checked, how many documents could become pages or need an archive review, and, with a deadline, how long is left. Always include `not_a_conformance_claim` in your own words: never say the site is compliant or meets the standard.
+
+Weekly reports work from ticks alone: new problems, and confirmation that fixes worked on the site, come only from a re-check.
 
 Use `score_now` as the one score in the report. If `score_note` is not empty, the spreadsheet itself shows a different number (`spreadsheet_shows`): say so in one plain sentence based on the note, so a reader who opens the spreadsheet isn't confused, and suggest converting older spreadsheets (see `spreadsheets.md`).
 

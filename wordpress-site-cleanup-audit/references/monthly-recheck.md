@@ -36,3 +36,5 @@ python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cle
 Monthly suits most sites: plugins go out of date, links break, and new pages go up unlinked. Suggest a re-check sooner after a big change: a PHP or WordPress upgrade, a redesign, a move to a new host, or several plugins added or removed; a security scare or edits nobody recognizes; or before a launch, fundraising drive or event that brings more visitors. On a busy store, failed orders and coupons can be checked weekly while the rest stays monthly.
 
 More frequent full runs rarely help a small site: little changes in a week, fixes take time, each run costs usage and a fresh export (so an unattended run can only redo checks that use connected tools), and urgent problems such as downtime or malware need the host's or Jetpack's monitoring rather than an audit.
+
+**Accessibility:** the merge keeps the accessibility deadline and the last hand checks unless this check sets new ones. Redo the hand checks on pages that changed, and say on the Accessibility criteria tab's criteria what moved since the last check.
