@@ -193,3 +193,24 @@ def test_passed_notes_are_not_resolved(findings, tmp_path):
         assert merged["resolved_this_check"] == 0, mode
         assert not any("Passed" in str(r.get("item")) for r in merged["tabs"].get("Unlinked pages", []))
         assert not any("Passed" in str(a.get("item")) for a in merged.get("archive") or [])
+
+
+def test_long_site_note_gets_room(findings, tmp_path):
+    data = complete(findings)
+    data["site_notes"] = ["Dormant: nobody has posted since 2021, and the grade says little about a site nobody visits. " * 2,
+                          "Private site: priorities reflect the harm now, not if it were made public again later on."]
+    src = tmp_path / "f.json"
+    src.write_text(json.dumps(data))
+    out = tmp_path / "audit.xlsx"
+    run("build_workbook.py", src, out)
+    sc = load_workbook(out)["Scorecard"]
+    assert (sc.row_dimensions[5].height or 0) > 20  # desktop Excel doesn't grow merged rows by itself (#160)
+
+
+def test_wording_from_real_audits_maps_to_criteria():
+    assert wcag.criteria_for("Seven kit names are too pale", "three in green (2.03 to 1)") == ["1.4.3"]
+    assert wcag.criteria_for("The search button in the header", "The search button in the header has no name.") == ["4.1.2"]
+    assert wcag.criteria_for("x", "2 embedded frame(s) without a title.") == ["4.1.2"]
+    assert wcag.criteria_for("Linked images have no description, so") == ["1.1.1", "2.4.4"]
+    assert wcag.criteria_for("Non-text contrast on buttons") == ["1.4.11"]
+    assert wcag.criteria_for("Hours text overlaps itself") == ["1.4.10"]
