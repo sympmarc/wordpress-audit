@@ -1,4 +1,4 @@
-<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
+<!-- Part of WP Audit Skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
 
 ![WP Audit Skill, an AI skill: your AI assistant audits the site, and you get a spreadsheet to work through. Beside it, a sample Scorecard with an overall B and graded rows for security, cleanup and accessibility.](brand/banner-strip@2x.png)
 

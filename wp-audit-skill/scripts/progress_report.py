@@ -27,6 +27,50 @@ from build_workbook import DONE, HEADER, PRIORITIES, TABS  # noqa: E402
 from scoring import VERSION, limited, summarize  # noqa: E402
 from update_workbook import earlier_version, older_layout, rows_any, scorecard_status  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
+import wcag  # noqa: E402
+
+
+def accessibility_section(wb):
+    """Plain facts for the report's accessibility section (#158): criteria, documents, the deadline.
+
+    Worked out from the rows, as they're ticked today, so the file doesn't need recalculating.
+    """
+    if "Accessibility" not in wb.sheetnames:
+        return None
+    acc = [r for r in rows(wb["Accessibility"]) if r.get("Done") != DONE]
+    failing = Counter()
+    for r in acc:
+        for cid in re.findall(r"(?<=[:;] )(\d\.\d\.\d+)(?= )", str(r.get("Evidence") or "")):
+            failing[cid] += 1
+    static = {}
+    if "Accessibility criteria" in wb.sheetnames:
+        for r in rows(wb["Accessibility criteria"]):
+            m = re.search(r'"([^"]+)"\)$', str(r.get("Result") or ""))
+            static[str(r.get("Criterion"))] = m.group(1) if m else str(r.get("Result") or "")
+    target = {c for c, _, _ in wcag.CRITERIA}
+    result = {c: ("Fails" if failing.get(c) else static.get(c, "Not checked")) for c in target}
+    by_level = {lv: Counter(result[c] for c, _, l2 in wcag.CRITERIA if l2 == lv) for lv in ("A", "AA")}
+    deadline = ""
+    sc = wb["Scorecard"]
+    for r in range(1, 20):
+        if sc.cell(r, 1).value == "Accessibility deadline":
+            m = re.search(r"\d{4}-\d{2}-\d{2}", str(sc.cell(r, 2).value or ""))
+            deadline = m.group(0) if m else ""
+    days = (date.fromisoformat(deadline) - date.today()).days if deadline else None
+    return {
+        "standard": wcag.STANDARD,
+        "criteria": {lv: dict(c) for lv, c in by_level.items()},
+        "failing_criteria": [{"criterion": c, "name": wcag.NAMES[c][0], "level": wcag.NAMES[c][1], "open_rows": n}
+                             for c, n in sorted(failing.items()) if c in target],
+        "beyond_2_1_failing": sorted(c for c in failing if c not in target),
+        "documents_that_could_be_pages": sum(1 for r in acc if r.get("Kind") == "Documents that could be pages"),
+        "documents_to_check": sum(1 for r in acc if r.get("Kind") == "Documents to check by hand"),
+        "archive_review_candidates": sum(1 for r in acc if "archive-review candidate" in str(r.get("Evidence") or "")),
+        "deadline": deadline, "days_left": days,
+        # Say this in the report, in plain words: evidence, not a claim that the site conforms.
+        "not_a_conformance_claim": "This is evidence from the audit, not a statement that the site meets the "
+                                   "standard. An expert review with a screen reader is advised before a deadline.",
+    }
 
 
 def day(v):
@@ -278,6 +322,7 @@ def main():
                        "lowest": scores[0] if scores else None,
                        "below_90": [p for p in lighthouse if p["score"] < 90]},
     }
+    out["accessibility"] = accessibility_section(wb)
     out["visuals"] = visuals(out, history, current)
     if a.chart:
         if len(out["visuals"]["trend"]) >= 2:

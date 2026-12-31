@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
                      VERSION, archive_counts, archive_weight, clean_kind, limited, summarize)
 from privacy import KEEP_TABS, redact  # noqa: E402
+import wcag  # noqa: E402
 import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
 
 from openpyxl import Workbook, load_workbook
@@ -46,6 +47,10 @@ COLUMNS = [("Done", 7), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem"
            ("First found", 13), ("Kind", 26)]
 PAGE_SCORES = [("Page", 34), ("Link", 44), ("Score", 8), ("Date checked", 13), ("Main issues", 60)]
 PAGE_SCORES_TAB = "Page scores"
+CRITERIA_TAB = "Accessibility criteria"
+HAND_TAB = "Hand checks"
+CRITERIA_COLS = [("Criterion", 11), ("Name", 44), ("Level", 8), ("Result", 18), ("Open problems", 10),
+                 ("How it was checked", 70)]
 HELPERS = ["Counted", "Weight"]  # hidden formula columns L and M on each detail tab
 ARCHIVE = [("Original tab", 18), ("Priority", 10), ("Item", 34), ("Link", 40), ("Problem", 42),
            ("Evidence", 42), ("Owner", 16), ("First found", 13), ("Date fixed", 13),
@@ -59,7 +64,7 @@ STEP_PRIORITIES = ["High", "Medium", "Low"]
 STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable", "Handled by host"]
 OPEN, DONE = "\u2610", "\u2611"
 HEADER = 4
-CREDIT = f"Made with the WordPress site cleanup audit skill v{VERSION} by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
+CREDIT = f"Made with WP Audit Skill v{VERSION} by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
 FONT = "Calibri"
 LINE = Border(bottom=Side(style="thin", color="D9DEE3"))
 
@@ -221,6 +226,22 @@ def scorecard(wb, data, site, when, blank):
         c.font = Font(name=FONT, size=11, bold=True, color="8A5A00")
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=HEAD_ROW, start_column=3, end_row=HEAD_ROW + 1, end_column=9)
+        # Desktop Excel doesn't grow merged rows to fit, so the note was cut off (#160): size the rows here.
+        per_line = 80  # characters across columns C to I at 11 pt bold
+        lines = sum(max(1, -(-len(n) // per_line)) for n in notes)
+        if lines > 2:
+            ws.row_dimensions[HEAD_ROW + 1].height = 15 * lines - 19 + 4
+    deadline = None if blank else data.get("accessibility_deadline")
+    if deadline and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(deadline)):  # (#157)
+        y, m, d = (int(x) for x in str(deadline).split("-"))
+        res = f"'{CRITERIA_TAB}'!$D${HEADER + 1}:$D${HEADER + len(wcag.CRITERIA)}"
+        lvl = f"'{CRITERIA_TAB}'!$C${HEADER + 1}:$C${HEADER + len(wcag.CRITERIA)}"
+        put(ws, HEAD_ROW + 10, 1, "Accessibility deadline", bold=True)
+        ws.cell(HEAD_ROW + 10, 2).value = (
+            f'="{deadline}: "&MAX(0,DATE({y},{m},{d})-TODAY())&" days left. {wcag.STANDARD}: "'
+            f'&COUNTIFS({res},"Fails",{lvl},"A")&" A and "&COUNTIFS({res},"Fails",{lvl},"AA")&" AA criteria failing, "'
+            f'&COUNTIF({res},"Not checked")&" not checked (see {CRITERIA_TAB})."')
+        ws.cell(HEAD_ROW + 10, 2).alignment = Alignment(horizontal="left", vertical="top")
     # URGENT holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
     put(ws, HEAD_ROW + 9, 1, "Capped", bold=True)
     ws.cell(HEAD_ROW + 9, 2).alignment = Alignment(horizontal="left", vertical="top")
@@ -432,6 +453,91 @@ def history_row(data, when):
     return row
 
 
+def wcag_evidence(r):
+    """An Accessibility row's Evidence, starting with the WCAG criteria it fails (#151)."""
+    ev = str(r.get("evidence") or "")
+    if ev.startswith("WCAG:"):
+        return ev
+    tag = wcag.label(wcag.criteria_for(r.get("kind") or r.get("item") or "", r.get("problem") or "", r.get("wcag")))
+    return f"{tag} {ev}".strip() if tag else ev
+
+
+def criteria_checked(data):
+    """{criterion: (fully checked?, how)} from what the run says it checked (#152). Fully only when it says so."""
+    out = {}
+
+    def note(cid, how, full=False):
+        was_full, hows = out.get(cid, (False, []))
+        out[cid] = (was_full or full, hows + [how] if how and how not in hows else hows)
+    for cid in (data.get("facts") or {}).get("wcag_partly_checked_from_export") or []:
+        note(cid, "Content in the export (not the theme or live pages)")
+    pages = data.get("lighthouse") or []
+    if pages:
+        for cid in wcag.LIGHTHOUSE_PARTLY:
+            note(cid, f"Lighthouse automated checks on {len(pages)} page{'s' if len(pages) != 1 else ''}")
+    hand = data.get("hand_checks") or []
+    for name, _, ids in wcag.HAND_CHECKS:
+        done = [h for h in hand if (h.get("checks") or {}).get(name) in ("Pass", "Fail")]
+        for cid in ids if done else []:
+            note(cid, f"By hand on {len(done)} page{'s' if len(done) != 1 else ''} ({name.lower()})")
+    for c in data.get("wcag_checked") or []:
+        if isinstance(c, dict) and c.get("id") in wcag.NAMES:
+            note(c["id"], c.get("how", ""), bool(c.get("full")))
+    return out
+
+
+def criteria_sheet(wb, data, blank):
+    """One row per WCAG criterion: Fails (open rows say so), Partly checked, No failures found or Not checked."""
+    checked = {} if blank else criteria_checked(data)
+    acc = f"'Accessibility'!$G${HEADER + 1}:$G${DETAIL_ROWS}"
+    done = f"'Accessibility'!$A${HEADER + 1}:$A${DETAIL_ROWS}"
+    rows = []
+    for cid, name, level in wcag.CRITERIA + wcag.BEYOND:
+        full, hows = checked.get(cid, (False, []))
+        static = "No failures found" if full else ("Partly checked" if hows else "Not checked")
+        rows.append({"Criterion": cid, "Name": name, "Level": level + (" (beyond 2.1)" if (cid, name, level) in wcag.BEYOND else ""),
+                     "Result": static, "How it was checked": "; ".join(hows) or ("" if blank else "Not checked")})
+    ws = sheet(wb, CRITERIA_TAB, CRITERIA_COLS, rows, f"Accessibility criteria ({wcag.STANDARD})", "", 0)
+    first, last = HEADER + 1, HEADER + len(rows)
+    res, lvl = f"$D${first}:$D${last}", f"$C${first}:$C${last}"
+    for r, row in enumerate(rows, first):
+        ws.cell(r, 5).value = f'=COUNTIFS({acc},"* "&A{r}&" *",{done},"{OPEN}")'
+        ws.cell(r, 4).value = f'=IF(E{r}>0,"Fails","{row["Result"]}")'
+        ws.cell(r, 5).alignment = Alignment(horizontal="center", vertical="top")
+    ws["A2"] = (f'="Fails: "&COUNTIFS({res},"Fails",{lvl},"A")&" at level A and "&COUNTIFS({res},"Fails",{lvl},"AA")'
+                f'&" at AA. Partly checked: "&COUNTIF({res},"Partly checked")&". Not checked: "&COUNTIF({res},"Not checked")'
+                f'&". Evidence, not a conformance claim: get an expert review, with a screen reader, before a legal deadline."')
+    ws["A2"].font = Font(name=FONT, size=11, color="5A6570")
+    from openpyxl.formatting.rule import CellIsRule
+    for value, fill in (("Fails", "F4C7C3"), ("No failures found", "D9EAD3"), ("Partly checked", "FCE8B2")):
+        ws.conditional_formatting.add(f"D{first}:D{last}", CellIsRule(operator="equal", formula=[f'"{value}"'],
+                                                                     fill=PatternFill("solid", bgColor=fill)))
+    pos = wb.sheetnames.index(HAND_TAB if HAND_TAB in wb.sheetnames else
+                              PAGE_SCORES_TAB if PAGE_SCORES_TAB in wb.sheetnames else "Accessibility")
+    wb.move_sheet(ws, offset=pos + 1 - wb.sheetnames.index(CRITERIA_TAB))
+    return ws
+
+
+def hand_sheet(wb, pages, when):
+    """The fixed hand checks for each sampled live page (#154): Pass, Fail, Not checked or Not applicable."""
+    cols = [("Page", 30), ("Link", 40)] + [(n, 13) for n, _, _ in wcag.HAND_CHECKS] + [("Date checked", 13)]
+    rows = []
+    for h in pages:
+        row = {"Page": h.get("page", ""), "Link": h.get("link", ""), "Date checked": h.get("date", when)}
+        for n, _, _ in wcag.HAND_CHECKS:
+            row[n] = (h.get("checks") or {}).get(n) or "Not checked"
+        rows.append(row)
+    ws = sheet(wb, HAND_TAB, cols, rows, "Hand checks on live pages",
+               "Each sampled page, checked by a person or an assistant with a browser. Focus not hidden and "
+               "Target size go beyond WCAG 2.1. Every Fail also has a row on the Accessibility tab.", 10)
+    last = HEADER + len(rows) + 10
+    dv = DataValidation(type="list", formula1='"' + ",".join(wcag.HAND_RESULTS) + '"', allow_blank=True)
+    ws.add_data_validation(dv)
+    dv.add(f"C{HEADER + 1}:{get_column_letter(2 + len(wcag.HAND_CHECKS))}{last}")
+    anchor = PAGE_SCORES_TAB if PAGE_SCORES_TAB in wb.sheetnames else "Accessibility"
+    wb.move_sheet(ws, offset=wb.sheetnames.index(anchor) + 1 - wb.sheetnames.index(HAND_TAB))
+
+
 def history_sheet(wb, rows):
     cols = HISTORY_COLS + [(t, 12, t) for t in TABS]
     ws = wb.create_sheet("History")
@@ -547,7 +653,8 @@ def order_notes(data):
     """Summary and priority disagreements that must be fixed before delivering (not only warned about)."""
     out = [n for n in priority_notes(data) if "no High step" in n]
     rank = {p: i for i, p in enumerate(STEP_PRIORITIES)}
-    steps = [s for s in data.get("summary", []) if not s.get("done") and s.get("priority") in rank]
+    # a step marked "first" (keep, retire or redirect a dormant site, #121) may lead whatever its priority
+    steps = [s for s in data.get("summary", []) if not s.get("done") and s.get("priority") in rank and not s.get("first")]
     for a, b in zip(steps, steps[1:]):
         if rank[b["priority"]] < rank[a["priority"]]:
             out.append(f"Summary steps aren't in priority order: \"{b['action'][:50]}\" ({b['priority']}) "
@@ -624,6 +731,59 @@ def passed_rows(data):
     """Rows that record a check that passed: those belong in coverage, not on a problem tab."""
     return [f"{t}: \"{(r.get('kind') or r['item'])[:50]}\"" for t, rows in data.get("tabs", {}).items() for r in rows
             if re.match(r"(passed|checks? (that )?passed|no problems?)\b", (r.get("kind") or r.get("problem") or ""), re.I)]
+
+
+SITE_SIZE = "Site size"
+NOT_CONTENT = {"attachment", "nav_menu_item", "revision", "customize_changeset", "oembed_cache", "user_request",
+               "custom_css", "feedback", "shop_order", "shop_order_refund", "shop_coupon", "wp_block",
+               "wp_template", "wp_template_part", "wp_global_styles", "wp_navigation", "wp_font_family",
+               "wp_font_face", "series_grouping"}
+
+
+def _plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def site_size_note(data):
+    """One line saying how big the site is, so readers can weigh the rows: from findings' site_size
+    (outside reviews, public lists) or from the export's counts."""
+    s = data.get("site_size")
+    if s:
+        parts = [_plural(s[k], w) for k, w in (("pages", "published page"), ("posts", "published post"),
+                                                ("media", "media file")) if s.get(k) is not None]
+        parts += [_plural(n, w) for w, n in (s.get("other") or {}).items()]
+        if not parts:
+            return ""
+        note = ", ".join(parts) + (f" (from {s['source']})" if s.get("source") else "") + "."
+        if s.get("not_counted"):
+            note += f" Not counted: {s['not_counted']}."
+        if s.get("sampled"):
+            note += f" {_plural(s['sampled'], 'page')} sampled for live checks."
+        return note
+    items = (data.get("facts") or {}).get("items_by_type_and_status") or {}
+    if not items:
+        return ""
+    pub, drafts, other = {}, 0, 0
+    for key, n in items.items():
+        kind, _, status = key.partition(" / ")
+        if kind in NOT_CONTENT or kind.startswith(("wp_", "pps_", "elementor", "acf")):
+            continue
+        if status == "publish":
+            if kind in ("page", "post"):
+                pub[kind] = pub.get(kind, 0) + n
+            else:
+                other += n
+        elif status in ("draft", "pending", "future"):
+            drafts += n
+    parts = [_plural(pub.get("page", 0), "published page"), _plural(pub.get("post", 0), "published post")]
+    if other:
+        parts.append(_plural(other, "other published item") + " (events, products and the like)")
+    media = (data.get("facts") or {}).get("media_files")
+    if isinstance(media, int):
+        parts.append(_plural(media, "media file"))
+    if drafts:
+        parts.append(_plural(drafts, "draft"))
+    return ", ".join(parts) + " (from the export)."
 
 
 def verify(data, path):
@@ -711,7 +871,8 @@ def build(data, out, blank):
         found = data.get("tabs", {}).get(tab, [])
         rows = [{"Done": DONE if r.get("done") else OPEN, "Priority": r["priority"], "Item": r["item"],
                  "Link": r.get("link", ""), "Problem": r["problem"], "Suggested fix": r["fix"],
-                 "Evidence": r["evidence"], "Owner": r.get("owner", ""),
+                 "Evidence": wcag_evidence(r) if tab == "Accessibility" else r["evidence"],
+                 "Owner": r.get("owner", ""),
                  "Date fixed": r.get("date_fixed", ""), "First found": r.get("first_found", when),
                  "Kind": clean_kind(r.get("kind") or r["item"])}
                 for r in found]
@@ -735,8 +896,13 @@ def build(data, out, blank):
         for r in range(HEADER + 1, HEADER + len(prow) + 1):
             ws.cell(r, 3).alignment = Alignment(horizontal="center", vertical="top")
         wb.move_sheet(ws, offset=wb.sheetnames.index("Accessibility") + 1 - wb.sheetnames.index(PAGE_SCORES_TAB))
-    cov = [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
-           for c in data.get("coverage", [])]
+    if data.get("hand_checks"):
+        hand_sheet(wb, data["hand_checks"], when)
+    criteria_sheet(wb, data, blank)
+    size = site_size_note(data)
+    cov = [{"Check": SITE_SIZE, "Status": "Not applicable", "How it was checked, or why not": size}] if size else []
+    cov += [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
+            for c in data.get("coverage", []) if not (size and c.get("check") == SITE_SIZE)]
     sheet(wb, "What was checked", COVERAGE, cov, "What was checked", "Anything not listed here was not checked.", 30)
     arch = data.get("archive") or []
     if arch or blank:
@@ -757,12 +923,12 @@ def build(data, out, blank):
             print(new_text)
     if data.get("older_files_checked"):
         older_record_sheet(wb, data["older_files_checked"])
-    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WordPress site cleanup audit skill)"
+    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WP Audit Skill)"
     wb.properties.title = f"Site cleanup audit: {site}"
     wb.properties.version = VERSION
     # Excel and Excel Online work the formulas out on opening, even if nothing recalculated the file.
     wb.calculation = CalcProperties(fullCalcOnLoad=True)
-    wb.properties.description = f"WordPress site cleanup audit skill v{VERSION}"
+    wb.properties.description = f"WP Audit Skill v{VERSION}"
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),
                       key=lambda h: str(h["date"]))

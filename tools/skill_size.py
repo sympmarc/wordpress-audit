@@ -30,7 +30,7 @@ def sections(text):
 
 def main(argv):
     path = pathlib.Path(argv[1]) if len(argv) > 1 else (
-        pathlib.Path(__file__).resolve().parent.parent / "wordpress-site-cleanup-audit" / "SKILL.md")
+        pathlib.Path(__file__).resolve().parent.parent / "wp-audit-skill" / "SKILL.md")
     text = path.read_text(encoding="utf-8")
     rows = sorted(sections(text), key=lambda r: -r[1])
     width = max(len(n) for n, _ in rows)

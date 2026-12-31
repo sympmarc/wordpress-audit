@@ -59,7 +59,7 @@ def reason(e):
 
 def from_api():
     req = urllib.request.Request(API, headers={"Accept": "application/vnd.github+json",
-                                               "User-Agent": "wordpress-site-cleanup-audit"})
+                                               "User-Agent": "wp-audit-skill"})
     with urllib.request.urlopen(req, timeout=8) as r:
         return json.load(r).get("tag_name", "")
 
