@@ -1,4 +1,4 @@
-"""Tests for the WordPress site cleanup audit skill's scripts. Run with: pytest tests"""
+"""Tests for WP Audit Skill's scripts. Run with: pytest tests"""
 import json
 import re
 import shutil
@@ -12,7 +12,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "wordpress-site-cleanup-audit"
+SKILL = ROOT / "wp-audit-skill"
 SCRIPTS = SKILL / "scripts"
 FIXTURES = Path(__file__).parent / "fixtures"
 DONE = "\u2611"
@@ -674,24 +674,24 @@ def test_formulas_match_scoring(findings, tmp_path):
 def test_package_layout(tmp_path):
     p = subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stderr
-    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-claude.zip") as z:
+    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-claude.zip") as z:
         names = z.namelist()
-    assert "wordpress-site-cleanup-audit/SKILL.md" in names
-    assert "wordpress-site-cleanup-audit/LICENSE" in names
-    assert all(n.startswith("wordpress-site-cleanup-audit/") for n in names)
+    assert "wp-audit-skill/SKILL.md" in names
+    assert "wp-audit-skill/LICENSE" in names
+    assert all(n.startswith("wp-audit-skill/") for n in names)
     assert not any("__pycache__" in n or n.endswith(".json") for n in names)
     text = (SKILL / "SKILL.md").read_text()
-    assert text.startswith("---\nname: \"wordpress-site-cleanup-audit\"")
+    assert text.startswith("---\nname: \"wp-audit-skill\"")
     assert "Marc D. Anderson" in text and "MIT License" in text
     # Microsoft 365 Copilot Chat wants SKILL.md at the root of the ZIP, with no enclosing folder.
-    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip") as z:
+    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-m365-copilot.zip") as z:
         flat = z.namelist()
     assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
-    assert not any(n.startswith("wordpress-site-cleanup-audit/") for n in flat)
+    assert not any(n.startswith("wp-audit-skill/") for n in flat)
     assert "scripts/openpyxl_bundle.py" in flat and "references/third-party-licenses.md" in flat
     # ChatGPT ignores uploaded skills whose files only their owner can read.
-    for zpath in (ROOT / "dist" / "wordpress-site-cleanup-audit-claude.zip",
-                  ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip"):
+    for zpath in (ROOT / "dist" / "wp-audit-skill-claude.zip",
+                  ROOT / "dist" / "wp-audit-skill-m365-copilot.zip"):
         for i in zipfile.ZipFile(zpath).infolist():
             mode = (i.external_attr >> 16) & 0o777
             assert not mode or mode & 0o044 == 0o044, (zpath.name, i.filename, oct(mode))
@@ -705,7 +705,7 @@ def test_packaged_scripts_need_no_installed_packages(tmp_path, findings):
     """Microsoft 365 Copilot Chat runs scripts without openpyxl: the bundled copy must be enough."""
     if True:  # always rebuild, so the test checks the current packaging
         subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
-    with zipfile.ZipFile(ROOT / "dist" / "wordpress-site-cleanup-audit-m365-copilot.zip") as z:
+    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-m365-copilot.zip") as z:
         z.extractall(tmp_path / "skill")
     f = tmp_path / "f.json"
     f.write_text(json.dumps(complete(findings)))

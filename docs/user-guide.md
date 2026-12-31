@@ -1,10 +1,10 @@
-<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
+<!-- Part of WP Audit Skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
 
 ![WP Audit Skill, an AI skill: your AI assistant audits the site, and you get a spreadsheet to work through. Beside it, a sample Scorecard with an overall B and graded rows for security, cleanup and accessibility.](brand/banner-strip@2x.png)
 
 # User guide
 
-This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.8.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wp-audit-skill#install) in the README.
+This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.9.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wp-audit-skill#install) in the README.
 
 **Contents**
 
@@ -102,21 +102,31 @@ Some things to know:
 
 ## 6. Accessibility
 
-**What it checks now:**
+**The standard.** Accessibility findings are tied to **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites, including public libraries that get town or state money. Each row on the Accessibility tab starts its Evidence with the criteria it fails, such as "WCAG: 1.1.1 Non-text content (A)". The six checks WCAG 2.2 added are reported as "beyond 2.1" and don't count against a 2.1 target. Other standards may follow, since the skill is used in many countries.
 
-- **In your content:** images with no description, linked images with no description, file names used as descriptions, heading order, vague link text ("click here"), links that show a raw web address, tables without header cells, and embedded frames without a title.
-- **On live pages:** unnamed buttons and links, form fields without labels, contrast, keyboard menus and the skip link, overlapping text, and phone width. On a small site it looks at every page; on a larger one, the home page, one page of each type, the most visited pages, and pages with wide images, tables or embeds.
-- **Google Lighthouse scores** for live pages, where the assistant has a browser, on a Page scores tab.
+**The Accessibility criteria tab** lists every WCAG 2.1 A and AA criterion and shows each one as:
+
+- **Fails:** an open row on the Accessibility tab names it. It changes as you tick rows done.
+- **Partly checked:** something reached it in part: the export (your content, not the theme), Lighthouse (automated rules only) or hand checks (the pages sampled).
+- **No failures found:** only when the whole site was checked for it, by hand or with a tool, and the audit says how.
+- **Not checked:** the honest default.
+
+**A deadline.** If the site has to meet the standard by a date, tell the assistant. The Scorecard then shows the time left and the A and AA criteria still failing, and the monthly re-check shows the trend. Progress reports include a plain-language accessibility section for boards and funders.
+
+**What it checks:**
+
+- **In your content:** images with no description, linked images with no description, file names or "image of" as descriptions, the same description on different pictures, heading order and empty headings, vague links, links with no text, links showing a raw web address, tables without header cells, lists typed with dashes, colors set on blocks that are too low in contrast, embedded frames without a title, links that open a new window without saying so, and whether there's an accessibility statement.
+- **Documents and video:** linked PDFs and Office files are listed. Notice-style ones (flyers, newsletters, schedules, hours) are marked "could be a page": turning them into pages is often easier than fixing the file. Files more than two years old are marked for archive review. Videos and audio are listed to check for captions.
+- **On live pages,** where the assistant has a browser: unnamed buttons and links, form labels, contrast, keyboard use and the skip link, overlapping text and phone width, plus Lighthouse scores on a Page scores tab and a fixed list of hand checks (keyboard, focus outline, skip link, zoom, reflow, forms, motion) on a Hand checks tab.
 
 **What it can't tell you.** Please read this if your site has a legal deadline.
 
 - **The audit is evidence, not certification.** It never says a site is compliant or conforms to a standard. At most it says no failures were found in what was checked. It isn't legal advice.
-- **Automated checks find only part of the problem.** Lighthouse and similar tools catch many common failures, and a Lighthouse score of 100 means no automated check failed, not that the page is accessible. Hand checks cover only the pages sampled.
+- **Automated checks find only part of the problem.** A Lighthouse score of 100 means no automated check failed, not that the page is accessible. Hand checks cover only the pages sampled.
 - **No screen-reader testing**, unless a person does it.
-- **Documents and video** (PDFs, Word files, captions) are listed for checking, not judged.
+- **Documents and video** are listed, not judged: their tags, reading order and captions need checking by hand.
+- **Old content isn't automatically exempt.** Under the ADA Title II rule, an old file is exempt only if it meets every archived-content condition, and even exempt content must be made accessible when someone asks. Which applies is for you, or your counsel, to decide.
 - **Before a legal deadline**, get an expert review that includes screen-reader testing.
-
-**Coming next** (issues [#151](https://github.com/sympmarc/wp-audit-skill/issues/151) to [#154](https://github.com/sympmarc/wp-audit-skill/issues/154)): each row will name the WCAG success criterion it fails, starting with WCAG 2.1 Level AA (the standard the US ADA Title II web rule uses), with a tab showing every criterion as passed, failed or not checked. Other standards can follow, since the skill is used in many countries. Old content counts too: posts, PDFs and past events aren't excused just because they're old.
 
 ## 7. What the audit doesn't do
 
@@ -134,6 +144,7 @@ The skill is built in Claude and tested in Microsoft 365 Copilot Chat ("Copilot"
 - **It needs an export.** Copilot Chat can't connect to a WordPress site.
 - **It saves new files in OneDrive**, in **Documents > Copilot > Created**. It can't save a change back into an existing file, so an updated spreadsheet arrives as a new file named `<original name> updated YYYY-MM-DD.xlsx`. Move it into your site's folder afterwards. If a file with that name exists, OneDrive adds " 1", " 2" and so on.
 - **It keeps a copy of each export you attach**, in **Microsoft Copilot Chat Files**. Delete those copies when you're done.
+- **It should save only the finished file.** If you find an extra copy beside it in Created, delete the one that isn't the newest.
 - **It tends to stop between steps.** If it stops, or says an answer is provisional, reply "run the check" or "keep going".
 - **It may flatten folders** when it brings files in, so it can't always tell shared copies from older audits. If it asks, say which is which.
 - **Its file checker can raise a false alarm** about formulas. If Excel opens the file and the Scorecard shows grades, the file is fine.
@@ -141,7 +152,7 @@ The skill is built in Claude and tested in Microsoft 365 Copilot Chat ("Copilot"
 
 ## 9. Troubleshooting
 
-**The assistant shows an old version of the skill.** A newly added version is used from your next new chat. Some assistants keep old and new versions side by side with the same name, so remove the old one first, or check which one you're starting. Ask "What version is this skill?" to be sure.
+**The assistant shows an old version of the skill.** A newly added version is used from your next new chat. Versions up to 1.8.0 were called `wordpress-site-cleanup-audit`; 1.9.0 is `wp-audit-skill`, so remove the old one or you'll have both. Some assistants keep old and new versions side by side with the same name, so remove the old one first, or check which one you're starting. Ask "What version is this skill?" to be sure.
 
 **It can't open my export.** Attach the `.xml` file itself, not a ZIP, and not a link to a copy in cloud storage. If the file fails to parse, re-export; very large sites may need one export per content type.
 

@@ -27,7 +27,7 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          v=$(python3 -c "import sys; sys.path.insert(0, 'wordpress-site-cleanup-audit/scripts'); from scoring import VERSION; print(VERSION)")
+          v=$(python3 -c "import sys; sys.path.insert(0, 'wp-audit-skill/scripts'); from scoring import VERSION; print(VERSION)")
           if [ "${TAG#v}" != "$v" ]; then
             echo "::error::Release tag $TAG doesn't match VERSION $v in scoring.py. Update VERSION, SKILL.md and CHANGELOG.md, then release again."
             exit 1
@@ -41,8 +41,8 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           BODY: ${{ github.event.release.body }}
         run: |
-          gh release upload "$TAG" dist/wordpress-site-cleanup-audit-claude.zip \
-            dist/wordpress-site-cleanup-audit-m365-copilot.zip --clobber
+          gh release upload "$TAG" dist/wp-audit-skill-claude.zip \
+            dist/wp-audit-skill-m365-copilot.zip --clobber
           if [ -z "$BODY" ]; then
             notes=$(awk -v v="${TAG#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
             [ -n "$notes" ] && gh release edit "$TAG" --notes "$notes"

@@ -27,6 +27,7 @@ The skill grew out of volunteer work on two WordPress sites in Little Compton, R
 | Dec 30 | **1.8.0**: ticks carried in from older copies, "New since last check", plugin and theme cleanup, the replacement-plugin list. A full day of testing in Microsoft 365 Copilot Chat with a written test plan. Third blog post: [Version 1.8.0, and Copilot Does Exactly What You Ask](https://sympmarc.com/2026/12/30/wp-audit-skill-version-1-8-0-and-copilot-does-exactly-what-you-ask/). |
 | Dec 30 | Docs site and [user guide](https://sympmarc.github.io/wp-audit-skill/user-guide.html) on GitHub Pages. First comment from outside the project. A logo: four tiles for cleanup, security, upkeep and accessibility, and a green tick for done. |
 | Dec 30 | Renamed **WP Audit Skill**, and the repository moved to `sympmarc/wp-audit-skill`, since using "WordPress" in a product or project name needs the WordPress Foundation's permission. Old links redirect. |
+| Dec 31 | **1.9.0**: accessibility against WCAG 2.1 AA, with an Accessibility criteria tab, hand checks, a deadline on the Scorecard and documents that could be pages. The skill itself renamed `wp-audit-skill`. |
 
 ## By the numbers, at 1.8.0
 
@@ -34,4 +35,4 @@ The skill grew out of volunteer work on two WordPress sites in Little Compton, R
 
 ## What's next
 
-1.9.0 is about accessibility and docs: findings tied to WCAG 2.1 AA, a conformance tab, a deadline on the Scorecard, and the skill's own name changing to `wp-audit-skill`. The plan is in the [1.9.0 milestone](https://github.com/sympmarc/wp-audit-skill/milestone/7).
+1.10.0 is about plugins and follow-through: a list of plugins WordPress itself now covers, asking users to share new plugin findings, reminder emails to row owners and redirects for removed pages. The plan is in the [1.10.0 milestone](https://github.com/sympmarc/wp-audit-skill/milestones).

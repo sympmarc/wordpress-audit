@@ -64,7 +64,7 @@ STEP_PRIORITIES = ["High", "Medium", "Low"]
 STATUSES = ["Checked", "Partly checked", "Not checked", "Not applicable", "Handled by host"]
 OPEN, DONE = "\u2610", "\u2611"
 HEADER = 4
-CREDIT = f"Made with the WordPress site cleanup audit skill v{VERSION} by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
+CREDIT = f"Made with WP Audit Skill v{VERSION} by Marc D. Anderson, Sympraxis Consulting (sympraxisconsulting.com)."
 FONT = "Calibri"
 LINE = Border(bottom=Side(style="thin", color="D9DEE3"))
 
@@ -508,6 +508,10 @@ def criteria_sheet(wb, data, blank):
                 f'&" at AA. Partly checked: "&COUNTIF({res},"Partly checked")&". Not checked: "&COUNTIF({res},"Not checked")'
                 f'&". Evidence, not a conformance claim: get an expert review, with a screen reader, before a legal deadline."')
     ws["A2"].font = Font(name=FONT, size=11, color="5A6570")
+    from openpyxl.formatting.rule import CellIsRule
+    for value, fill in (("Fails", "F4C7C3"), ("No failures found", "D9EAD3"), ("Partly checked", "FCE8B2")):
+        ws.conditional_formatting.add(f"D{first}:D{last}", CellIsRule(operator="equal", formula=[f'"{value}"'],
+                                                                     fill=PatternFill("solid", bgColor=fill)))
     pos = wb.sheetnames.index(HAND_TAB if HAND_TAB in wb.sheetnames else
                               PAGE_SCORES_TAB if PAGE_SCORES_TAB in wb.sheetnames else "Accessibility")
     wb.move_sheet(ws, offset=pos + 1 - wb.sheetnames.index(CRITERIA_TAB))
@@ -864,12 +868,12 @@ def build(data, out, blank):
             print(new_text)
     if data.get("older_files_checked"):
         older_record_sheet(wb, data["older_files_checked"])
-    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WordPress site cleanup audit skill)"
+    wb.properties.creator = "Marc D. Anderson, Sympraxis Consulting (WP Audit Skill)"
     wb.properties.title = f"Site cleanup audit: {site}"
     wb.properties.version = VERSION
     # Excel and Excel Online work the formulas out on opening, even if nothing recalculated the file.
     wb.calculation = CalcProperties(fullCalcOnLoad=True)
-    wb.properties.description = f"WordPress site cleanup audit skill v{VERSION}"
+    wb.properties.description = f"WP Audit Skill v{VERSION}"
     if not blank:
         past = sorted((h for h in data.get("history", []) if h.get("date") and h.get("date") != when),
                       key=lambda h: str(h["date"]))

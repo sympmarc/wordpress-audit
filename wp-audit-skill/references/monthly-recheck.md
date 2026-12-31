@@ -1,4 +1,4 @@
-<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
+<!-- Part of WP Audit Skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
 
 # Monthly re-check
 
@@ -37,4 +37,4 @@ Monthly suits most sites: plugins go out of date, links break, and new pages go 
 
 More frequent full runs rarely help a small site: little changes in a week, fixes take time, each run costs usage and a fresh export (so an unattended run can only redo checks that use connected tools), and urgent problems such as downtime or malware need the host's or Jetpack's monitoring rather than an audit.
 
-**Accessibility:** the merge keeps the accessibility deadline and the last hand checks unless this check sets new ones. Redo the hand checks on pages that changed, and say on the Accessibility criteria tab's criteria what moved since the last check.
+**Accessibility:** the merge keeps the accessibility deadline and the last hand checks unless this check sets new ones. Redo the hand checks on pages that changed, and tell the owner which criteria changed since the last check.

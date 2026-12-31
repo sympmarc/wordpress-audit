@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build the skill ZIPs in dist/:
-#   wordpress-site-cleanup-audit-claude.zip        skill folder at the top level (Claude, OpenAI, GitHub Copilot)
-#   wordpress-site-cleanup-audit-m365-copilot.zip  SKILL.md at the top level, no enclosing folder
+#   wp-audit-skill-claude.zip        skill folder at the top level (Claude, OpenAI, GitHub Copilot)
+#   wp-audit-skill-m365-copilot.zip  SKILL.md at the top level, no enclosing folder
 #                                                  (Microsoft 365 Copilot Chat requires this layout)
 # Both include openpyxl and et_xmlfile (pure Python, MIT) in scripts/openpyxl_bundle.py, for assistants
 # that run scripts without openpyxl and can't install packages. Needs pip and network access.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-name=wordpress-site-cleanup-audit
+name=wp-audit-skill
 OPENPYXL=3.1.5
 ET_XMLFILE=2.0.0
 grep -q "^name: \"\?$name\"\?$" "$name/SKILL.md" || { echo "SKILL.md name does not match folder $name" >&2; exit 1; }
@@ -24,7 +24,7 @@ python3 -m pip download -q --no-deps --only-binary=:all: -d "$stage/wheels" \
 python3 - "$stage/wheels" "$stage/$name" "$OPENPYXL" "$ET_XMLFILE" <<'PY'
 import base64, glob, io, os, sys, zipfile
 wheels, skill, ov, ev = sys.argv[1:]
-notices = ["<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, "
+notices = ["<!-- Part of WP Audit Skill. Copyright (c) 2026 Marc D. Anderson, "
            "Sympraxis Consulting. MIT License. -->\n\n# Third-party licences\n\n"
            f"The release ZIPs include openpyxl {ov} and et_xmlfile {ev}, unchanged, from PyPI, inside "
            "`scripts/openpyxl_bundle.py`. They are used only when openpyxl isn't installed "

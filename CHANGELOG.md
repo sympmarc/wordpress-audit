@@ -8,6 +8,24 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+## 1.9.0 (2026-12-31)
+
+**Renamed:** the skill is now `wp-audit-skill` (it was `wordpress-site-cleanup-audit`), and the project is WP Audit Skill, at github.com/sympmarc/wp-audit-skill. Your assistant treats it as a new skill: **remove the old one before adding this one**, or both will be listed. The release ZIPs are `wp-audit-skill-claude.zip` and `wp-audit-skill-m365-copilot.zip`. Audit spreadsheets keep their names and keep working.
+
+**Re-running audits:** worth doing sooner for any site with an accessibility deadline, to get the criteria tab and the new content checks. Otherwise the next monthly re-check picks it up.
+
+- **WCAG 2.1 AA** (#151): every Accessibility row's Evidence starts with the criteria it fails, worked out by the new `wcag.py` from the row's kind, or named with `wcag` on the row. The checks WCAG 2.2 added are marked "beyond 2.1" and don't count against a 2.1 target. The audit never says a site is compliant; `references/accessibility.md` sets out the standard, the limits and what never to claim.
+- **Accessibility criteria tab** (#152): one row per WCAG 2.1 A and AA criterion (and the six from 2.2), shown as Fails (while an open row names it, updating as rows are ticked), Partly checked, No failures found (only when the run says it checked the criterion fully) or Not checked.
+- **New content checks** (#153, #123): links with no text, empty headings, lists typed with dashes, low-contrast colors set on blocks, alt text that starts "image of", very long alt text, the same alt text on different pictures, links that open a new window without saying so (one row for the site), video and audio to check for captions, linked documents (notice-style ones marked "Documents that could be pages", older ones as archive-review candidates), and a missing accessibility statement (Info).
+- **Hand checks** (#154): a fixed list for live pages (keyboard, focus visible, skip link, zoom, reflow, forms, motion, and beyond 2.1 focus not hidden and target size) on a Hand checks tab, from `hand_checks` in `findings.json`. Where a browser can run it, axe-core alongside Lighthouse.
+- **Accessibility deadline** (#157): `accessibility_deadline` shows on the Scorecard with the days left and the A and AA criteria failing. Re-checks keep it, and the last hand checks.
+- **Progress reports** (#158): an `accessibility` section with criteria by level, failing criteria, documents to convert or review, the deadline, and a reminder that it isn't a conformance claim.
+- **Structure, not the writing** (#150): the skill says it looks at structure and what's broken for visitors, never wording, tone or search-engine copy.
+- **Pictures that don't load** (#122): pictures from a server visitors can't reach, or from an old platform's paths on the site's own address, are reported on Broken links.
+- **Dormant-site step** (#121): a summary step with `"first": true` can lead whatever its priority, so "decide whether to keep this site" passes `--verify` as the first step.
+- **Passed notes** (#120): rows recording a check that passed are dropped at a re-check instead of being counted as resolved.
+- **Copilot Chat** (#159, #160): save only the finished file, never an untidied copy beside it; the Scorecard's site note no longer gets cut off in desktop Excel.
+- **Docs** (#155): the user guide covers the accessibility work; the README points to the guide; a logo, banners, a tab icon and a history page are on the docs site.
 - **Logo and banners** (#155): the mark (four area tiles and a green tick), banners in two sizes and a tab icon, in `docs/brand/`, shown on the docs site and the README.
 - **History**: `docs/history.md`, a timeline of the project from the first audits to now, linked from the docs home page.
 - **New name** (#161): the project is now WP Audit Skill, at github.com/sympmarc/wp-audit-skill, with the docs at sympmarc.github.io/wp-audit-skill. Old repo links redirect. The skill's own name changes in 1.9.0.

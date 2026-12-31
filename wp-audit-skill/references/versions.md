@@ -1,4 +1,4 @@
-<!-- Part of the WordPress site cleanup audit skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
+<!-- Part of WP Audit Skill. Copyright (c) 2026 Marc D. Anderson, Sympraxis Consulting. MIT License. -->
 
 # Checking for a newer version
 
@@ -11,3 +11,4 @@ The version is also `VERSION` in `scripts/scoring.py`; keep the two the same.
 - **If neither works** (Microsoft 365 Copilot Chat scripts have no network, for example), say once per conversation, in one line, which version this is and that new versions are posted at https://github.com/sympmarc/wp-audit-skill/releases/latest.
 - **If a newer version exists,** say so in one or two lines: this version, the new one, and that link (its notes say what changed; the README says how to install it). Ask whether to update first or carry on with this version. Never download or install it yourself.
 - **When asked for the version,** give it and run this check too. A newly saved version is used from the next new chat, so a chat that's already open still shows the old one.
+- **If an older copy is installed too:** versions up to 1.8.0 were called `wordpress-site-cleanup-audit`. If the assistant lists both, say to remove that one, so the right skill runs.

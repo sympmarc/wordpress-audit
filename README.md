@@ -2,7 +2,7 @@
 
 ![WP Audit Skill, an AI skill: your AI assistant audits the site, and you get a spreadsheet to work through. Beside it, a sample Scorecard with an overall B and graded rows for security, cleanup and accessibility.](docs/brand/banner-strip@2x.png)
 
-A cleanup audit for WordPress sites, run by your AI assistant. (The skill itself is still called `wordpress-site-cleanup-audit` until version 1.9.0.)
+A cleanup audit for WordPress sites, run by your AI assistant. Version 1.9.0 renamed the skill from `wordpress-site-cleanup-audit` to `wp-audit-skill`: see [Updating](#updating).
 
 [![Latest release](https://img.shields.io/github/v/release/sympmarc/wp-audit-skill)](https://github.com/sympmarc/wp-audit-skill/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wp-audit-skill/total)](https://github.com/sympmarc/wp-audit-skill/releases) [![Tests](https://github.com/sympmarc/wp-audit-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/sympmarc/wp-audit-skill/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/sympmarc/wp-audit-skill)](LICENSE)
 
@@ -21,7 +21,7 @@ You need:
 - **An AI assistant that can use skills.** A skill is a set of instructions you add to your assistant once; after that, it knows how to do the audit. Claude works best (it's where the skill is built). ChatGPT works too. Microsoft 365 Copilot Chat and GitHub Copilot are being tested.
 - **Your WordPress site**, and one of these:
   - a **connection**, which lets the assistant read the site directly (see [Connections](#connections) below), or
-  - an **export**, a file of your site's content that WordPress makes for you (see [Getting your site's export](#getting-your-sites-export)).
+  - an **export**, a file of your site's content that WordPress makes for you (see the [user guide](https://sympmarc.github.io/wp-audit-skill/user-guide.html#1-before-you-start)).
 - **About an hour for the first audit**, mostly the assistant working while you answer a few questions. Monthly re-checks are quicker.
 
 **It won't change your site.** The audit only looks. If you later ask it to fix something, it shows you each change and waits for your OK.
@@ -53,7 +53,7 @@ Both pictures come from an invented test site (example.org), not a real one.
 - **Store** (if you have one): failed orders, stale orders, risky coupons.
 - **Media:** images and files nothing uses, and files anyone with the address can open.
 - **Forms:** every form on the site, where it sends, and what's piling up in form responses.
-- **Accessibility:** missing image descriptions, headings, link text, labels, contrast and keyboard use, plus optional Google Lighthouse scores for live pages.
+- **Accessibility:** findings tied to WCAG 2.1 AA, with a tab showing each criterion as failing, partly checked or not checked: image descriptions, headings, links, labels, contrast, keyboard use, documents that could be pages, and optional Lighthouse scores and hand checks for live pages. Evidence, not a compliance certificate.
 - **Security and health:** backups, security scans, PHP and WordPress versions, domain renewal, privacy and legal pages, email settings.
 
 ### How grading works
@@ -70,7 +70,7 @@ Download the ZIP for your assistant from the [latest release](https://github.com
    - Free, Pro, Max and Ultra: go to **Settings > Capabilities** and turn on **Code execution and file creation** (called **Create and edit files** in the updated layout).
    - Team and Enterprise: in **Organization settings > Plugins & skills**, on the **Policy** tab, turn on **Cloud code execution and file creation** and **Skills**. Team has them on by default; on Enterprise, an owner turns them on.
 2. Click **Plugins** in the sidebar, or go to [claude.ai/plugins](https://claude.ai/plugins).
-3. Click **Add**, then **Upload plugin**, and choose `wordpress-site-cleanup-audit-claude.zip`.
+3. Click **Add**, then **Upload plugin**, and choose `wp-audit-skill-claude.zip`.
 
 If your sidebar shows **Customize** instead of Plugins, go to **Customize > Skills**, click **+**, choose **+ Create skill**, then **Upload a skill**. Either way, check that the skill is switched on in your list of skills. Anthropic's [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) has the latest steps.
 
@@ -80,7 +80,7 @@ If your sidebar shows **Customize** instead of Plugins, go to **Customize > Skil
 Skills are available on ChatGPT Business, Enterprise, Healthcare and Edu, depending on your workspace settings.
 
 1. In the sidebar, select **Plugins** and open the **Skills** tab.
-2. Select **Add > Upload from your computer** and choose `wordpress-site-cleanup-audit-claude.zip` (ChatGPT uses the same file as Claude).
+2. Select **Add > Upload from your computer** and choose `wp-audit-skill-claude.zip` (ChatGPT uses the same file as Claude).
 
 Skills added on the desktop app and on the web or phone don't sync, so add it on each one you use. From testing:
 - If ChatGPT can't open a file you attached, put the ZIP and your site's export in its working folder; it can read them there.
@@ -91,7 +91,7 @@ Skills added on the desktop app and on the web or phone don't sync, so add it on
 <details>
 <summary><strong>Microsoft 365 Copilot Chat</strong> (being tested)</summary>
 
-This is the Copilot in Microsoft 365, not GitHub Copilot, and it needs a Microsoft Copilot Premium license. Use `wordpress-site-cleanup-audit-m365-copilot.zip`, which is laid out the way Microsoft requires.
+This is the Copilot in Microsoft 365, not GitHub Copilot, and it needs a Microsoft Copilot Premium license. Use `wp-audit-skill-m365-copilot.zip`, which is laid out the way Microsoft requires.
 
 1. In Microsoft 365 Copilot, select **Plugins > Add > Upload** and choose the ZIP.
 2. Attach your site's export to the chat (the `.xml` file, not a ZIP). Copilot may find a copy in OneDrive but not be able to open it.
@@ -103,9 +103,9 @@ Copilot saves the spreadsheet in OneDrive, in **Documents > Copilot > Created**;
 <details>
 <summary><strong>GitHub Copilot and Claude Code</strong> (for developers)</summary>
 
-**GitHub Copilot** (being tested; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wordpress-site-cleanup-audit-claude.zip` into your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wordpress-site-cleanup-audit/SKILL.md`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wordpress-site-cleanup-audit`. To call it directly, start your prompt with `/wordpress-site-cleanup-audit`. Install Python 3 first; the ZIP includes openpyxl. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
+**GitHub Copilot** (being tested; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wp-audit-skill-claude.zip` into your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wp-audit-skill/SKILL.md`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wp-audit-skill`. To call it directly, start your prompt with `/wp-audit-skill`. Install Python 3 first; the ZIP includes openpyxl. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
 
-**Claude Code:** unzip into `~/.claude/skills/` so that the path is `~/.claude/skills/wordpress-site-cleanup-audit/SKILL.md`, or into `.claude/skills/` inside a project.
+**Claude Code:** unzip into `~/.claude/skills/` so that the path is `~/.claude/skills/wp-audit-skill/SKILL.md`, or into `.claude/skills/` inside a project.
 
 The skill follows the open [Agent Skills](https://agentskills.io) format.
 
@@ -117,35 +117,11 @@ Each time it starts, the skill checks for a newer release, when your assistant c
 
 Your spreadsheets keep working across updates. Each one records which version made it.
 
+**Updating from 1.8.0 or earlier:** version 1.9.0 renamed the skill from `wordpress-site-cleanup-audit` to `wp-audit-skill`, and the ZIPs are now `wp-audit-skill-claude.zip` and `wp-audit-skill-m365-copilot.zip`. Your assistant treats it as a new skill, so remove the old one first, or you'll have both side by side. Your audit spreadsheets keep their names and keep working.
+
 ## Use
 
-### Getting your site's export
-
-Skip this if your assistant has a [connection](#connections) to the site.
-
-1. Sign in to your site's dashboard (usually `yoursite.org/wp-admin`).
-2. Go to **Tools > Export**.
-3. Choose **All content** and click **Download Export File**. You get a file ending in `.xml`.
-4. Attach that file to the chat when the assistant asks for it.
-
-If the download fails on a big site, export each type of content separately (posts, pages, media and so on) and attach them all.
-
-### Your first audit
-
-Ask something like:
-
-- "Audit my WordPress site at example.org"
-- "Do a quick check of my site's backups, security and broken links"
-
-Not sure what to ask? "Audit my site" is fine: it asks what it needs to know. The first time, it introduces itself and explains its limits, then asks about five questions: what you want, what prompted it, how it can reach the site, and where the spreadsheet should go.
-
-### After the audit
-
-1. Open the spreadsheet and start at the top of the **Summary**.
-2. Fix things, or hand them out using the Owner column. Tick each row's box when it's done; the grades and charts update as you go.
-3. If something got fixed in another chat, by staff or by your host, tell the assistant ("Brenda fixed the broken links on the Events page"). It finds the matching rows and ticks them once you agree.
-4. **Next month**, ask "Re-check the site and update last month's audit spreadsheet." It keeps your ticks and notes, adds anything new, and moves what was fixed to an archive.
-5. For a board, staff or a funder, ask "Write a progress report on the website for the board." You get a plain-language summary that's safe to forward.
+The **[user guide](https://sympmarc.github.io/wp-audit-skill/user-guide.html)** walks through it: getting your site's export, your first audit, working through the spreadsheet, monthly re-checks, progress reports, fixing things, and what the audit can't tell you. To start, ask your assistant something like "Audit my WordPress site at example.org". It asks what it needs to know.
 
 ### Connections
 
@@ -168,6 +144,8 @@ A connection lets the assistant read your site directly, which means less for yo
 
 **What does it cost?** The skill is free. It runs on your assistant's plan, and a full audit uses a fair share of that plan's usage allowance.
 
+**Does it judge my writing?** No. It looks at the site's structure and at what's broken for visitors, not at wording, tone or search-engine copy.
+
 **Is the grade official?** No. Findings are leads to check, not proof, and the grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
 
 ## Limits
@@ -179,7 +157,7 @@ The skill is shared as-is, with no warranty or support, and is not made or endor
 ### What's in the skill
 
 ```
-wordpress-site-cleanup-audit/
+wp-audit-skill/
 ├── SKILL.md                 instructions the assistant follows
 ├── LICENSE
 ├── assets/
@@ -213,7 +191,7 @@ tools/package.sh          # writes both ZIPs to dist/
 
 The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). `python3 tools/readme_images.py` remakes the README pictures from the same sample; run it after changing the spreadsheet's layout. If LibreOffice is installed, the tests also check that the spreadsheet's formulas give the same grades as `scoring.py`.
 
-To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
+To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and add a line to `docs/history.md`, and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
 
 Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.
 
