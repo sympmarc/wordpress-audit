@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **New name** (#161): the project is now WP Audit Skill, at github.com/sympmarc/wp-audit-skill, with the docs at sympmarc.github.io/wp-audit-skill. Old repo links redirect. The skill's own name changes in 1.9.0.
 - **User guide** (#155): `docs/user-guide.md`, with a home page for GitHub Pages. Covers audits, the spreadsheet, re-checks, fixing, accessibility limits and Copilot Chat differences.
 - **Replacement list**: two rows from real audits. XRDS-Simple (closed on WordPress.org; delete, nothing replaces it) and PuSHPress (not updated in about five years; WebSub is the maintained alternative).
 

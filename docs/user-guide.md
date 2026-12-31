@@ -2,7 +2,7 @@
 
 # User guide
 
-This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.8.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wordpress-audit#install) in the README.
+This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.8.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wp-audit-skill#install) in the README.
 
 **Contents**
 
@@ -26,7 +26,7 @@ This guide is for whoever looks after a WordPress site: staff, a volunteer, or a
 | Your site's export | Everything in your content: pages, posts, media, menus, forms. Not plugins' settings, users' last logins or the server. |
 | The public site only | What visitors see: broken links, rendered pages, accessibility on live pages. |
 
-The audit always says what it couldn't check, and marks those rows "Not checked" with the reason. The README's [Connections](https://github.com/sympmarc/wordpress-audit#connections) table says which connection fits your site.
+The audit always says what it couldn't check, and marks those rows "Not checked" with the reason. The README's [Connections](https://github.com/sympmarc/wp-audit-skill#connections) table says which connection fits your site.
 
 **Getting the export.** In your site's dashboard, go to **Tools > Export**, choose **All content** and click **Download Export File**. You get a file ending in `.xml`. Attach the `.xml` itself, not a ZIP of it. If the download fails on a big site, export each type of content separately (posts, pages, media and so on) and attach them all. An export more than two weeks old gets a warning, since the site has probably changed since.
 
@@ -75,7 +75,7 @@ Findings are leads to check, not proof. Read the Evidence column before acting o
 - moves what was fixed to the Archive
 - adds a point to the score history
 
-More often than monthly is rarely worth it. A new version of the skill says in the [changelog](https://github.com/sympmarc/wordpress-audit/blob/main/CHANGELOG.md) whether re-running sooner is worth it.
+More often than monthly is rarely worth it. A new version of the skill says in the [changelog](https://github.com/sympmarc/wp-audit-skill/blob/main/CHANGELOG.md) whether re-running sooner is worth it.
 
 **Progress report.** For a board, staff or a funder, ask "Write a progress report on the website for the board." You get a plain-language Word document named `<Site> site progress report YYYY-MM-DD.docx`: what was fixed, what's left and what's new. It gives totals for anything personal, so it's safe to forward.
 
@@ -114,7 +114,7 @@ Some things to know:
 - **Documents and video** (PDFs, Word files, captions) are listed for checking, not judged.
 - **Before a legal deadline**, get an expert review that includes screen-reader testing.
 
-**Coming next** (issues [#151](https://github.com/sympmarc/wordpress-audit/issues/151) to [#154](https://github.com/sympmarc/wordpress-audit/issues/154)): each row will name the WCAG success criterion it fails, starting with WCAG 2.1 Level AA (the standard the US ADA Title II web rule uses), with a tab showing every criterion as passed, failed or not checked. Other standards can follow, since the skill is used in many countries. Old content counts too: posts, PDFs and past events aren't excused just because they're old.
+**Coming next** (issues [#151](https://github.com/sympmarc/wp-audit-skill/issues/151) to [#154](https://github.com/sympmarc/wp-audit-skill/issues/154)): each row will name the WCAG success criterion it fails, starting with WCAG 2.1 Level AA (the standard the US ADA Title II web rule uses), with a tab showing every criterion as passed, failed or not checked. Other standards can follow, since the skill is used in many countries. Old content counts too: posts, PDFs and past events aren't excused just because they're old.
 
 ## 7. What the audit doesn't do
 
@@ -149,4 +149,4 @@ The skill is built in Claude and tested in Microsoft 365 Copilot Chat ("Copilot"
 
 **The grade went down after I fixed things.** A re-check can find new problems, or reach parts of the site it couldn't before. "New since last check" on the Scorecard shows what was added.
 
-**Something else.** [Open an issue](https://github.com/sympmarc/wordpress-audit/issues/new). Leave out your site's address and anything personal unless you're happy for it to be public.
+**Something else.** [Open an issue](https://github.com/sympmarc/wp-audit-skill/issues/new). Leave out your site's address and anything personal unless you're happy for it to be public.

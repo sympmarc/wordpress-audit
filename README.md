@@ -1,6 +1,8 @@
-# WordPress site cleanup audit
+# WP Audit Skill
 
-[![Latest release](https://img.shields.io/github/v/release/sympmarc/wordpress-audit)](https://github.com/sympmarc/wordpress-audit/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wordpress-audit/total)](https://github.com/sympmarc/wordpress-audit/releases) [![Tests](https://github.com/sympmarc/wordpress-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/sympmarc/wordpress-audit/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/sympmarc/wordpress-audit)](LICENSE)
+A cleanup audit for WordPress sites, run by your AI assistant. (The skill itself is still called `wordpress-site-cleanup-audit` until version 1.9.0.)
+
+[![Latest release](https://img.shields.io/github/v/release/sympmarc/wp-audit-skill)](https://github.com/sympmarc/wp-audit-skill/releases/latest) [![Downloads](https://img.shields.io/github/downloads/sympmarc/wp-audit-skill/total)](https://github.com/sympmarc/wp-audit-skill/releases) [![Tests](https://github.com/sympmarc/wp-audit-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/sympmarc/wp-audit-skill/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/sympmarc/wp-audit-skill)](LICENSE)
 
 Most WordPress sites collect clutter: pages nobody links to anymore, broken links, old plugins, forgotten user accounts, images nobody uses. This skill has your AI assistant go through the site, find that sort of thing, and hand you a spreadsheet you can work through: what to fix first, why, and a box to tick when it's done. Next month, it checks again and updates the same spreadsheet.
 
@@ -25,9 +27,9 @@ You need:
 | Assistant | Status |
 | --- | --- |
 | Claude (web, desktop, Claude Code) | Built and tested here |
-| ChatGPT | Tested ([notes](https://github.com/sympmarc/wordpress-audit/issues/2)) |
-| Microsoft 365 Copilot Chat | Being tested ([issue #1](https://github.com/sympmarc/wordpress-audit/issues/1)) |
-| GitHub Copilot | Being tested ([issue #4](https://github.com/sympmarc/wordpress-audit/issues/4)) |
+| ChatGPT | Tested ([notes](https://github.com/sympmarc/wp-audit-skill/issues/2)) |
+| Microsoft 365 Copilot Chat | Being tested ([issue #1](https://github.com/sympmarc/wp-audit-skill/issues/1)) |
+| GitHub Copilot | Being tested ([issue #4](https://github.com/sympmarc/wp-audit-skill/issues/4)) |
 
 ## What you get
 
@@ -58,7 +60,7 @@ Each area gets a grade from its worst open problems, counting each kind of probl
 
 ## Install
 
-Download the ZIP for your assistant from the [latest release](https://github.com/sympmarc/wordpress-audit/releases/latest). Don't unzip it, unless the steps below say to.
+Download the ZIP for your assistant from the [latest release](https://github.com/sympmarc/wp-audit-skill/releases/latest). Don't unzip it, unless the steps below say to.
 
 ### Claude (web and desktop)
 
@@ -109,7 +111,7 @@ The skill follows the open [Agent Skills](https://agentskills.io) format.
 
 ### Updating
 
-Each time it starts, the skill checks for a newer release, when your assistant can reach the internet, and tells you if there is one. To update, download the new ZIP from the [latest release](https://github.com/sympmarc/wordpress-audit/releases/latest) and add it the same way as the first time, removing the old one first if your assistant keeps both. A newly added version is used from your next new chat. To see which version you have, ask "What version is this skill?"
+Each time it starts, the skill checks for a newer release, when your assistant can reach the internet, and tells you if there is one. To update, download the new ZIP from the [latest release](https://github.com/sympmarc/wp-audit-skill/releases/latest) and add it the same way as the first time, removing the old one first if your assistant keeps both. A newly added version is used from your next new chat. To see which version you have, ask "What version is this skill?"
 
 Your spreadsheets keep working across updates. Each one records which version made it.
 
