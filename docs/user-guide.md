@@ -40,7 +40,7 @@ The audit always says what it couldn't check, and marks those rows "Not checked"
 - **A laptop or desktop with the Claude desktop app.** If the chat is linked to your computer, the assistant can also use tools there: download a site's public page lists and run the export script on them, run Lighthouse, and check reflow at 320 pixels (or 400% zoom). Use this for a thorough check, especially before a deadline.
 - **PC or Mac.** The spreadsheet comes out the same. A few things differ:
   - The scripts need Python, and Lighthouse needs Node. A Mac usually offers to install Python the first time it's needed; on Windows you install both yourself.
-  - The skill's commands on your own computer have been tested on a Mac, not yet on Windows.
+  - Running the skill's scripts on your own Windows computer hasn't been tested yet.
   - For the hand screen-reader check, a Mac has VoiceOver built in. Many blind visitors use Windows with NVDA (free) or JAWS, so NVDA on a PC is closer to what they hear.
   - On a Mac, Tab skips many links and buttons until you turn on two settings: **System Settings > Keyboard > Keyboard navigation**, and in Safari, **Safari > Settings > Advanced > Press Tab to highlight each item on a webpage**. Without them, a keyboard test can fail when the site is fine.
 
