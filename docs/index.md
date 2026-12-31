@@ -11,6 +11,7 @@ Most WordPress sites collect clutter: pages nobody links to anymore, broken link
 - **[User guide](user-guide.md):** running your first audit, working through the spreadsheet, monthly re-checks, fixing things, and what the audit can and can't tell you.
 - **[Download the latest release](https://github.com/sympmarc/wp-audit-skill/releases/latest)** and the install steps in the [README](https://github.com/sympmarc/wp-audit-skill#install).
 - **[Changelog](https://github.com/sympmarc/wp-audit-skill/blob/main/CHANGELOG.md):** what changed in each version, and whether to re-run an audit.
+- **[History](history.md):** how the project came to be, release by release.
 - **[Issues](https://github.com/sympmarc/wp-audit-skill/issues):** report a problem or suggest a check.
 
 An independent project, not made or endorsed by WordPress, the WordPress Foundation, Automattic or WordPress.com.
