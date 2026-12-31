@@ -102,7 +102,7 @@ Some things to know:
 
 ## 6. Accessibility
 
-**The standard.** Accessibility findings are tied to **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites, including public libraries that get town or state money. Each row on the Accessibility tab starts its Evidence with the criteria it fails, such as "WCAG: 1.1.1 Non-text content (A)". The six checks WCAG 2.2 added are reported as "beyond 2.1" and don't count against a 2.1 target. Other standards may follow, since the skill is used in many countries.
+**The standard.** Accessibility findings are tied to **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites, which can include public libraries that get public money. Each row on the Accessibility tab starts its Evidence with the criteria it fails, such as "WCAG: 1.1.1 Non-text content (A)". The six checks WCAG 2.2 added are reported as "beyond 2.1" and don't count against a 2.1 target. Other standards may follow, since the skill is used in many countries.
 
 **The Accessibility criteria tab** lists every WCAG 2.1 A and AA criterion and shows each one as:
 

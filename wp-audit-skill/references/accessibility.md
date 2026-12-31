@@ -6,7 +6,7 @@ Read this before the accessibility checks. `checks.md` (Accessibility) says what
 
 ## The standard
 
-- The default target is **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites, including public libraries that get town or state money. `scripts/wcag.py` lists its 50 criteria, and the 6 that WCAG 2.2 added at A and AA, which are reported as "beyond 2.1" and never count against a 2.1 target.
+- The default target is **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites, which can include public libraries that get public money. `scripts/wcag.py` lists its 50 criteria, and the 6 that WCAG 2.2 added at A and AA, which are reported as "beyond 2.1" and never count against a 2.1 target.
 - Ask whether the site has a deadline or a standard it must meet (a legal deadline, a funder's rule, a policy). With a date, set `accessibility_deadline` (YYYY-MM-DD) in `findings.json`: the Scorecard then shows the time left and the A and AA criteria still failing. A re-check keeps it.
 - Other standards (WCAG 2.2, EN 301 549 and others) aren't built in yet. If the owner names one, say the criteria tab follows WCAG 2.1 AA, and note the difference in `coverage`.
 
