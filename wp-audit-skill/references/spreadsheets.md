@@ -17,6 +17,7 @@ Add the results of the other checks to `findings.json`, then fill in:
 - `coverage`: one row for every check in `references/checks.md`, with `check`, `status` (Checked, Partly checked, Not checked, Not applicable, Handled by host) and `note`.
 - Checks that passed go in `coverage` with a short note, never as rows on a problem tab.
 - `outside_review` (optional): true for someone else's site, reviewed from outside.
+- `site_size` (optional): `{"pages": 223, "posts": 41, "media": 312, "other": {"event": 12}, "source": "the public page list", "not_counted": "media", "sampled": 7}`, any of them. Without it, the build counts from the export. Either way the What was checked tab starts with a Site size row.
 - `site_notes` (optional): one or two short lines shown beside the grade, such as "Dormant: the grade says little about this site" or "Private site: priorities reflect harm now".
 - `lighthouse` (optional): Lighthouse accessibility scores for live pages, each with `page`, `link`, `score` (0-100), `date` and `issues`. They go on a Page scores tab, with the median and lowest beside the grades.
 - `accessibility_deadline`, `hand_checks` and `wcag_checked` (optional): a legal or other deadline, the hand checks on live pages, and criteria checked fully. See `accessibility.md`. A row may also carry `wcag` (a list of criteria) to name what it fails.

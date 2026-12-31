@@ -733,6 +733,59 @@ def passed_rows(data):
             if re.match(r"(passed|checks? (that )?passed|no problems?)\b", (r.get("kind") or r.get("problem") or ""), re.I)]
 
 
+SITE_SIZE = "Site size"
+NOT_CONTENT = {"attachment", "nav_menu_item", "revision", "customize_changeset", "oembed_cache", "user_request",
+               "custom_css", "feedback", "shop_order", "shop_order_refund", "shop_coupon", "wp_block",
+               "wp_template", "wp_template_part", "wp_global_styles", "wp_navigation", "wp_font_family",
+               "wp_font_face", "series_grouping"}
+
+
+def _plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def site_size_note(data):
+    """One line saying how big the site is, so readers can weigh the rows: from findings' site_size
+    (outside reviews, public lists) or from the export's counts."""
+    s = data.get("site_size")
+    if s:
+        parts = [_plural(s[k], w) for k, w in (("pages", "published page"), ("posts", "published post"),
+                                                ("media", "media file")) if s.get(k) is not None]
+        parts += [_plural(n, w) for w, n in (s.get("other") or {}).items()]
+        if not parts:
+            return ""
+        note = ", ".join(parts) + (f" (from {s['source']})" if s.get("source") else "") + "."
+        if s.get("not_counted"):
+            note += f" Not counted: {s['not_counted']}."
+        if s.get("sampled"):
+            note += f" {_plural(s['sampled'], 'page')} sampled for live checks."
+        return note
+    items = (data.get("facts") or {}).get("items_by_type_and_status") or {}
+    if not items:
+        return ""
+    pub, drafts, other = {}, 0, 0
+    for key, n in items.items():
+        kind, _, status = key.partition(" / ")
+        if kind in NOT_CONTENT or kind.startswith(("wp_", "pps_", "elementor", "acf")):
+            continue
+        if status == "publish":
+            if kind in ("page", "post"):
+                pub[kind] = pub.get(kind, 0) + n
+            else:
+                other += n
+        elif status in ("draft", "pending", "future"):
+            drafts += n
+    parts = [_plural(pub.get("page", 0), "published page"), _plural(pub.get("post", 0), "published post")]
+    if other:
+        parts.append(_plural(other, "other published item") + " (events, products and the like)")
+    media = (data.get("facts") or {}).get("media_files")
+    if isinstance(media, int):
+        parts.append(_plural(media, "media file"))
+    if drafts:
+        parts.append(_plural(drafts, "draft"))
+    return ", ".join(parts) + " (from the export)."
+
+
 def verify(data, path):
     """Problems with a finished file: missing tabs, fewer rows than the findings, or changed Done boxes."""
     try:
@@ -846,8 +899,10 @@ def build(data, out, blank):
     if data.get("hand_checks"):
         hand_sheet(wb, data["hand_checks"], when)
     criteria_sheet(wb, data, blank)
-    cov = [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
-           for c in data.get("coverage", [])]
+    size = site_size_note(data)
+    cov = [{"Check": SITE_SIZE, "Status": "Not applicable", "How it was checked, or why not": size}] if size else []
+    cov += [{"Check": c["check"], "Status": c["status"], "How it was checked, or why not": c.get("note", "")}
+            for c in data.get("coverage", []) if not (size and c.get("check") == SITE_SIZE)]
     sheet(wb, "What was checked", COVERAGE, cov, "What was checked", "Anything not listed here was not checked.", 30)
     arch = data.get("archive") or []
     if arch or blank:
