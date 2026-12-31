@@ -8,6 +8,16 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+## 1.9.1 (2026-12-31)
+
+Fixes from testing 1.9.0 in Microsoft 365 Copilot Chat (#170). No re-run needed: these change only the layout and the instructions, and the next re-check builds the spreadsheet with them.
+
+- **Accessibility deadline row:** the Scorecard showed only "2028-04-26: 482 d", because the "Kinds of open problem" caption sat in the same row and stopped the sentence. The deadline now has its own row, above the headline numbers, so the days left and the failing and unchecked criteria all show.
+- **Criteria counts:** the Accessibility criteria tab counted its six WCAG 2.2 rows as "Not checked" (49 rather than 43), so it disagreed with the Scorecard. It now counts the 50 WCAG 2.1 criteria and says the later ones are listed but not counted.
+- **Row heights:** on the detail tabs, a second line of wrapped text was cut off in Excel for the web. Rows are now sized to fit.
+- **Recording fixes in Copilot Chat:** the updated file is saved as `<original name> updated YYYY-MM-DD.xlsx`. The example said to save over the same file, so Copilot renamed the result back and OneDrive added " 1". The script now runs before any row is shown, and a note is left out when the owner gave none.
+- **What prompted this?** now offers "accessibility deadline or complaint".
+
 ## 1.9.0 (2026-12-31)
 
 **Renamed:** the skill is now `wp-audit-skill` (it was `wordpress-site-cleanup-audit`), and the project is WP Audit Skill, at github.com/sympmarc/wp-audit-skill. Your assistant treats it as a new skill: **remove the old one before adding this one**, or both will be listed. The release ZIPs are `wp-audit-skill-claude.zip` and `wp-audit-skill-m365-copilot.zip`. Audit spreadsheets keep their names and keep working.
