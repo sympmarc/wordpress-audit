@@ -142,7 +142,14 @@ def test_workbook_criteria_tab_and_deadline(findings, tmp_path):
     assert any(str(e).startswith("WCAG: 1.1.1 Non-text content (A)") for e in evidence)
     sc = wb["Scorecard"]
     labels = {sc.cell(r, 1).value: r for r in range(1, 20)}
-    assert "2028-04-26" in sc.cell(labels["Accessibility deadline"], 2).value
+    dr = labels["Accessibility deadline"]
+    assert "2028-04-26" in sc.cell(dr, 2).value
+    # Nothing else in the deadline row, so the sentence isn't cut off (#170), and it spans B to I.
+    assert all(sc.cell(dr, c).value in (None, "") for c in range(3, 10))
+    assert any(str(m) == f"B{dr}:I{dr}" for m in sc.merged_cells.ranges)
+    # The criteria tab counts the 50 WCAG 2.1 criteria, as the Scorecard does (#170).
+    a2 = ws["A2"].value
+    assert f"$D$5:$D${5 + 50 - 1}" in a2 and "6 later criteria (WCAG 2.2)" in a2
     rep = tmp_path / "p.json"
     run("progress_report.py", out, "--out", rep)
     a = json.loads(rep.read_text())["accessibility"]
@@ -214,3 +221,17 @@ def test_wording_from_real_audits_maps_to_criteria():
     assert wcag.criteria_for("Linked images have no description, so") == ["1.1.1", "2.4.4"]
     assert wcag.criteria_for("Non-text contrast on buttons") == ["1.4.11"]
     assert wcag.criteria_for("Hours text overlaps itself") == ["1.4.10"]
+
+
+def test_detail_rows_tall_enough(findings, tmp_path):
+    """Wrapped text needs a taller row: Excel for the web doesn't grow rows to fit (#170)."""
+    data = complete(findings)
+    long = "A long problem description that wraps onto several lines in a column of this width. " * 3
+    data["tabs"]["Accessibility"][0]["problem"] = long
+    src = tmp_path / "f.json"
+    src.write_text(json.dumps(data))
+    out = tmp_path / "audit.xlsx"
+    run("build_workbook.py", src, out)
+    ws = load_workbook(out)["Accessibility"]
+    row = next(r for r in range(5, ws.max_row + 1) if ws.cell(r, 5).value == long.strip() or ws.cell(r, 5).value == long)
+    assert (ws.row_dimensions[row].height or 0) >= 15 * 5

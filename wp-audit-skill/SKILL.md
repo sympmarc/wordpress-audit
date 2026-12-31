@@ -7,7 +7,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.9.0**. Give the version in the first-run note, and when asked: then always run the check below too (`references/versions.md`). A newly saved version is used from the next new chat, so an open chat still shows the old one.
+**Version 1.9.1**. Give the version in the first-run note, and when asked: then always run the check below too (`references/versions.md`). A newly saved version is used from the next new chat, so an open chat still shows the old one.
 
 **Check for a newer version at the start of every run**, before the questions: run `python3 -I scripts/check_version.py`, which prints "up to date", "update available" or "could not check", then follow `references/versions.md` for what to say and what to try when it can't check. Never download or install an update yourself.
 
@@ -30,7 +30,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 
-> WP Audit Skill (version 1.9.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> WP Audit Skill (version 1.9.1) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
@@ -47,7 +47,7 @@ Ask before doing anything else. Say what you found (the first-run note, earlier 
    - **Monthly re-check:** update an earlier audit spreadsheet
    - **Fixes:** Work through fixes from an earlier audit / Record fixes already made (in another chat, by staff or by the host)
    - **Progress report:** what has improved, written for people who aren't technical
-2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins. Use the answer to decide what goes first in the Summary.
+2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins / accessibility deadline or complaint. Use the answer to decide what goes first in the Summary.
 3. **Is this assistant connected to the site?** Check the tools in this session first and say which you found: WordPress.com (its sites, or self-hosted ones with Jetpack), WPVibe or another MCP server for a self-hosted site, or neither (wp-admin in a browser, an export, or the public address). If neither, read `references/connections.md`, explain why one helps, and let them choose. If this assistant can't use connectors at all (Microsoft 365 Copilot Chat has no WordPress connector), don't suggest one: ask for the export (section 3), use the public site, and mark what needs a connection "Not checked".
 
    **Name what can't be done.** Using the access table (section 2), list the areas that will be "Not checked" or "Partly checked" with the access there is, and what the owner could supply to fill the gap (wp-admin in a browser, a screenshot from the host). "Some checks will be unverified" is not enough.

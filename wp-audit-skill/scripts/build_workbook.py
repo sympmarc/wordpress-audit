@@ -89,6 +89,20 @@ def link_to_tab(cell, tab):
     cell.hyperlink = Hyperlink(ref=cell.coordinate, location=f"'{tab}'!A1")
 
 
+def lines_needed(text, width):
+    """Wrapped lines for text in a column this wide (Excel width units, about 1.1 characters each at 11 pt)."""
+    per = max(1, int(width * 1.1))
+    return sum(max(1, -(-len(part) // per)) for part in str(text).split("\n"))
+
+
+def fit_row(ws, r, cells):
+    """Set a row's height for its longest wrapped cell. Excel for the web, and Copilot's recalculation,
+    don't grow rows to fit wrapped text, so second lines were cut off on the detail tabs (#170)."""
+    n = max((lines_needed(v, w) for v, w in cells if v not in (None, "")), default=1)
+    if n > 1:
+        ws.row_dimensions[r].height = min(15 * n + 3, 409)  # 409 points is Excel's limit
+
+
 def sheet(wb, title, columns, rows, heading, note, spare):
     ws = wb.create_sheet(title)
     put(ws, 1, 1, heading, bold=True).font = Font(name=FONT, size=15, bold=True)
@@ -108,6 +122,7 @@ def sheet(wb, title, columns, rows, heading, note, spare):
             if name == "Link" and re.match(r"https?://\S+$", c.value or "") and len(c.value) < 2000:
                 c.hyperlink = c.value
                 c.font = Font(name=FONT, size=11, color="0B5CAD", underline="single")
+        fit_row(ws, r, [(row.get(n, ""), w) for n, w in columns])
     last = HEADER + max(len(rows), 1) + spare
     end = get_column_letter(len(columns))
     ws.freeze_panes = ws.cell(HEADER + 1, 1)
@@ -236,12 +251,17 @@ def scorecard(wb, data, site, when, blank):
         y, m, d = (int(x) for x in str(deadline).split("-"))
         res = f"'{CRITERIA_TAB}'!$D${HEADER + 1}:$D${HEADER + len(wcag.CRITERIA)}"
         lvl = f"'{CRITERIA_TAB}'!$C${HEADER + 1}:$C${HEADER + len(wcag.CRITERIA)}"
-        put(ws, HEAD_ROW + 10, 1, "Accessibility deadline", bold=True)
-        ws.cell(HEAD_ROW + 10, 2).value = (
+        # Row 3, above the headline numbers: in row 14 the "Kinds of open problem" caption in C14
+        # stopped the sentence overflowing, so only "2028-04-26: 482 d" showed (#170).
+        put(ws, DEADLINE_ROW, 1, "Accessibility deadline", bold=True)
+        ws.cell(DEADLINE_ROW, 2).value = (
             f'="{deadline}: "&MAX(0,DATE({y},{m},{d})-TODAY())&" days left. {wcag.STANDARD}: "'
             f'&COUNTIFS({res},"Fails",{lvl},"A")&" A and "&COUNTIFS({res},"Fails",{lvl},"AA")&" AA criteria failing, "'
             f'&COUNTIF({res},"Not checked")&" not checked (see {CRITERIA_TAB})."')
-        ws.cell(HEAD_ROW + 10, 2).alignment = Alignment(horizontal="left", vertical="top")
+        ws.cell(DEADLINE_ROW, 2).font = Font(name=FONT, size=11)
+        ws.cell(DEADLINE_ROW, 2).alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+        ws.merge_cells(start_row=DEADLINE_ROW, start_column=2, end_row=DEADLINE_ROW, end_column=9)
+        ws.row_dimensions[DEADLINE_ROW].height = 32  # two lines: desktop Excel doesn't grow merged rows
     # URGENT holds the urgent count used by the cap; it sits in the "Urgent problems open" row.
     put(ws, HEAD_ROW + 9, 1, "Capped", bold=True)
     ws.cell(HEAD_ROW + 9, 2).alignment = Alignment(horizontal="left", vertical="top")
@@ -347,6 +367,7 @@ def cf_fill(color):
 
 HEAD_ROW = 4
 FIRST_AREA_ROW = HEAD_ROW + 12
+DEADLINE_ROW = HEAD_ROW - 1  # the blank row under the date line; readers find it by its label
 SCORE, GRADE, WORK, URGENT = (f"B{HEAD_ROW + i}" for i in (0, 1, 4, 5))
 CHART_ROWS = 20  # rows the charts take under the area table (9.5 cm at the default row height)
 SCORECARD_WIDTHS = {"A": 24, "B": 16, "C": 9, "D": 9, "E": 9, "F": 9, "G": 9, "H": 11, "I": 11}
@@ -504,9 +525,16 @@ def criteria_sheet(wb, data, blank):
         ws.cell(r, 5).value = f'=COUNTIFS({acc},"* "&A{r}&" *",{done},"{OPEN}")'
         ws.cell(r, 4).value = f'=IF(E{r}>0,"Fails","{row["Result"]}")'
         ws.cell(r, 5).alignment = Alignment(horizontal="center", vertical="top")
-    ws["A2"] = (f'="Fails: "&COUNTIFS({res},"Fails",{lvl},"A")&" at level A and "&COUNTIFS({res},"Fails",{lvl},"AA")'
-                f'&" at AA. Partly checked: "&COUNTIF({res},"Partly checked")&". Not checked: "&COUNTIF({res},"Not checked")'
-                f'&". Evidence, not a conformance claim: get an expert review, with a screen reader, before a legal deadline."')
+    # Count the 2.1 criteria only, as the Scorecard does: the later ones listed below them made
+    # "Not checked" 49 here against 43 there (#170).
+    last21 = first + len(wcag.CRITERIA) - 1
+    res21 = f"$D${first}:$D${last21}"
+    extra = len(rows) - len(wcag.CRITERIA)
+    later = (f' Below them, {extra} later criteria (WCAG 2.2) are listed but not counted.' if extra > 0 else "")
+    ws["A2"] = (f'="{wcag.STANDARD}, {len(wcag.CRITERIA)} criteria. Fails: "&COUNTIFS({res},"Fails",{lvl},"A")'
+                f'&" at level A and "&COUNTIFS({res},"Fails",{lvl},"AA")'
+                f'&" at AA. Partly checked: "&COUNTIF({res21},"Partly checked")&". Not checked: "&COUNTIF({res21},"Not checked")'
+                f'&".{later} Evidence, not a conformance claim: get an expert review, with a screen reader, before a legal deadline."')
     ws["A2"].font = Font(name=FONT, size=11, color="5A6570")
     from openpyxl.formatting.rule import CellIsRule
     for value, fill in (("Fails", "F4C7C3"), ("No failures found", "D9EAD3"), ("Partly checked", "FCE8B2")):
