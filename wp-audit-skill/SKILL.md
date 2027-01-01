@@ -35,6 +35,7 @@ The result is one spreadsheet that a site owner can work through.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
 > - Exports, logs and email can contain personal details about staff, members and customers. The audit reports totals only, but keeping those files safe is up to you and your organization's policies.
+> - A People tab can record who looks after what. You can leave it blank.
 > - A full audit uses a fair share of your AI assistant's usage allowance.
 
 On later runs skip it; if asked who made the skill, give the credit line.
@@ -67,7 +68,7 @@ Get the site address (from the export, if any) and confirm it's the live site, n
 - *Accessibility in scope:* a deadline or standard to meet? Set `accessibility_deadline`; read "Accessibility" in `references/checks.md`.
 - *Store, donations or bookings:* check them? That means reading order data, reported as totals only.
 - Anything off limits, or odd on purpose (hidden pages, old event pages kept for the record)?
-- Who will do the work? Use the names for the Owner column.
+- *Who holds these roles* (optional)? Who edits content, who is the site administrator, who holds the hosting and domain accounts, and any consultant or volunteer. Use only names they give, for the People tab and the Owner column ("People and Services" in `references/spreadsheets.md`).
 
 Then say in two or three lines what will and won't be checked and what you need from them. Unanswered questions take the default; say so.
 

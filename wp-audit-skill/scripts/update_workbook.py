@@ -39,6 +39,7 @@ from openpyxl import load_workbook  # noqa: E402
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 from privacy import KEEP_TABS, redact  # noqa: E402
 from scoring import TABS, VERSION, summarize  # noqa: E402
+from build_workbook import people_gap_rows, read_people  # noqa: E402
 
 DONE = "\u2611"
 HEADER = 4
@@ -213,6 +214,11 @@ def main():
             if ws.title in old_rows:
                 old_rows[ws.title].append(rec)
 
+    if "Other checks" in rechecked:  # roles and accounts nobody holds: found again, or resolved once named (#202)
+        people = new.get("people") if "people" in new else read_people(wb)[0]
+        services = new.get("services") if "services" in new else read_people(wb)[1]
+        tabs["Other checks"] = [r for r in tabs["Other checks"] if r.get("kind") not in ("Nobody named for a role", "Services with no account holder")]
+        tabs["Other checks"] += people_gap_rows({"people": people, "services": services})
     count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0,
              "combined into one row": 0, "matched after rewording": 0, "priorities kept": 0,
              "priorities raised": 0, "new, priority set from reviewed rows": 0,
@@ -431,6 +437,19 @@ def main():
                 s["done"] = True
                 s.setdefault("date_fixed", day(prev.get("Date fixed")))
 
+    # A role or account gap the owner has since filled on the People or Services tab is resolved (#202).
+    now_people = new.get("people") if "people" in new else read_people(wb)[0]
+    now_services = new.get("services") if "services" in new else read_people(wb)[1]
+    current = {r["item"] for r in people_gap_rows({"people": now_people, "services": now_services})}
+    if any(p.get("name") for p in now_people or []):
+        for t, rs in tabs.items():
+            for r in [r for r in rs if r.get("kind") in ("Nobody named for a role", "Services with no account holder")
+                      and r["item"] not in current]:
+                rs.remove(r)
+                archive.append({**{k: r.get(k) for k in ("priority", "item", "link", "problem", "evidence", "owner",
+                                                         "first_found", "kind")}, "tab": t,
+                                "date_fixed": today, "archived": today, "how": "Named on the People or Services tab"})
+                count["resolved"] += 1
     new["archive"] = archive
     new["resolved_this_check"] = count["resolved"]
     # Keep the accessibility deadline and the last hand checks unless this check sets new ones (#157, #154).
@@ -452,6 +471,12 @@ def main():
                                   "checks": {k: v for k, v in row.items() if k not in ("Page", "Link", "Date checked") and v}})
         if kept_hand:
             new["hand_checks"] = kept_hand
+    # People and Services (#202) carry over unless this check gives new ones.
+    kept_people, kept_services = read_people(wb)
+    if "people" not in new and kept_people:
+        new["people"] = kept_people
+    if "services" not in new and kept_services:
+        new["services"] = kept_services
     # Last check, scored with the current rules so the comparison is fair.
     present = {t: old_rows[t] for t in TABS if t in wb.sheetnames}
     status = {t: old_status.get(t, "Checked" if t in present else "Not checked") for t in TABS}

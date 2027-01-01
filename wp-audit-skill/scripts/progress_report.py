@@ -20,10 +20,10 @@ import re
 import sys
 from urllib.parse import urlsplit
 from collections import Counter, defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_workbook import DONE, HEADER, PRIORITIES, TABS  # noqa: E402
+from build_workbook import DONE, HEADER, NEEDED_ROLES, PRIORITIES, TABS, read_people  # noqa: E402
 from scoring import VERSION, limited, summarize  # noqa: E402
 from update_workbook import earlier_version, older_layout, rows_any, scorecard_status  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
@@ -174,6 +174,42 @@ def visuals(out, history, current):
     }
 
 
+def tab_rows_owner(wb):
+    """Open rows with an owner: (owner, tab, item)."""
+    return [(str(r.get("Owner")).strip(), t, r.get("Item")) for t in TABS if t in wb.sheetnames for r in rows(wb[t])
+            if r.get("Owner") and r.get("Done") != DONE and r.get("Priority") != "Info"]
+
+
+def who_does_what(wb, steps, fixed, open_rows, since):
+    """The "Who does what" section (#202): roles, what each person did and has open, services nobody holds."""
+    people, services = read_people(wb)
+    people = [p for p in people if p.get("name")]
+    if not people:
+        return {"empty": True}
+    held = {r for p in people for r in p["roles"]}
+    soon = (date.today() + timedelta(days=60)).isoformat()
+    names = {p["name"].lower() for p in people}
+    owners = sorted({p["name"] for p in people} | {o for o, _, _ in open_rows} |
+                    {str(s.get("Owner")).strip() for s in steps if s.get("Owner")})
+    by = []
+    for o in owners:
+        done = [s.get("What to do") for s in steps if str(s.get("Owner") or "").strip() == o and s.get("Done") == DONE
+                and (not since or day(s.get("Date fixed")) >= since)]
+        by.append({"name": o, "steps_done": done, "rows_fixed": sum(1 for f in fixed if f.get("owner") == o),
+                   "steps_open": [s.get("What to do") for s in steps if str(s.get("Owner") or "").strip() == o and s.get("Done") != DONE],
+                   "rows_open": sum(1 for x, _, _ in open_rows if x == o)})
+    return {"empty": False,
+            "people": [{"name": p["name"], "roles": p["roles"], "confirmed": p.get("confirmed", "")} for p in people],
+            "roles_nobody_holds": [r for r in NEEDED_ROLES if r not in held],
+            "by_person": by,
+            "services": [{"service": v["service"], "provider": v["provider"], "holder": v["holder"], "renews": v["renews"]}
+                         for v in services],
+            "services_nobody_holds": [v["service"] + (f" ({v['provider']})" if v["provider"] else "") for v in services
+                                      if not v["holder"] or v["holder"].lower() not in names],
+            "renewing_in_60_days": [{"service": v["service"], "provider": v["provider"], "renews": v["renews"]} for v in services
+                                    if re.match(r"\d{4}-\d{2}-\d{2}", v["renews"] or "") and v["renews"] <= soon]}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("workbook")
@@ -204,7 +240,7 @@ def main():
                 continue
             if r.get("Done") == DONE:
                 when = day(r.get("Date fixed"))
-                fixed.append({"area": tab, "priority": r.get("Priority"), "item": r.get("Item"),
+                fixed.append({"area": tab, "priority": r.get("Priority"), "item": r.get("Item"), "owner": r.get("Owner") or "",
                               "problem": r.get("Problem"), "link": r.get("Link") or "",
                               "evidence": r.get("Evidence") or "", "date": when, "how": "Ticked done"})
             else:
@@ -322,6 +358,7 @@ def main():
                        "lowest": scores[0] if scores else None,
                        "below_90": [p for p in lighthouse if p["score"] < 90]},
     }
+    out["who_does_what"] = who_does_what(wb, steps, fixed, tab_rows_owner(wb), a.since)
     out["accessibility"] = accessibility_section(wb)
     out["visuals"] = visuals(out, history, current)
     if a.chart:

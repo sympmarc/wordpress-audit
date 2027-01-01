@@ -1166,7 +1166,15 @@ class Audit:
                          "The file's name contains an email address, so its public web address shows it to anyone.",
                          "Upload the file again under another name, update pages that use it, and delete this one.",
                          f"Media item {it['id']}, uploaded {it['date'][:10]}", "Email addresses in file names")
-            if RISKY_FILE.search(it["file"]):
+            if PACKAGE_FILE.search(it["file"]):  # left by wp-admin's "Upload Plugin" or "Upload Theme"
+                self.add("Store and media", "Medium", short(it["file"]), it["file"],
+                         "A plugin or theme install file left in the media library. Anyone with the address can "
+                         "download the code, including paid plugins and custom work.",
+                         "Delete it from the media library. WordPress normally removes these after installing; "
+                         "nothing on the site uses them.",
+                         "Linked from the site" if used else "No link found",
+                         "Plugin and theme install files in the media library")
+            elif RISKY_FILE.search(it["file"]):
                 self.add("Store and media", "High", short(it["file"]),
                          self.edit(it) if has_email(it["file"]) else it["file"],
                          "Data file or archive that anyone with the address can download.",
@@ -1512,6 +1520,9 @@ def order_totals(orders):
     return out
 
 
+PACKAGE_FILE = re.compile(r"/[a-z0-9_-]+-\d+(?:\.\d+)+-[A-Za-z0-9]{6,}\.zip$", re.I)
+
+
 def link_key(u):
     """The same address however it's written: no www., no trailing slash, no #part."""
     x = urlsplit(u.replace("&amp;", "&"))
@@ -1790,6 +1801,12 @@ def main():
         result["warnings"] = [w for w in problems if not any(x in w for x in ("No --live-links", "export was made",
                                                                               "No menus in this export", "Media was compared"))]
         result["tabs"].pop("Unused media", None)  # the public media list can't show what themes and widgets use
+        pkgs = [r for r in result["tabs"].get("Store and media", []) if r["kind"] == "Plugin and theme install files in the media library"]
+        if pkgs:
+            result["tabs"]["Store and media"] = [r for r in result["tabs"]["Store and media"] if r not in pkgs] + [{
+                **pkgs[0], "item": f"{len(pkgs)} plugin or theme install file(s) in the media library",
+                "link": audit.base + "/wp-json/wp/v2/media",
+                "evidence": f"From the public media list: {len(pkgs)} .zip file(s) named like plugin or theme packages. Names not listed; none opened."}]
         data = [r for r in result["tabs"].get("Store and media", []) if r["kind"] == "Data files or archives anyone can download"]
         if data:  # from outside, a count only: no file names in a note that may go to another site's owner
             kinds = Counter(os.path.splitext(urlsplit(r["link"]).path)[1].lower().lstrip(".") or "other" for r in data)

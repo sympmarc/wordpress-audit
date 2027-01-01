@@ -749,6 +749,7 @@ def suggest_steps(data):
     keeping their order within each priority, with new steps after the existing ones of the same priority.
     Nothing is written to the spreadsheet: review the wording, then build again.
     """
+    data = with_people_gaps(data)
     summary = [dict(s) for s in data.get("summary", [])]
     open_steps = [s for s in summary if not s.get("done")]
     added = []
@@ -877,6 +878,7 @@ def verify(data, path):
         wb = load_workbook(path)
     except Exception as e:
         return [f"can't open the file ({type(e).__name__})"]
+    data = with_people_gaps(data)
     bad = [f"tab missing: {t}" for t in ["Scorecard", "Summary", *TABS, "What was checked", "History"]
            if t not in wb.sheetnames]
     bad += [f"{n}. Fix the Summary or the priorities in findings.json, then build again" for n in order_notes(data)]
@@ -932,7 +934,152 @@ def new_since_last(data, when):
                         + ", ".join(f"{by_tab[t]} {t}" for t in order) + ")")
 
 
+# People and Services (#202): who holds each role, and which outside organizations the site depends on.
+PEOPLE_TAB, SERVICES_TAB = "People", "Services"
+ROLES = ["Content editor", "Site administrator", "Hosting account holder", "Domain or billing holder",
+         "Consultant or volunteer"]
+ROLE_LAYERS = {"Content editor": "3", "Site administrator": "3", "Hosting account holder": "4",
+               "Domain or billing holder": "5", "Consultant or volunteer": ""}
+NEEDED_ROLES = {"Hosting account holder": "High", "Domain or billing holder": "High",
+                "Site administrator": "Medium", "Content editor": "Medium"}
+PEOPLE = [("Name", 22), ("Roles", 36), ("Layers", 10), ("How to reach", 24), ("Since", 11),
+          ("Last confirmed", 13), ("Notes", 44)]
+SERVICES = [("Service", 24), ("Provider", 22), ("What it does", 32), ("Account held by", 20), ("Renews", 12),
+            ("Cost", 11), ("How it was found", 22), ("Last confirmed", 13), ("Notes", 34)]
+PEOPLE_KINDS = ("Nobody named for a role", "Services with no account holder")
+CORE_SERVICE = re.compile(r"domain|registr|hosting|\bhost\b|dns", re.I)
+
+
+def split_roles(v):
+    if isinstance(v, (list, tuple)):
+        return [str(r).strip() for r in v if str(r).strip()]
+    return [r.strip() for r in re.split(r"[,;\n]", str(v or "")) if r.strip()]
+
+
+def named(people):
+    return [p for p in people or [] if str(p.get("name") or "").strip()]
+
+
+def people_gap_rows(data):
+    """Findings for roles nobody holds and services nobody holds the account for. Only once at least one
+    person is named: an audit where the question was skipped isn't marked down for it."""
+    people = named(data.get("people"))
+    if not people:
+        return []
+    held = {r for p in people for r in split_roles(p.get("roles"))}
+    names = {str(p["name"]).strip().lower() for p in people}
+    out = []
+    for role, pri in NEEDED_ROLES.items():
+        if role not in held:
+            out.append({"priority": pri, "item": f"Nobody named: {role}", "link": "",
+                        "problem": ("If something goes wrong with the " + ("hosting account or server" if "Hosting" in role else
+                                    "domain or its billing" if "Domain" in role else "site's settings or content")
+                                    + ", it isn't clear who can fix it."),
+                        "fix": "Name who holds this on the People tab, or decide who should.",
+                        "evidence": "From the People tab.", "kind": PEOPLE_KINDS[0]})
+    for sv in data.get("services") or []:
+        holder = str(sv.get("holder") or "").strip()
+        if holder and holder.lower() in names:
+            continue
+        out.append({"priority": "High" if CORE_SERVICE.search(str(sv.get("service") or "")) else "Medium",
+                    "item": f"No account holder: {sv.get('service')}" + (f" ({sv['provider']})" if sv.get("provider") else ""),
+                    "link": "", "problem": ("Nobody named holds this account" + (f" (it says {holder}, who isn't on the People tab)" if holder else "")
+                                            + ", so renewals, logins and changes may be missed."),
+                    "fix": "Find the account, name who holds it on the Services tab, and keep its login somewhere the organization controls.",
+                    "evidence": "From the Services tab." + (f" Renews {sv['renews']}." if sv.get("renews") else ""),
+                    "kind": PEOPLE_KINDS[1]})
+    return out
+
+
+def with_people_gaps(data):
+    """findings plus the People and Services gap rows, as build and --verify both see them."""
+    if not named(data.get("people")):
+        return data  # nothing named yet: leave any earlier rows as they are
+    want = {r["item"]: r for r in people_gap_rows(data)}
+    tabs = {t: list(rs) for t, rs in (data.get("tabs") or {}).items()}
+    other = tabs.setdefault("Other checks", [])
+    kept = []
+    for r in other:  # a gap row already there keeps its ticks, owner and first-found date
+        if r.get("kind") in PEOPLE_KINDS:
+            if r["item"] in want:
+                kept.append({**want.pop(r["item"]), **{k: r[k] for k in ("done", "owner", "first_found", "date_fixed") if r.get(k)}})
+            continue
+        kept.append(r)
+    tabs["Other checks"] = kept + list(want.values())
+    return {**data, "tabs": tabs}
+
+
+def people_sheets(wb, data, when, blank):
+    """The People and Services tabs, after Summary, with drop-downs that allow free text."""
+    people = data.get("people") or []
+    prow = [{"Name": p.get("name", ""), "Roles": ", ".join(split_roles(p.get("roles"))),
+             "Layers": ", ".join(sorted({ROLE_LAYERS.get(r, "") for r in split_roles(p.get("roles"))} - {""})),
+             "How to reach": p.get("contact", ""), "Since": p.get("since", ""),
+             "Last confirmed": p.get("confirmed", ""), "Notes": p.get("notes", "")} for p in people]
+    held = {r for p in named(people) for r in split_roles(p.get("roles"))}
+    gaps = [r for r in NEEDED_ROLES if r not in held]
+    note = ("Who holds each role. Layers: 3 wp-admin or a connection, 4 host account, 5 domain and services. "
+            + (f"Nobody named for: {', '.join(gaps)}." if named(people) and gaps else
+               "Leave it blank if you like; the grade doesn't depend on it." if not named(people) else "Every role has someone."))
+    ws = sheet(wb, PEOPLE_TAB, PEOPLE, prow, "People", "" if blank else note, 30)
+    roles_dv = DataValidation(type="list", formula1='"' + ",".join(ROLES) + '"', allow_blank=True, showErrorMessage=False)
+    ws.add_data_validation(roles_dv)
+    roles_dv.add(f"B{HEADER + 1}:B{HEADER + 60}")
+    srow = [{"Service": v.get("service", ""), "Provider": v.get("provider", ""), "What it does": v.get("what", ""),
+             "Account held by": v.get("holder", ""), "Renews": v.get("renews", ""), "Cost": v.get("cost", ""),
+             "How it was found": v.get("found", ""), "Last confirmed": v.get("confirmed", ""), "Notes": v.get("notes", "")}
+            for v in data.get("services") or []]
+    ws2 = sheet(wb, SERVICES_TAB, SERVICES, srow, "Services",
+                "" if blank else "The outside organizations the site depends on, and whose account each one is.", 30)
+    names = f"{PEOPLE_TAB}!$A${HEADER + 1}:$A${HEADER + 60}"
+    holder_dv = DataValidation(type="list", formula1=names, allow_blank=True, showErrorMessage=False)
+    ws2.add_data_validation(holder_dv)
+    holder_dv.add(f"D{HEADER + 1}:D{HEADER + 60}")
+    for t in (PEOPLE_TAB, SERVICES_TAB):
+        wb.move_sheet(t, offset=wb.sheetnames.index("Summary") + 1 + (t == SERVICES_TAB) - wb.sheetnames.index(t))
+
+
+def owner_dropdowns(wb):
+    """The Owner column on Summary and every detail tab offers the People names; free text still works."""
+    names = f"{PEOPLE_TAB}!$A${HEADER + 1}:$A${HEADER + 60}"
+    for t in ["Summary", *TABS]:
+        if t not in wb.sheetnames:
+            continue
+        ws = wb[t]
+        col = next((i for i, c in enumerate(ws[HEADER], 1) if c.value == "Owner"), None)
+        if col:
+            dv = DataValidation(type="list", formula1=names, allow_blank=True, showErrorMessage=False)
+            ws.add_data_validation(dv)
+            letter = get_column_letter(col)
+            dv.add(f"{letter}{HEADER + 1}:{letter}{HEADER + 300}")
+
+
+def read_people(wb):
+    """People and Services back from a spreadsheet, for re-checks, conversion and the progress report."""
+    def tab(name, keys):
+        if name not in wb.sheetnames:
+            return []
+        ws = wb[name]
+        head = [c.value for c in ws[HEADER]]
+        out = []
+        for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
+            rec = dict(zip(head, line))
+            if any(rec.get(h) for h, _ in keys):
+                out.append({k: (v.isoformat()[:10] if hasattr(v, "isoformat") else str(v)) if v not in (None, "") else ""
+                            for h, k in keys for v in [rec.get(h)]})
+        return out
+    people = tab(PEOPLE_TAB, [("Name", "name"), ("Roles", "roles"), ("How to reach", "contact"), ("Since", "since"),
+                              ("Last confirmed", "confirmed"), ("Notes", "notes")])
+    for p in people:
+        p["roles"] = split_roles(p["roles"])
+    services = tab(SERVICES_TAB, [("Service", "service"), ("Provider", "provider"), ("What it does", "what"),
+                                  ("Account held by", "holder"), ("Renews", "renews"), ("Cost", "cost"),
+                                  ("How it was found", "found"), ("Last confirmed", "confirmed"), ("Notes", "notes")])
+    return people, services
+
+
 def build(data, out, blank):
+    data = with_people_gaps(data)
     wb = Workbook()
     wb.remove(wb.active)
     site = data.get("site") or "Site name"
@@ -983,6 +1130,8 @@ def build(data, out, blank):
         wb.move_sheet(ws, offset=wb.sheetnames.index("Accessibility") + 1 - wb.sheetnames.index(PAGE_SCORES_TAB))
     if data.get("hand_checks"):
         hand_sheet(wb, data["hand_checks"], when)
+    people_sheets(wb, data, when, blank)
+    owner_dropdowns(wb)
     criteria_sheet(wb, data, blank)
     size = site_size_note(data)
     cov = [{"Check": SITE_SIZE, "Status": "Not applicable", "How it was checked, or why not": size}] if size else []
@@ -1146,7 +1295,7 @@ def main():
         return build({}, sys.argv[2], True)
     with open(sys.argv[1], encoding="utf-8") as f:
         data = json.load(f)
-    bad = check(data)
+    bad = check(with_people_gaps(data))
     if bad:
         sys.exit("Fix these first:\n- " + "\n- ".join(bad[:40]))
     where = no_emails(data)

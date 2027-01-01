@@ -22,6 +22,14 @@ Add the other checks' results to `findings.json`, then fill in:
   - `lighthouse`: live pages' Lighthouse accessibility scores (`page`, `link`, `score` 0-100, `date`, `issues`), on a Page scores tab with the median and lowest beside the grades.
   - `accessibility_deadline`, `hand_checks`, `wcag_checked`: see "Accessibility" in `references/checks.md`. A row may carry `wcag` (a list of criteria) to name what it fails.
 
+## People and Services
+
+Two tabs after Summary (#202). Fill them from `people` and `services` in `findings.json`; the merge and the converter keep them, and edits the owner makes on the tabs carry to the next check.
+- `people`: `[{"name": "Pat", "roles": ["Site administrator", "Content editor"], "contact": "", "since": "", "confirmed": "YYYY-MM-DD", "notes": ""}]`. Roles: Content editor, Site administrator, Hosting account holder, Domain or billing holder, Consultant or volunteer. **Names come only from the user**, never from the site (accounts, bylines, author pages). With wp-admin or a connection, you may add rows with the name blank to prompt them: `{"name": "", "roles": ["Site administrator"], "notes": "3 Administrator accounts: who are they?"}`. On outside reviews, leave People empty unless the user fills it in.
+- `services`: one row per outside organization the site depends on: hosting, domain registration, DNS, email, backups, payments and donations, forms and mailing list, analytics, security or CDN, paid plugins and themes, a developer or agency. `{"service": "Hosting", "provider": "...", "what": "...", "holder": "Pat", "renews": "YYYY-MM-DD", "cost": "", "found": "From the connection", "confirmed": "", "notes": ""}`. Fill in what the audit found (host, registrar, mail service from DNS, paid plugins), with `holder` blank unless the user named one. Outside reviews: only what public records show, no holders.
+- Once at least one person is named, the build adds rows to Other checks: "Nobody named for a role" (hosting account or domain holder: High; site administrator or content editor: Medium) and "Services with no account holder" (domain, hosting or DNS: High; others: Medium). They clear when the owner fills the gap. With nobody named, there are no such rows: skipping the question doesn't lower the grade.
+- The Owner column on every tab, and "Account held by" on Services, offer the People names as a drop-down; free text still works.
+
 ## Naming and saving
 
 - Every audit spreadsheet is `<Site> site cleanup audit YYYY-MM-DD.xlsx`. `<Site>` is the name earlier audits use (`Brownell Library`, `LCHS`), the same every time; for a first audit, the address without `www.` or `.wordpress.com` (`sympmarc.com`, `teamsthursdayne`), unless the owner gives a name. Progress reports use the same `<Site>`; a folder you make is named for the full address. The date is the day of the run, in the owner's time zone.

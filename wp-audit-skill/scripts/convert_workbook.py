@@ -199,6 +199,12 @@ def convert(path, when, info, not_checked):
     data = {"site": site, "audit_date": when, "tabs": tabs, "archive": archive, "summary": summary,
             "coverage": coverage, "area_status": status, "history": history,
             "converted_from": os.path.basename(path)}
+    from build_workbook import read_people
+    people, services = read_people(wb)
+    if people:
+        data["people"] = people
+    if services:
+        data["services"] = services
     prev, resolved = last_check(values)
     if prev:
         data["previous_scores"] = prev
