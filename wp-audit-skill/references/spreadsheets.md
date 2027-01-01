@@ -95,3 +95,119 @@ The merge script and `record_fixes.py` stop if the file was made by an earlier v
 Only when `build_workbook.py` can't run at all (no openpyxl, installed or bundled). A problem saving or sending a finished file is not a reason to do this.
 
 Build the same tabs and columns with your own spreadsheet tools, including every row in `findings.json`. Take the grades from `scripts/scoring.py`, write them as values, and replace the line under the Scorecard title with "Grades as of YYYY-MM-DD; they won't change as items are ticked until the file is rebuilt with build_workbook.py". Tell the owner.
+
+# How the Scorecard grades a site
+
+The first tab is a **Scorecard** (rules in `scripts/scoring.py`, explained on the tab):
+- **Area grades** come from the worst open problems, counting each kind once: F for two or more kinds of high-priority problem, D for one, C for three or more kinds of medium problem, B for one or two, A for only low ones. Info rows never count. Areas not checked show a dash.
+- **Overall score** averages the area grades (A 95, B 85, C 72, D 55, F 35), with Security and server counted double, Store and media 1.5 times, and Drafts and private and Unused media half. While urgent security, money or privacy problems are open (high-priority kinds in User accounts, Store and media, Security and server or Other checks), it is held at 69 (C) for one or two and 54 (D) for three or more. Overall grade: A 90+, B 78+, C 63+, D 45+, F below.
+- **Work done** is the share of all problems found, weighted by importance, that has been fixed or archived. Archived rows count with the same kind of problem on their original tab, so moving fixed rows to the Archive at a re-check doesn't change it. It moves with every fix, even on a long list, so use it to show progress; use the grade to show where the site stands.
+- It also shows how many areas and checks were covered, the open problems, and the urgent count. After a monthly re-check it shows last month's grades.
+
+Everything is a formula, so grades and work done update as the owner ticks items Done. Do not describe the grade as a security rating or a guarantee: it only reflects what was checked.
+
+**Visuals.** Grades are shaded (A and B green, C amber, D and F red). A bar beside Work done fills one block per 5% fixed. Under the area table, one chart shows the share of each area's problems fixed and still open, weighted by importance like Work done (its figures are in hidden columns L to N; an area with no bar is labelled "nothing to fix" or "not checked"), and another plots the overall score at each check from the History tab (it appears after the second check). The bar and the progress chart change as items are ticked; the trend changes at each re-check. Describe them from the same numbers when asked.
+
+**Page scores.** If Lighthouse accessibility scores were recorded, a Page scores tab lists each live page's score, and the Scorecard shows the median and lowest under the area table. Lighthouse scores each page with automated pass-or-fail checks; the Accessibility grade counts open problems across the site, including low-priority ones on pages waiting to be unpublished. So a site can have high page scores and a low Accessibility grade. Neither is a compliance review.
+
+**Limited.** When Security and server wasn't checked (Handled by host is fine), fewer than half the areas that apply were graded, or it's an outside review of public pages, a "Limited" line appears beside the score saying why. The score itself is worked out the same way, so audits stay comparable; Limited only says how much to read into it. The summary across sites and the progress report say so too. Set `outside_review: true` in findings.json for an outside review. When an outside review couldn't read the site's content (its public lists are closed), set `content_checked: false` (or give `site_size` with no pages or posts): the Scorecard then shows no score or grade, only the findings, because a few sampled pages can't carry one.
+
+# Monthly re-check
+
+The goal is one spreadsheet that stays current: same tabs, ticks and notes kept, new problems added, fixed ones cleared away.
+
+Start from the latest spreadsheet: see `spreadsheets.md`, Which spreadsheet to start from. If the merge says the file was made by an earlier version, convert it first (`spreadsheets.md`, Older spreadsheets).
+
+## Steps
+
+1. Get the latest audit spreadsheet and a fresh export. Check the older copies for ticks it lacks and merge the approved ones first (`spreadsheets.md`, Ticks in older copies), so the re-check starts from every fix anyone recorded. Save the new one as `<Site> site cleanup audit YYYY-MM-DD.xlsx`, dated today (see `spreadsheets.md`, Naming and saving). Never overwrite a file from another day.
+2. Ask, if not already answered, what to do with resolved items:
+   - **Archive** (default): move them to an Archive tab, with the date and how each was resolved. Keeps a record of the work done.
+   - **Purge:** delete them. Shorter file, no history.
+   - **Keep:** leave them on their tab, ticked. Useful when the owner wants to see this month's fixes before they go.
+3. Run the checks again with the same scope, unless the owner wants changes. Write the new results to `findings.json` as in SKILL.md, section 5. Include every rechecked tab, even with no rows (`"Plugins": []`): a tab left out is treated as not rechecked, and its open rows stay as they were. For a partial re-check, `findings.json` needs only the rechecked tabs and their What was checked rows: the merge keeps the Summary steps, What was checked rows and area statuses it isn't given, marking kept checks with the date they were last done. Pass a new `summary` only when the steps should change, and include every step that still applies (the merge says how many it would drop).
+4. Merge, then build:
+
+```
+python3 -I <skill folder>/scripts/update_workbook.py "LATEST AUDIT.xlsx" findings.json merged.json --resolved archive
+python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
+```
+
+   `http://` links are now one row for the whole site. Rows for single pages in an older file are combined into it, not counted as resolved.
+
+   Then recalculate and deliver the new file as `spreadsheets.md` describes.
+
+   The merge keeps Done, Owner, Date fixed, Notes and First found for anything found again. It treats rows that are ticked, or no longer found on a rechecked tab, as resolved. If a row was ticked but the problem is still there, it unticks it and says so in Evidence.
+5. Rewrite the Summary for this month: drop steps that are finished, add new ones, and re-order by priority. Steps whose wording is unchanged keep their ticks and notes.
+6. Before finishing, follow SKILL.md, section 6, then tell the owner what changed since last month: the grade and work-done change, how many items are new, still open and resolved (the build prints "New since last check", which is also on the Scorecard: name new user accounts, plugins and High rows first, since they may mean someone changed the site), and which were ticked but are still found. Point out anything that has been open for several months. Offer a progress report ("Progress report" in `references/reports.md`) if the owner reports to anyone.
+
+"No longer found" is not proof of a fix. A page can drop out of the results because the check changed or the export was incomplete. If the export or access is narrower than last month, say so and keep those rows instead of resolving them (leave the tab out of `findings.json`).
+
+What the merge keeps for you (read its counts before building):
+- **Priorities:** a row found again keeps the priority it was reviewed to, unless the new one is High ("priorities kept", "priorities raised"). New rows of a kind already in the spreadsheet start at that kind's usual reviewed priority and say so in Evidence. The priority review then only needs to cover new kinds and rows that changed.
+- **Checked and found fine:** a row ticked Done with evidence starting "Tested ... works" (or saying "not a problem") stays closed when the script finds it again, and goes to the Archive as "Checked, not a problem". Use that wording when a lead turns out to be a false result, rather than deleting the row.
+- **Found by hand:** open rows on Accessibility, Broken links, Unlinked pages, Unused media or Drafts that the script couldn't have made are kept open and listed. Confirm each with the owner: still true, fixed, or gone.
+- **Rule changes:** when the spreadsheet came from an earlier version and a check changed since, rows that check no longer finds go to the Archive as "No longer found (the check changed since ...)", not counted as resolved.
+- **History:** the last check's row is updated to the score it ended at, with the fixes ticked since it was built.
+
+## When to re-check
+
+Monthly suits most sites: plugins go out of date, links break, and new pages go up unlinked. Suggest a re-check sooner after a big change: a PHP or WordPress upgrade, a redesign, a move to a new host, or several plugins added or removed; a security scare or edits nobody recognizes; or before a launch, fundraising drive or event that brings more visitors. On a busy store, failed orders and coupons can be checked weekly while the rest stays monthly.
+
+More frequent full runs rarely help a small site: little changes in a week, fixes take time, each run costs usage and a fresh export (so an unattended run can only redo checks that use connected tools), and urgent problems such as downtime or malware need the host's or Jetpack's monitoring rather than an audit.
+
+**Accessibility:** the merge keeps the accessibility deadline and the last hand checks unless this check sets new ones. Redo the hand checks on pages that changed, and tell the owner which criteria changed since the last check.
+
+# Fixing things
+
+
+Start from the latest spreadsheet (if there are several, see `spreadsheets.md`, Which spreadsheet to start from). Ask which steps to work on, then go one step or one batch at a time: say exactly what will change, get approval, make the change, check the live page.
+
+- Confirm a recent backup before the first change and before any bulk deletion. Published edits go live immediately.
+- **PHP, WordPress or major plugin updates:** try them on a staging site first. If staging breaks after a PHP update, deactivate plugins one at a time there to find the cause, then update, replace or remove that plugin before changing the live site. After a live change, confirm the version, load key pages, reread the error log, and ask the owner to test checkout and forms.
+- **Unlinked or old pages:** unpublish before deleting, and add a redirect if the address may be bookmarked or printed.
+- **Alt text:** saving it in the Media Library does not update most images already placed in content. Edit those pages too. Work in approved batches of about 20, and do not guess who is in a photo.
+- **Unused media and plugins:** remove in small batches and check the site after each.
+- **Saving a post can change its web address.** WordPress gives a post a new slug when another item, even a draft copy, already has the same one ("-2" is added), and may rewrite slugs with encoded characters (`%e2%80%93`). Note each post's slug before saving, compare it with the one returned, and put it back if it changed: rename the other item's slug first if they clash. Say in the note if an address changed and whether the old one still redirects.
+- **Theme-level fixes:** don't edit the theme's own files, which updates overwrite. Read the template to see what it already does, then use a child theme, the Site Editor or a small must-use plugin, and tell the owner the file's name so it can be removed if the theme changes.
+- **Record every fix on the Summary tab:** tick Done, fill in Date fixed and add a short note. If a fix was not on the list, add a step for it. Tick the matching rows on the detail tab as well.
+- **Adding a row or step, or changing a priority, mid-session:** edit the findings, then rebuild today's file with `build_workbook.py findings.json "SAME.xlsx" --keep-ticks "SAME.xlsx"`. It carries over Done, Date fixed, Owners and notes by what each row says, not its row number, so ticks made earlier in the session aren't lost.
+
+## When the owner has to paste a fix
+
+Some fixes can't go through a connection (no write access, or the connector refuses the post: a link that looks like a key or password, such as a Power BI embed, can be blocked; tell the owner and give the steps below, never try to get around the block). Pasting HTML is where posts get damaged: pasted into the visual view, the markup is saved as text that visitors see, and saving a classic post from the visual view can rewrite the rest of it (code samples in `[sourcecode]` shortcodes get wrapped in `<pre>` tags). An old post may have no earlier revision to go back to.
+
+1. **Save a copy of the post's raw content first** (from the connection or the export), so it can be compared and put back.
+2. **Say how to reach the code view:** in the block editor, Options (⋮, top right) > Code editor; in the classic editor, the Code tab above the text box (Text on older versions). Say to use the menu or tab rather than a keyboard shortcut.
+3. **Give the exact text to find and the exact replacement.** For a post with shortcodes or code samples, give the whole corrected post as a file to paste over everything in the code view.
+4. **Warn:** paste only in the code view, save (Update) before switching back, and don't switch to the visual view on a classic post with code samples.
+5. **Read it back:** fetch the post again, compare it with the saved copy (only the intended lines should differ), and check the live page.
+
+At the end of a fix session, record what was done in the latest spreadsheet straight away with `record_fixes.py` (see `record-fixes.md`), so the next re-check and progress report know about it.
+
+# Recording fixes made elsewhere
+
+Fixes often happen outside the spreadsheet: in another chat, by staff, or by the host. This task ticks them off so the Scorecard, re-checks and progress reports know about them. It doesn't check the site, so it is quick and cheap.
+
+1. Find the latest spreadsheet (see `spreadsheets.md`, Which spreadsheet to start from). `record_fixes.py` refuses a file when a newer audit for the same site is beside it, so fixes don't go into a copy the next re-check won't use. If it refuses, record the fixes in the newer file; use `--not-latest-ok` only if the owner says that file is right.
+2. Ask what was fixed, and roughly when. Pasted notes, an email or a summary from another chat all work.
+3. List the open rows with the script, and match them to what the owner said. Run it before showing any row, even when the owner names one ("the first broken link"): don't read rows from the file yourself, because the script leaves out rows already ticked and merged:
+
+```
+python3 -I <skill folder>/scripts/record_fixes.py list "<Site> site cleanup audit YYYY-MM-DD.xlsx" --search "coupon"
+```
+
+   It prints one line per open row (tab, row, priority, item, problem). Search a few words at a time. Unused media is left out: tick those with a fresh export and a re-check.
+4. Show the owner the matches, with the date fixed for each, and anything you couldn't match. Tick nothing until they agree. If something is only partly fixed, leave it open and say so.
+5. Write the approved matches to `fixes.json` (`[{"tab": "Store and media", "row": 7, "date": "YYYY-MM-DD", "note": "Coupon deleted"}]`; use `"tab": "Summary"` for steps) and apply them:
+
+```
+python3 -I <skill folder>/scripts/record_fixes.py apply "<Site> site cleanup audit YYYY-MM-DD.xlsx" fixes.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
+```
+
+   Save over the same file: this records fixes in today's spreadsheet rather than starting a new audit. **In Microsoft 365 Copilot Chat** a file can't be saved over: name the output `<original name> updated YYYY-MM-DD.xlsx` and keep that name when you save it to Documents > Copilot > Created (see "Recalculating and delivering" above). Don't move or rename it back to the original name.
+
+   Notes go in the Notes column of Summary steps and are added to Evidence on other rows. Use only what the owner said (how it was fixed, who did it); if they said nothing, leave `note` out rather than writing one.
+6. Recalculate the file (SKILL.md, section 5) and tell the owner the new grade and work done. If recalculating isn't possible, say the Scorecard updates when the file is opened in Excel, not that the scores are out of date. The original file is meant to stay as it was. Mention that a ticked row that is still found at the next re-check is unticked again, so ticking is safe.
+
+If the spreadsheet was made by an earlier version of the skill, convert it first (`spreadsheets.md`, Older spreadsheets).

@@ -33,7 +33,7 @@ a plugin that is no longer installed.
 
 Adds rows to the Plugins, Broken links and Other checks tabs, and coverage rows saying
 what was and wasn't checked (#109, #110, #111, #112, #114, #115, #116). Replacement leads
-come from references/plugin-replacements.md. Reads and writes only these two files.
+come from "Plugin replacements" in references/checks.md. Reads and writes only these two files.
 """
 import argparse
 import json
@@ -43,7 +43,7 @@ import sys
 from datetime import date, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPLACEMENTS = os.path.join(HERE, "..", "references", "plugin-replacements.md")
+REPLACEMENTS = os.path.join(HERE, "..", "references", "checks.md")  # its "Plugin replacements" section
 
 # When each PHP version came out: a plugin with no release since is a lead for the upgrade (#116).
 PHP_RELEASES = {"7.4": "2019-11-28", "8.0": "2020-11-26", "8.1": "2021-11-25", "8.2": "2022-12-08",
@@ -96,6 +96,8 @@ def replacements():
         text = open(REPLACEMENTS, encoding="utf-8").read()
     except OSError:
         return out
+    m = re.search(r"^# Plugin replacements.*?(?=^# |\Z)", text, re.M | re.S)
+    text = m.group(0) if m else ""
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) == 6 and re.match(r"\d{4}-\d{2}-\d{2}$", cells[5]):
@@ -120,7 +122,7 @@ def stale(p, site, today, leads):
         swap = ("Plan a change of theme on a staging copy, not a quick swap: note what depends on it first "
                 "(widgets, menus, custom templates, a child theme).")
     elif active:
-        swap = (f"Replace it. Leads (references/plugin-replacements.md, checked {lead['checked']}): "
+        swap = (f"Replace it. Leads ('Plugin replacements' in references/checks.md, checked {lead['checked']}): "
                 f"{lead['alternatives']}. Confirm each is maintained first. " if lead else
                 "Find a maintained replacement that covers what this site uses it for. ") + STEPS
     else:
@@ -176,7 +178,7 @@ def php_readiness(p, site, today):
                 f"{p['name']} ({what})", site.get("base", "") + "/wp-admin/site-health.php?tab=debug",
                 f"May not work on PHP {target}: " + "; ".join(why) + ".",
                 f"Upgrade PHP on a staging copy first and test this {what} on its own; replace it if it fails "
-                "(references/plugin-replacements.md).",
+                "('Plugin replacements' in references/checks.md).",
                 "These are signs, not proof: many older plugins work on new PHP, and some updated ones don't.",
                 "To test before the PHP upgrade")]
 
@@ -358,7 +360,7 @@ def main():
         print(f"Not looked up (no public page): {', '.join(unlisted)}. Check their vendors' sites by hand.")
     old = [k for k, v in leads.items() if days_since(v["checked"], today) and days_since(v["checked"], today) > 365]
     if old:
-        print(f"WARNING: plugin-replacements.md rows over a year old: {', '.join(old)}. Check them before using.")
+        print(f"WARNING: Plugin replacements rows over a year old: {', '.join(old)}. Check them before using.")
 
 
 if __name__ == "__main__":

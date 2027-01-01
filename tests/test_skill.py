@@ -1843,7 +1843,8 @@ def test_plugin_checks(findings, tmp_path):
 
 def test_plugin_replacements_list_is_current():
     """#109: every row has a slug, at least one alternative and a date; warn when a row is over a year old."""
-    text = (SKILL / "references" / "plugin-replacements.md").read_text(encoding="utf-8")
+    text = (SKILL / "references" / "checks.md").read_text(encoding="utf-8")
+    text = re.search(r"^# Plugin replacements.*?(?=^# |\Z)", text, re.M | re.S).group(0)
     rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in text.splitlines()
             if l.startswith("|") and not l.startswith("|---") and not l.startswith("| Slug")]
     assert rows
@@ -1852,7 +1853,7 @@ def test_plugin_replacements_list_is_current():
         from datetime import date as _d
         if (_d.today() - _d.fromisoformat(r[5])).days > 365:
             import warnings
-            warnings.warn(f"plugin-replacements.md: the {r[0]} row was last checked {r[5]}; check it again")
+            warnings.warn(f"Plugin replacements: the {r[0]} row was last checked {r[5]}; check it again")
 
 
 def test_merge_ticks_reworded_step(findings, tmp_path):

@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Shorter instructions, fewer files** (#203, first step): SKILL.md is 15,600 characters instead of 18,500, with the same rules, and the 12 reference files are now 4: `checks.md` (checks, accessibility, plugin replacements), `spreadsheets.md` (spreadsheets, Scorecard, re-checks, fixing, recording fixes), `reports.md` (progress report) and `setup.md` (connections, versions). The old file names are section headings. Worth it: room for People, Services and the new checks, and closer to Cowork's 20-file limit.
 - **Re-checks** (#194, #195, #209, #210, #222): reviewed priorities carry over; rows checked and found fine stay closed; rows found by hand stay open and are listed to confirm; rows a changed check no longer finds aren't counted as fixed; and the History row for the last check shows the score it ended at, not the one it was built at. Worth it: the next re-check keeps your earlier review work.
 - **Plugin pages** (#197): the events calendar's own pages (/events/month/, ?ical=1) and a store's cart and checkout pages are no longer reported as broken links.
 - **Links to drafts** (#198): start at Medium with "test it live first", and say when a published page with the same ending may be where it redirects.

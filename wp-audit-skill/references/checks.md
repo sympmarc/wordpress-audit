@@ -86,7 +86,7 @@ For themes, through the connection or Appearance > Themes: the active theme, and
 2. **Note what still uses each inactive plugin:** its shortcodes (from the plugin's documentation, matched against `facts.shortcodes_to_compare_with_active_plugins`), its block names (the export's `facts.blocks_to_compare_with_active_plugins` lists every non-core block namespace with pages), plugins that require it, and menus or widgets that use it.
 3. **Leftovers from removed plugins,** where they can be seen: Site Health's result about autoloaded options (Tools > Site Health; through the connection, or a screenshot from the owner); then, only if Site Health warns, the largest autoloaded options (`wp option list --autoload=on --fields=option_name,size_bytes` through a connection that runs WP-CLI, or the owner over SSH); drop-ins (Site Health > Info > Drop-ins); scheduled jobs (`wp cron event list`, or the connection's scheduled tasks). Match names to plugins that are no longer installed: these are leads, since some plugins share prefixes or keep settings for a reinstall. Leave out what couldn't be looked at.
 4. **PHP target:** when the site's PHP is below the host's recommended version, or an upgrade is planned, set `php_target` (and `php_upgrade`: "planned" or "scheduled").
-5. Write `plugins.json` (its format is at the top of the script) and run `python3 -I <skill folder>/scripts/plugin_checks.py plugins.json findings.json --out findings.json`. It adds stale plugin and theme rows (closed: High if active and closed for a security issue or no stated reason; 2 years without an update, not tested with the last 3 WordPress releases, or an expired license: Medium if active, Low if not), replacement leads from `references/plugin-replacements.md`, PHP upgrade leads on Other checks, one verdict per inactive plugin (safe to delete, or check first, with what still uses it), blocks whose plugin isn't active (Broken links, Medium), leftover rows, and coverage rows for what wasn't checked.
+5. Write `plugins.json` (its format is at the top of the script) and run `python3 -I <skill folder>/scripts/plugin_checks.py plugins.json findings.json --out findings.json`. It adds stale plugin and theme rows (closed: High if active and closed for a security issue or no stated reason; 2 years without an update, not tested with the last 3 WordPress releases, or an expired license: Medium if active, Low if not), replacement leads from "Plugin replacements" below, PHP upgrade leads on Other checks, one verdict per inactive plugin (safe to delete, or check first, with what still uses it), blocks whose plugin isn't active (Broken links, Medium), leftover rows, and coverage rows for what wasn't checked.
 
 Review the rows like any others: old isn't always broken, and a plugin can be closed for reasons that don't matter to this site. For a replacement, suggest only alternatives you've confirmed are maintained, and say what each costs. For the active theme, the fix is a planned change on staging, never a quick swap.
 
@@ -146,3 +146,70 @@ For anything further, suggest a full SEO audit (the WordPress.com connector has 
 **Plan renewal.** On WordPress.com, or with Jetpack, Backup or another paid add-on, read the plan, its renewal or expiry date and whether auto-renew is on, if the connection shows them (the account's purchases or billing history, or the plan list). A lapsed plan can quietly turn off a custom domain, backups or plugins. Expiry within 60 days or auto-renew off is Medium, on the Other checks tab. Report the plan name and date only, never payment details. Where it can't be read, mark it Not checked and say where the owner can look: my.wordpress.com/me/purchases.
 
 If the site shows a human-verification check, do not complete it; ask the user to.
+
+# Accessibility
+
+Read this before the accessibility checks. `checks.md` (Accessibility) says what to look at; this says how findings are tied to a standard, what the Accessibility criteria tab shows, and what never to claim.
+
+## The standard
+
+- The default target is **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites, which can include public libraries that get public money. `scripts/wcag.py` lists its 50 criteria, and the 6 that WCAG 2.2 added at A and AA, which are reported as "beyond 2.1" and never count against a 2.1 target.
+- Ask whether the site has a deadline or a standard it must meet (a legal deadline, a funder's rule, a policy). With a date, set `accessibility_deadline` (YYYY-MM-DD) in `findings.json`: the Scorecard then shows the time left and the A and AA criteria still failing. A re-check keeps it.
+- Other standards (WCAG 2.2, EN 301 549 and others) aren't built in yet. If the owner names one, say the criteria tab follows WCAG 2.1 AA, and note the difference in `coverage`.
+
+## Tying rows to criteria
+
+- `build_workbook.py` starts each Accessibility row's Evidence with the criteria it fails ("WCAG: 1.1.1 Non-text content (A)."), worked out from the row's `kind` and `problem` by `wcag.py`.
+- For a row you write yourself (live pages, hand checks, Lighthouse), give it a `kind` in the same words the rules use (contrast, unlabeled field, keyboard, focus outline, skip link, reflow, zoom, page language, autoplay, captions), or set `"wcag": ["1.4.3"]` on the row to name the criteria yourself. A row that matches none gets no criteria and doesn't count on the criteria tab: check the tab for criteria you expected to fail.
+- Priority by impact: something that stops people (a linked image with no description, an unlabeled field, a keyboard trap, text that can't be read) is High or Medium; something that slows them down is Medium or Low. Documents to check and statements are Low or Info.
+
+## The Accessibility criteria tab
+
+One row per criterion: **Fails** while any open Accessibility row names it, otherwise **Partly checked**, **No failures found** or **Not checked**. It updates as rows are ticked.
+
+- "Partly checked" comes from what reached the criterion in part: the export's content checks (content only, not the theme), Lighthouse (automated rules only) and the hand checks (sampled pages only).
+- "No failures found" appears only for a criterion listed in `wcag_checked` with `"full": true`: `[{"id": "3.1.1", "how": "Page language checked on every page", "full": true}]`. Set `full` only when the whole site was checked for that criterion, by hand or with a tool, and say how. Never set it from the export alone.
+- Everything else is "Not checked", which is the honest default.
+
+## Hand checks on live pages
+
+With a browser, check each sampled page (home page, one of each type, the most visited, any with forms) against the fixed list in `wcag.HAND_CHECKS`: keyboard, focus visible, skip link, zoom 200%, reflow at 320 pixels, forms, motion, and beyond 2.1, focus not hidden and target size. Record them in `findings.json`:
+
+```
+"hand_checks": [{"page": "Home", "link": "https://example.org/", "date": "2027-01-15",
+                 "checks": {"Keyboard": "Pass", "Focus visible": "Fail", "Reflow 320 px": "Not checked"}}]
+```
+
+Results are Pass, Fail, Not checked or Not applicable; anything left out shows as Not checked on the Hand checks tab. **Every Fail also gets an Accessibility row**, with the page and what failed. Where the browser can run it, also run axe-core: Lighthouse runs only some of its rules, and axe names the failing element. Copilot Chat can't do any of this: say so in `coverage`.
+
+## Documents and video
+
+- The export check lists linked PDFs and Office files. "Documents that could be pages" are notice-style files (flyers, newsletters, schedules, hours) linked from one page: turning them into pages is usually easier than fixing the file. Forms people print or fill in, and official records such as minutes or bylaws, stay documents and are checked by hand.
+- Files uploaded more than two years ago are marked "archive-review candidates". Under the ADA Title II rule, old content is exempt only if it meets every archived-content condition (made before the compliance date, kept only for reference, in a clearly labeled archive area, unchanged since). The rule also has a separate exception for preexisting documents. Which applies is the owner's (or counsel's) decision: never call a file exempt.
+- Even exempt content must be made accessible when someone asks for it. Say so in the report.
+- Captions and transcripts can't be checked from the export: video and audio embeds are listed to check by hand.
+
+## What never to say
+
+- Never say a site is "compliant", "conforms" or "meets WCAG". At most: "no failures found in what was checked".
+- The audit is evidence, not certification, and not legal advice. Automated checks find only part of the problems, hand checks cover only the pages sampled, and nothing here replaces testing with a screen reader. Before a legal deadline, suggest an expert review that includes screen-reader testing.
+- Put these limits in `coverage` too, so they show on What was checked.
+
+# Plugin replacements
+
+When the audit finds a stale plugin that the site still uses (`checks.md`, Plugins), this list suggests where to look for a replacement. **It's leads, not answers.** Before suggesting anything from it:
+
+- Confirm on WordPress.org (or the vendor's site) that each alternative is still maintained, and that the importer still exists and covers what this site uses (entries, payments, add-ons).
+- Check which features the site actually uses: a replacement only has to cover those.
+- Say what it costs. Alternatives are listed alphabetically, free and paid side by side; none is "the best".
+- If a row has changed (an alternative closed, an importer gone, a new one), add a line to the audit's What was checked tab saying the row needs updating, and suggest an issue on the skill's GitHub repository.
+
+The standard conversion plan goes in the row's fix, whatever the plugin: try it on a staging copy; export the old plugin's data; list where its shortcodes and blocks are used; rebuild and test what the plugin did (forms, checkout, notifications, payments); redirect any addresses that change; then, after a backup, deactivate and delete the old plugin. Add plugin-specific steps only where the new plugin has its own importer, from its current documentation.
+
+`plugin_checks.py` reads the table below: keep one row per plugin, the slug in the first column as WordPress.org spells it, and a date in the last.
+
+| Slug | Old plugin | Why sites move off it | Alternatives (importer?) | Migration guides | Last checked |
+|---|---|---|---|---|---|
+| gravityforms | Gravity Forms, when the copy is too old to update or its license has lapsed | Gravity Forms itself is maintained, but very old, unlicensed copies get no updates and can block PHP 8 upgrades. Renewing the license and updating is the first option to price. | Fluent Forms (yes: forms and entries); Formidable Forms (yes: forms, via a free migrator plugin; entries by CSV); WPForms (no Gravity Forms importer: rebuild the forms) | Fluent Forms: https://docs.fluentforms.com/migrator-wpforms-contact-form-7-gravity-forms-ninja-forms-caldera-forms ; Formidable: https://wordpress.org/plugins/formidable-gravity-forms-importer/ | 2026-12-30 |
+| pushpress | PuSHPress | Last updated about five years ago and tested only up to WordPress 5.9. It tells WebSub hubs when the feed changes. | WebSub (formerly PubSubHubbub), free (no importer needed: nothing to move). Or delete it with no replacement if nobody relies on hub pings. | https://wordpress.org/plugins/pubsubhubbub/ | 2026-12-30 |
+| xrds-simple | XRDS-Simple | Closed on WordPress.org at its author's request (August 2024). An OpenID-era plugin that a modern site doesn't use. | None needed: deactivate and delete. | — | 2026-12-30 |
