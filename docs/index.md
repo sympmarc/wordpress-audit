@@ -9,6 +9,7 @@ Most WordPress sites collect clutter: pages nobody links to anymore, broken link
 ![The Scorecard tab: an overall score of 85 (B), a grade for each area, a work-done bar, and charts of fixed and still-open problems by area and the score at each check](scorecard.png)
 
 - **[User guide](user-guide.md):** running your first audit, working through the spreadsheet, monthly re-checks, fixing things, and what the audit can and can't tell you.
+- **[Case study: sympmarc.com](case-study-sympmarc.md):** what four checks in two weeks found on a big, old blog, what was fixed, and how the score moved.
 - **[Download the latest release](https://github.com/sympmarc/wp-audit-skill/releases/latest)** and the install steps in the [README](https://github.com/sympmarc/wp-audit-skill#install).
 - **[Changelog](https://github.com/sympmarc/wp-audit-skill/blob/main/CHANGELOG.md):** what changed in each version, and whether to re-run an audit.
 - **[History](history.md):** how the project came to be, release by release.
