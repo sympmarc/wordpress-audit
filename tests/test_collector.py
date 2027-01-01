@@ -167,3 +167,13 @@ def test_collector_script_parses_and_stays_read_only():
     fields = " ".join(re.findall(r"_fields=[\w.,]+|const fields = '[^']+'", text))
     assert "/users" not in text and "author" not in fields  # never the users list or author names
     assert "method: 'POST'" not in text and "credentials: 'omit'" in text
+
+
+def test_data_files_from_outside_are_a_count_without_names(tmp_path):
+    c = collected()
+    c["media"] += [{"id": 20 + i, "url": f"{S}/wp-content/uploads/members-{i}.{ext}", "title": "m", "alt": "", "date": "2020-01-01T00:00:00",
+                    "parent": 0, "mime": "text/csv", "bytes": 10} for i, ext in enumerate(("csv", "xlsx", "zip"))]
+    data, _ = analyze(tmp_path, c)
+    rows_ = [r for r in data["tabs"]["Store and media"] if r["kind"] == "Data files or archives anyone can download"]
+    assert len(rows_) == 1 and rows_[0]["item"].startswith("3 data file")
+    assert "members-" not in json.dumps(data["tabs"]) and "none opened" in rows_[0]["evidence"]

@@ -145,6 +145,7 @@ Monthly suits most sites: plugins go out of date, links break, new pages go up u
 Start from the latest spreadsheet ("Which spreadsheet to start from"). Ask which steps to work on, then go one step or batch at a time: say exactly what will change, get approval, make it, check the live page.
 
 - Confirm a recent backup before the first change and before any bulk deletion. Published edits go live immediately.
+- **Database copies you make** (`wp db export` before a search-and-replace, say): put them outside the web root, and delete them once the change is checked. Confirm they're gone (`ls ~/*.sql`) and say so in the fix's note.
 - **PHP, WordPress or major plugin updates:** on a staging site first. If staging breaks after a PHP update, deactivate plugins one at a time there to find the cause, and update, replace or remove it before changing the live site. After a live change, confirm the version, load key pages, reread the error log, and ask the owner to test checkout and forms.
 - **Unlinked or old pages:** unpublish before deleting, and add a redirect if the address may be bookmarked or printed.
 - **Alt text:** saving it in the Media Library doesn't update most images already placed in content; edit those pages too. Approved batches of about 20; never guess who is in a photo.

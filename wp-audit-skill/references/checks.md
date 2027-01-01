@@ -115,6 +115,14 @@ Review those rows like any others: old isn't always broken, and a closure may no
 - Web log: a sample of 5xx and 403/429 requests (which pages fail, which bots); say it's a sample.
 - Out-of-memory errors or 500s on `/wp-admin/export.php` explain a failed full export.
 
+**Stray database dumps and backup archives** (Security and server). Migrations, backup plugins, hosts' one-click tools and `wp db export` leave full copies of the database, with years of user, commenter and form data, that nobody remembers. With shell, SFTP or file-manager access, or a connection that lists files, look in the web root, its parent and home folder, and `wp-content`, for `*.sql`, `*.sql.gz`, `*.zip`, `*.tar`, `*.tar.gz`, `*.tgz`, `*.bak`, `*.wpress`, `*.dump`, and backup-plugin folders (`wp-content/updraft`, `ai1wm-backups`, `backup-db`, `backups-dup-lite`, `wpvividbackups`). Over a shell, for example: `find ~ -maxdepth 3 \( -name "*.sql*" -o -name "*.wpress" -o -name "*.bak" -o -name "*.tar*" -o -name "*.zip" \) -size +1M -printf "%TY-%Tm-%Td %s %p\n"`.
+- Record names, sizes and dates only. Never open, download or copy one, and never put contents in the spreadsheet.
+- Inside the web root: **High** ("Database copies anyone could download"): anyone who guesses the name can download it. Test only with a HEAD request (`curl -sI <address>`) to see whether it's served, never a download.
+- Outside the web root, old or nobody knows what it is: **Medium** ("Old database copies on the server"), fix "delete it, or move it somewhere restricted". Info when the owner says it's kept on purpose, with where and why.
+- A backup plugin's current archive folder is expected: check it isn't web-reachable, then Info.
+- Without file access: Not checked, and say where the owner can look (the host's File Manager: the home folder and `public_html`).
+
+
 **Staff email (optional, read-only).** With an email connector (Outlook, Gmail), offer to search it for site problems staff reported: failed checkouts or labels, login trouble, lost form messages, spam, access requests, plugin or hosting renewals and invoices. Search by the domain, the host, WooCommerce and plugin names, and words like invoice, renewal, license, locked out. Read only threads about the site; skip payroll, personnel and other organizations. Rows go on the matching tab with dates and roles, never names, addresses or message text, marked "from staff email, not yet tested". No renewal email doesn't mean nothing is paid for. Never send, delete or label mail.
 
 **Other checks.** Real-visitor speed, domain renewal and ownership, privacy, refund and shipping pages, who receives notification emails, data retention, outside links.

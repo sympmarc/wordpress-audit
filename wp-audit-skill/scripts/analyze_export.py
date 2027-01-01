@@ -1790,6 +1790,18 @@ def main():
         result["warnings"] = [w for w in problems if not any(x in w for x in ("No --live-links", "export was made",
                                                                               "No menus in this export", "Media was compared"))]
         result["tabs"].pop("Unused media", None)  # the public media list can't show what themes and widgets use
+        data = [r for r in result["tabs"].get("Store and media", []) if r["kind"] == "Data files or archives anyone can download"]
+        if data:  # from outside, a count only: no file names in a note that may go to another site's owner
+            kinds = Counter(os.path.splitext(urlsplit(r["link"]).path)[1].lower().lstrip(".") or "other" for r in data)
+            rest = [r for r in result["tabs"]["Store and media"] if r not in data]
+            result["tabs"]["Store and media"] = rest + [{
+                "priority": "Medium", "item": f"{len(data)} data file(s) or archive(s) in the public media list",
+                "link": audit.base + "/wp-json/wp/v2/media",
+                "problem": "Data files or archives (spreadsheets, CSV, ZIP and the like) that anyone with the address can "
+                           "download. Some may hold lists of people or other private data.",
+                "fix": "Ask whoever looks after the site to open each one and remove any that shouldn't be public.",
+                "evidence": "By type: " + ", ".join(f"{n} {k}" for k, n in kinds.most_common()) + ". Names not listed; none opened.",
+                "kind": "Data files or archives anyone can download"}]
         result["facts"].pop("unused_media_all", None)
         result["warnings"].append("Content came from the public lists: published items only, so drafts, private "
                                   "pages and unused media are Not checked. Set outside_review if it's someone else's site.")
