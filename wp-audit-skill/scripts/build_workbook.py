@@ -342,6 +342,13 @@ def scorecard(wb, data, site, when, blank):
     put(ws, nr, 1, note, color="5A6570")
     ws.merge_cells(start_row=nr, start_column=1, end_row=nr, end_column=9)
     ws.row_dimensions[nr].height = 125
+    lines = [] if blank else glance_lines(data)
+    if lines:  # Site at a glance (#169, #190): how big the site is, so readers can weigh the rows
+        put(ws, nr + 1, 1, "Site at a glance", bold=True)
+        for i, (label, text) in enumerate(lines, nr + 2):
+            put(ws, i, 1, label, color="5A6570")
+            put(ws, i, 2, text).alignment = Alignment(wrap_text=False)
+        nr += len(lines) + 2
     if data.get("lighthouse"):
         col = f"'{PAGE_SCORES_TAB}'!$C${HEADER + 1}:$C${HEADER + len(data['lighthouse'])}"
         c = put(ws, nr + 1, 1, None, color="5A6570")
@@ -782,6 +789,44 @@ NOT_CONTENT = {"attachment", "nav_menu_item", "revision", "customize_changeset",
 
 def _plural(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _mb(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
+def glance_lines(data):
+    """The Site at a glance rows: content, edits, what was checked, storage and where the counts came from."""
+    g = dict(data.get("site_at_a_glance") or {})
+    size = data.get("site_size") or {}
+    for k in ("pages", "posts", "media", "other", "source", "sampled"):
+        if size.get(k) not in (None, {}, ""):
+            g[k] = size[k]
+    if not g:
+        return []
+    out = []
+    parts = [_plural(g[k], w) for k, w in (("pages", "published page"), ("posts", "published post"),
+                                            ("media", "media file")) if g.get(k) is not None]
+    parts += [_plural(n, w) for w, n in (g.get("other") or {}).items()]
+    if parts:
+        out.append(("Content", ", ".join(parts)))
+    edits = []
+    if g.get("oldest_edit") and g.get("newest_edit"):
+        edits.append(f"pages and posts last edited from {g['oldest_edit']} to {g['newest_edit']}")
+    if g.get("posts_last_12_months") is not None:
+        edits.append(_plural(g["posts_last_12_months"], "post") + " published in the last 12 months")
+    if edits:
+        out.append(("Activity", "; ".join(edits).capitalize()))
+    total = (g.get("pages") or 0) + (g.get("posts") or 0)
+    if g.get("sampled"):
+        out.append(("Live checks", f"{g['sampled']} of {total} pages and posts" if total else _plural(g["sampled"], "page")))
+    st = g.get("storage")
+    if st:
+        out.append(("Storage", f"{_mb(st['bytes'])} in {st['files_with_size']} of {st['files']} files "
+                               f"({st.get('note', 'where sizes are recorded')})"))
+    if g.get("source"):
+        out.append(("Counts from", str(g["source"])))
+    return out
 
 
 def site_size_note(data):

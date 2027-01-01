@@ -505,6 +505,7 @@ class Audit:
                             if h.endswith(".wordpress.com") and h.count(".") == 2}
         self.home = self.path(self.base + "/")
         self.live_links = live_links
+        self.tested, self.tested_on, self.redirects = {}, "", []  # links tested while collecting (#187)
         # A navigation block (wp_navigation post) shows only on block themes. With a classic theme,
         # or when the live header and footer were checked, it can't be counted as a way in.
         self.nav_not_shown = classic_theme or bool(live_links)
@@ -847,19 +848,27 @@ class Audit:
             if routes and routes.search(urlsplit(url).path + ("?" + urlsplit(url).query if urlsplit(url).query else "")):
                 continue  # a plugin's own page, such as the events calendar's month view (#197)
             hidden, archive = "not public" in s["why"], s["why"] == POSSIBLE_ARCHIVE
+            test = self.tested.get(link_key(url))
+            if test and isinstance(test.get("status"), int) and test["status"] < 400:
+                if test.get("final") and link_key(test["final"]) != link_key(url):
+                    self.redirects.append({"link": url, "goes_to": test["final"]})
+                continue  # tested while collecting and it works (#187)
             if hidden:  # a draft with a newer published page usually redirects (#198)
                 tail = self.path(url).rstrip("/").rsplit("/", 1)[-1]
                 twin = next((it for it in self.content.values() if it["link"].rstrip("/").endswith("/" + tail)
                              and it["link"].rstrip("/") != url.rstrip("/")), None) if tail else None
                 s = {**s, "why": s["why"] + (f". A published page ends the same way ({self.path(twin['link'])}), "
                                               "so it may redirect there" if twin else "")}
-            self.add("Broken links", "Medium" if hidden else "Low" if archive else "Medium", short(url), url,
+            gone = bool(test) and test.get("status") in (404, 410)
+            self.add("Broken links", "High" if hidden and gone else "Low" if archive and not gone else "Medium", short(url), url,
                      s["why"] + ".",
-                     ("Test it on the live site first: drafts with a newer published page often redirect. If it "
+                     ("Update or remove the link." if gone else
+                      "Test it on the live site first: drafts with a newer published page often redirect. If it "
                       "fails, it's High: update or remove the link." if hidden else
                       "Test it on the live site first: old addresses often redirect. If it fails, "
                       "update or remove the link."),
-                     f"NOT YET TESTED LIVE. Linked from {len(set(s['from']))}: {examples(s['from'])}"
+                     (tested_note(test, self.tested_on) if test else "NOT YET TESTED LIVE. ")
+                     + f"Linked from {len(set(s['from']))}: {examples(s['from'])}"
                      + (f". Pages: {' '.join(sorted(set(s.get('pages', [])))[:5])}" if s.get("pages") else ""),
                      "Links to items that are not public" if hidden else
                      "Possible listing pages to check" if archive else "Links to addresses not found on the site")
@@ -1503,6 +1512,131 @@ def order_totals(orders):
     return out
 
 
+def link_key(u):
+    """The same address however it's written: no www., no trailing slash, no #part."""
+    x = urlsplit(u.replace("&amp;", "&"))
+    return re.sub(r"^www\.", "", x.hostname or "") + x.path.rstrip("/") + ("?" + x.query if x.query else "")
+
+
+def tested_note(test, when):
+    st = test.get("status")
+    if st in (404, 410):
+        return f"Tested live {when}: not found ({st}). "
+    return f"Tested live {when}: status {st}. Open it in a browser to confirm before changing it. "
+
+
+def read_collected(path):
+    """The file collect_public_lists.js saves (#178): public lists, site map, menus, link tests, live pages."""
+    with open(path, encoding="utf-8") as f:
+        c = json.load(f)
+    if not isinstance(c, dict) or "collected" not in c or "site" not in c:
+        sys.exit(f"{path} isn't a file from collect_public_lists.js (or a connection's content: use connection_to_export.py).")
+    old = c.pop("live", None)  # the Dec 2026 test collector kept live results under "live"
+    if isinstance(old, dict):
+        c.setdefault("link_tests", {u: {"status": t.get("status"), "final": ""} for u, t in (old.get("suspects") or {}).items()})
+        c.setdefault("pages", old.get("pages"))
+        c.setdefault("source", {k: old.get(k) for k in ("plugins", "themes", "generator")})
+    if "lists" not in c:
+        c["lists"] = {k + "s": {"status": 200, "count": n} for k, n in (c.get("counts") or {}).items()}
+        for n in c.get("notes") or []:
+            m = re.match(r"(\w+): (\d{3})$", n)
+            if m:
+                c["lists"][m.group(1)] = {"status": int(m.group(2)), "count": 0}
+    return c
+
+
+def glance_facts(items, today, source):
+    """Site at a glance (#169): published content by type, the oldest and newest edit, recent posts."""
+    pub = Counter(it["type"] for it in items.values() if it["status"] == "publish"
+                  and it["type"] not in ("nav_menu_item", "wp_navigation", "attachment") and not it["type"].startswith(("wp_", "feedback")))
+    edits = sorted(it["modified"][:10] for it in items.values() if it["status"] == "publish"
+                   and it["type"] in ("page", "post") and re.match(r"\d{4}-\d{2}-\d{2}", it.get("modified") or ""))
+    year_ago = (today - timedelta(days=365)).isoformat()
+    recent = sum(1 for it in items.values() if it["type"] == "post" and it["status"] == "publish" and (it.get("date") or "")[:10] >= year_ago)
+    return {"pages": pub.pop("page", 0), "posts": pub.pop("post", 0),
+            "media": sum(1 for it in items.values() if it["type"] == "attachment"),
+            "other": dict(pub.most_common(4)), "oldest_edit": edits[0] if edits else "",
+            "newest_edit": edits[-1] if edits else "", "posts_last_12_months": recent, "source": source}
+
+
+def collected_extras(c, glance):
+    """What the collector adds to findings: live rows, hand checks, site size, storage and coverage."""
+    from wcag import live_rows
+    when = (c.get("collected") or "")[:10]
+    rows, checks = live_rows(c.get("pages"), when)
+    lists = c.get("lists") or {}
+    closed = [b for b, v in lists.items() if v.get("status") not in (200, None) and b in ("pages", "posts")]
+    counts = c.get("counts") or {}
+    sm = c.get("sitemap") or {}
+    if sm.get("urls"):
+        by = Counter(u.get("type") or "other" for u in sm["urls"])
+        glance.update({"pages": by.pop("page", 0), "posts": by.pop("post", 0), "other": dict(by.most_common(4)),
+                       "source": "the site map (the public lists are closed)",
+                       "oldest_edit": min((u["lastmod"] for u in sm["urls"] if u.get("lastmod")), default=""),
+                       "newest_edit": max((u["lastmod"] for u in sm["urls"] if u.get("lastmod")), default="")})
+    else:
+        glance["source"] = "the public lists"
+    if (lists.get("media") or {}).get("status") == 200:
+        glance["media"] = (lists["media"]).get("count", glance.get("media"))
+    sampled = [p for p in c.get("pages") or [] if not p.get("error")]
+    glance["sampled"] = len(sampled)
+    st = c.get("storage")
+    if st:
+        glance["storage"] = {"bytes": st["bytes"], "files_with_size": st["files_with_size"], "files": st["files"],
+                             "largest": st.get("largest", [])[:10],
+                             "note": "from the public media list; files from before WordPress 6.0 have no size"}
+    size = {"pages": glance["pages"], "posts": glance["posts"], "media": glance.get("media"),
+            "other": glance.get("other") or {}, "source": glance["source"], "sampled": len(sampled)}
+    if (lists.get("media") or {}).get("status") not in (200, None):
+        size["media"] = None
+        size["not_counted"] = "media (the public media list is closed)"
+    cov = [{"check": "Public content lists", "status": "Checked" if not closed else "Partly checked",
+            "note": ", ".join(f"{b}: {v.get('count', 0)}" if v.get("status") == 200 else f"{b}: closed ({v.get('status')})"
+                              for b, v in lists.items() if v.get("status") == 200 or b in ("pages", "posts", "media")) + "."},
+           {"check": "Menus and sidebars", "status": "Checked",
+            "note": f"Read on {len(c.get('menus_read_on') or [])} page(s): " + ", ".join((c.get("menus_read_on") or [])[:8]) + "."},
+           {"check": "Links tested live", "status": "Checked" if c.get("link_tests") is not None else "Not checked",
+            "note": f"{len(c.get('link_tests') or {})} suspect link(s) tested while collecting, {when}."
+                    + (" " + "; ".join(n for n in c.get("notes") or [] if "not tested" in n) if c.get("notes") else "")}]
+    if c.get("pages") is not None:
+        errs = [p for p in c["pages"] if p.get("error")]
+        cov.append({"check": "Live accessibility checks (axe-core, reflow at 320 px)",
+                    "status": "Partly checked" if sampled else "Not checked",
+                    "note": f"{len(sampled)} page(s) checked, {when}: " + ", ".join(p.get("title") or p["url"] for p in sampled)
+                            + "." + (" Couldn't check: " + "; ".join(f"{p['url']} ({p['error']})" for p in errs) + "." if errs else "")
+                            + " Keyboard, focus, forms and screen readers still need a person."})
+    facts = {"seen_in_page_source": c.get("source") or {}, "collector_notes": c.get("notes") or []}
+    return rows, checks, size, cov, facts, bool(closed) and not c.get("items")
+
+
+def collected_only(c, a):
+    """The public lists were closed: no content to analyze, so findings come from the live pages alone (#220)."""
+    glance = {"pages": 0, "posts": 0, "media": None, "other": {}, "oldest_edit": "", "newest_edit": "",
+              "posts_last_12_months": None, "source": ""}
+    rows, checks, size, cov, facts, _ = collected_extras(c, glance)
+    site = c["site"]["url"].rstrip("/")
+    closed = ", ".join(f"{b} ({v.get('status')})" for b, v in (c.get("lists") or {}).items() if v.get("status") != 200)
+    tabs = {"Accessibility": rows} if rows else {}
+    tabs["Other checks"] = [{"priority": "Info", "item": "Public content lists closed", "link": site + "/wp-json/wp/v2/pages",
+                             "problem": "The site turns off WordPress's public lists, so the content of every page couldn't be read.",
+                             "fix": "Nothing to fix: it's a reasonable privacy setting. A full audit needs an export or a connection.",
+                             "evidence": f"Lists answered: {closed}." + (f" The site map lists {len((c.get('sitemap') or {}).get('urls') or [])} address(es)."
+                                                                         if c.get("sitemap") else " No site map found."),
+                             "kind": "Public lists closed"}]
+    result = {"site": site, "export_dates": [], "content_checked": False,
+              "warnings": ["The public lists are closed: no content checks (unlinked pages, broken links, stale content, "
+                           "images in content). The Scorecard shows findings but no grade. Set outside_review if it's someone else's site."],
+              "facts": {**facts, "site_map": [u["loc"] for u in ((c.get("sitemap") or {}).get("urls") or [])][:2000]},
+              "priorities_reviewed": False, "summary": [], "coverage": cov, "tabs": tabs,
+              "hand_checks": checks, "site_size": size, "site_at_a_glance": glance}
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(json.loads(redact(json.dumps(result, ensure_ascii=False))), f, indent=1, ensure_ascii=False)
+    print(f"Site: {site}\nPublic lists closed: {closed}. Site map: {size.get('pages')} page(s), {size.get('posts')} post(s).")
+    for tab, rs in tabs.items():
+        print(f"tab {tab}: {len(rs)} rows")
+    print("Priorities are starting points. Review them before building.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("exports", nargs="+")
@@ -1522,7 +1656,30 @@ def main():
     if any(not x.isdigit() for x in used_media):
         sys.exit("--used-media takes media IDs (numbers), comma-separated, such as 84,86")
 
-    site, items, private, orders, problems, dates, terms, responses = load(a.exports)
+    collected, paths = None, []
+    for path in a.exports:  # a collect_public_lists.js file can stand in for the export (#178)
+        if path.lower().endswith(".json"):
+            collected = read_collected(path)
+        else:
+            paths.append(path)
+    if collected and not collected.get("items"):
+        return collected_only(collected, a)
+    tmp = None
+    if collected:
+        import tempfile
+        from connection_to_export import convert
+        tmp = tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8")
+        try:
+            tmp.write(convert(collected))
+        except (ValueError, KeyError, TypeError) as e:
+            sys.exit(f"Can't read the collected lists: {e}")
+        tmp.close()
+        paths.append(tmp.name)
+    try:
+        site, items, private, orders, problems, dates, terms, responses = load(paths)
+    finally:
+        if tmp:
+            os.unlink(tmp.name)
     if a.site:
         site["base_blog_url"] = a.site
     if not items:
@@ -1531,8 +1688,13 @@ def main():
     if a.live_links:
         with open(a.live_links, encoding="utf-8") as f:
             live = [line.strip() for line in f if line.strip()]
+    if collected:
+        live = list(dict.fromkeys(live + (collected.get("live_links") or [])))
 
     audit = Audit(site, items, a.alias, live, terms, classic_theme=a.classic_theme)
+    if collected and collected.get("link_tests") is not None:
+        audit.tested = {link_key(u): t for u, t in collected["link_tests"].items()}
+        audit.tested_on = (collected.get("collected") or "")[:10]
     audit.scan()
     audit.media_ids.update(used_media)  # logo, icon and header image: in use though no content names them
     types = Counter(it["type"] for it in items.values())
@@ -1596,7 +1758,8 @@ def main():
             "posts_events_products_reached_only_through_listings": len(audit.listing_only),
             "media_files": total_media, "media_possibly_unused": unused,
             "library_images_without_alt_text": lib_no_alt,
-            "possibly_broken_links": sum(1 for r in audit.tabs.get("Broken links", []) if "NOT YET TESTED" in r["evidence"]),
+            "possibly_broken_links": sum(1 for r in audit.tabs.get("Broken links", []) if "NOT YET TESTED" in r["evidence"]
+                                         or r["evidence"].startswith("Tested live")),
             "working_http_links": sum(p["links"] for p in audit.http_links),
             "pages_and_posts_with_http_links": len(audit.http_links),
             "http_links_by_page": audit.http_links,
@@ -1615,7 +1778,21 @@ def main():
         "listing_only": audit.listing_only,
         "summary": [], "coverage": [],
         "tabs": dict(audit.tabs),
+        "site_at_a_glance": glance_facts(items, today, "the export"),
     }
+    if audit.redirects:
+        result["facts"]["links_that_redirect"] = audit.redirects
+    if collected:
+        rows, checks, size, cov, facts, _ = collected_extras(collected, result["site_at_a_glance"])
+        result["tabs"].setdefault("Accessibility", []).extend(rows)
+        result["hand_checks"], result["site_size"], result["coverage"] = checks, size, cov
+        result["facts"].update(facts)
+        result["warnings"] = [w for w in problems if not any(x in w for x in ("No --live-links", "export was made",
+                                                                              "No menus in this export", "Media was compared"))]
+        result["tabs"].pop("Unused media", None)  # the public media list can't show what themes and widgets use
+        result["facts"].pop("unused_media_all", None)
+        result["warnings"].append("Content came from the public lists: published items only, so drafts, private "
+                                  "pages and unused media are Not checked. Set outside_review if it's someone else's site.")
     if a.include_store:
         result["facts"]["orders_by_month"] = order_totals(orders)
     for part in ("facts", "listing_only"):
@@ -1641,7 +1818,7 @@ def main():
     kinds = Counter((tab, r["priority"], r["kind"]) for tab, rows in result["tabs"].items() for r in rows)
     for (tab, priority, kind), n in sorted(kinds.items(), key=lambda kv: (rank[kv[0][1]], kv[0])):
         print(f"  {priority}: {kind} ({tab}, {n} row{'s' if n != 1 else ''})")
-    for p in problems:
+    for p in result["warnings"]:
         print("WARNING:", p)
 
 

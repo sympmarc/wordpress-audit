@@ -176,3 +176,85 @@ def contrast(fg, bg):
         return None
     la, lb = sorted((lum(a), lum(b)), reverse=True)
     return round((la + 0.05) / (lb + 0.05), 2)
+
+
+# axe-core rules from a live page (collect_public_lists.js, #179): plain-words kind, problem and fix.
+# The criteria come from axe's own wcag tags; rules not listed here use axe's help text.
+AXE_RULES = {
+    "color-contrast": ("Medium", "Low-contrast text", "Some text is too faint against its background to read easily.",
+                       "Darken the text or lighten the background, usually in the theme's or page builder's colour settings."),
+    "meta-viewport": ("Medium", "Zoom turned off on phones", "The site stops phone users pinching to zoom.",
+                      "Remove maximum-scale=1 or user-scalable=no from the viewport setting (often a theme option)."),
+    "image-alt": ("Medium", "Images with no description", "Images that screen readers can't describe.",
+                  "Add alt text; for the logo, use the organization's name."),
+    "link-name": ("Medium", "Links with no name", "Links screen readers announce only as \"link\", often an image or icon link.",
+                  "Give the image alt text, or the link a label."),
+    "button-name": ("Medium", "Buttons with no name", "Buttons screen readers announce only as \"button\".", "Give each button a label."),
+    "frame-title": ("Medium", "Frames without a title", "Maps, forms or videos embedded with no title.",
+                    "Add a title to each embed, such as \"Map\" or \"Contact form\"."),
+    "aria-hidden-focus": ("Medium", "Hidden links that keyboard users can still reach",
+                          "Keyboard users land on things screen readers are told to ignore.",
+                          "Add tabindex=\"-1\" to them, or stop hiding them."),
+    "aria-required-attr": ("Medium", "Controls missing required settings", "A menu or control lacks something screen readers need.",
+                           "Fix it in the theme or plugin that makes it."),
+    "label": ("High", "Unlabeled form fields", "Form fields with no label, so screen readers can't say what to type.",
+              "Give every field a visible label."),
+    "list": ("Low", "Lists built wrongly", "A list holds things other than list items.", "Fix the markup in the theme or block."),
+    "link-in-text-block": ("Low", "Links shown by colour alone", "Links in text can only be told apart by colour.",
+                           "Underline links in body text."),
+    "html-has-lang": ("Medium", "No page language", "Screen readers don't know which language to read in.",
+                      "Set the site language in Settings > General."),
+    "document-title": ("Medium", "Page titles missing", "Pages with no title in the browser tab.", "Give every page a title."),
+    "heading-order": ("Low", "Skipped heading levels", "Headings jump levels, which confuses screen-reader navigation.",
+                      "Use heading levels in order."),
+}
+
+
+def axe_tag(tag):
+    """'wcag1410' -> '1.4.10'."""
+    d = tag[4:]
+    return f"{d[0]}.{d[1]}.{d[2:]}" if len(d) >= 3 else ""
+
+
+def live_rows(pages, when):
+    """Accessibility rows and hand-check results from the collector's live pages (#179)."""
+    pages = [p for p in pages or [] if not p.get("error")]
+    rows, by = [], {}
+    for p in pages:
+        for v in p.get("axe") or []:
+            by.setdefault(v["id"], []).append((p, v))
+    name = lambda p: p.get("title") or p["url"]
+    for rid, hits in by.items():
+        pri, kind, prob, fix = AXE_RULES.get(rid, ("Medium", hits[0][1].get("help") or f"axe-core rule {rid}",
+                                                    hits[0][1].get("help") or f"axe-core rule {rid}.", "See axe-core's help for this rule."))
+        every = len(hits) == len(pages) > 1
+        ids = [i for i in (axe_tag(t) for t in hits[0][1].get("tags") or []) if i in NAMES]
+        total = sum(v["n"] for _, v in hits)
+        rows.append({"priority": pri, "item": kind + (" (every page checked)" if every else ""), "link": hits[0][0]["url"],
+                     "problem": prob, "fix": fix + (" Fixing it in the theme fixes it everywhere." if every else ""),
+                     "evidence": f"axe-core, {when}: {total} on {len(hits)} of {len(pages)} pages checked ("
+                                 + "; ".join(f"{name(p)}: {v['n']}" for p, v in hits) + ")."
+                                 + (" Examples: " + ", ".join(s for _, v in hits for s in v.get("sample", [])[:1])[:300] if hits else ""),
+                     "kind": kind, **({"wcag": ids} if ids else {})})
+    wide = [p for p in pages if (p.get("width_at_320") or 0) > 330]
+    if wide:
+        rows.append({"priority": "Medium", "item": "Pages wider than a phone", "link": wide[0]["url"],
+                     "problem": "At 320 pixels wide the page scrolls sideways.",
+                     "fix": "Find the wide element (often a table, image or embed) and let it shrink.",
+                     "evidence": f"Measured {when}: " + "; ".join(f"{name(p)}: {p['width_at_320']} px" for p in wide) + ".",
+                     "kind": "Reflow at 320 px", "wcag": ["1.4.10"]})
+    if pages and not any(p.get("skip_link") for p in pages):
+        rows.append({"priority": "Low", "item": "No skip link", "link": pages[0]["url"],
+                     "problem": "Keyboard users tab through the whole menu on every page.",
+                     "fix": "Add a \"Skip to content\" link (many themes have a setting).",
+                     "evidence": f"None found on the {len(pages)} pages checked, {when}. Landmarks may still let some users jump past the menu.",
+                     "kind": "No skip link", "wcag": ["2.4.1"]})
+    checks = []
+    for p in pages:
+        w = p.get("width_at_320")
+        c = {"Reflow 320 px": "Not checked" if w is None else ("Fail" if w > 330 else "Pass"),
+             "Skip link": "Pass" if p.get("skip_link") else "Fail"}
+        if p.get("zoom_off"):
+            c["Zoom 200%"] = "Fail"
+        checks.append({"page": name(p), "link": p["url"], "date": when, "checks": c})
+    return rows, checks

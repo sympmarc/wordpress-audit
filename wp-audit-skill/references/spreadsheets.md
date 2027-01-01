@@ -17,6 +17,7 @@ Add the other checks' results to `findings.json`, then fill in:
 - Optional:
   - `outside_review`: true for someone else's site reviewed from outside.
   - `site_size`: `{"pages": 223, "posts": 41, "media": 312, "other": {"event": 12}, "source": "the public page list", "not_counted": "media", "sampled": 7}`, any of them; otherwise the build counts from the export. What was checked starts with a Site size row either way.
+  - `site_at_a_glance`: set by `analyze_export.py` (published content by type, oldest and newest edit, posts in the last 12 months, where the counts came from, and storage from the public media list). The Scorecard shows it under "Site at a glance"; `site_size` values win where both are given.
   - `site_notes`: one or two short lines beside the grade ("Dormant: the grade says little about this site").
   - `lighthouse`: live pages' Lighthouse accessibility scores (`page`, `link`, `score` 0-100, `date`, `issues`), on a Page scores tab with the median and lowest beside the grades.
   - `accessibility_deadline`, `hand_checks`, `wcag_checked`: see "Accessibility" in `references/checks.md`. A row may carry `wcag` (a list of criteria) to name what it fails.
