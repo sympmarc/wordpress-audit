@@ -72,7 +72,15 @@ SYSTEM_SHORTCODE = re.compile(
     r"wp:woocommerce/(cart|checkout)\b", re.I)
 TEST_PAGE = re.compile(
     r"(^|[\s_\-(])(test|testing|draft|template|sample|placeholder|lorem|dummy|copy|"
-    r"old|backup|temp|tmp|untitled|do not use|delete)([\s_\-)\d]|$)", re.I)
+    r"backup|temp|tmp|untitled|do not use|delete)([\s_\-)\d]|$)"
+    r"|\(old\)|[-_ ]old$|\bold[\s_-](version|copy|page|site|home)\b|\bmock-?ups?\b|\bstaging\b|[\s_-]beta(\s*\d*)$", re.I)  # "old" only as a version marker (#174)
+# Spam vocabulary on published pages (#173): pharmacy, gambling, loans, essay mills and the like.
+SPAM_WORDS = re.compile(  # enough on its own, even in a title
+    r"\b(viagra|cialis|levitra|sildenafil|tadalafil|kamagra|erectile|ED (?:medicines?|meds|pills|drugs)|"
+    r"online pharmacy|pharmacy online|(?:buy|order)\b.{0,25}\b(?:medicines?|pills|meds|tablets)|without (?:a )?prescription|"
+    r"slot online|judi|togel|poker online|payday loans?|essay writing|write my essay|replica watches|"
+    r"crypto casino|betting tips|weight loss pills)\b", re.I)
+SPAM_HINTS = re.compile(r"\b(casino|escort|pharmacy|betting|slots?|loans?)\b", re.I)  # only with others: real places use them
 VAGUE = {"click here", "here", "read more", "more", "learn more", "link", "this link",
          "this", "click", "see more", "more info", "info", "details", "continue",
          "continue reading", "download", "go", "view", "view more"}
@@ -161,6 +169,10 @@ URL_RE = re.compile(r"https?://[^\s\"'<>\\\])}|]+")
 # Block settings live in HTML comments (<!-- wp:name {...} -->). Addresses there aren't links
 # visitors see, but media named there (backgrounds, galleries) is still in use.
 HTML_COMMENT = re.compile(r"(?s)<!--.*?-->")
+# Curly and straight quotes as HTML entities: the public lists return page-builder shortcodes with them (#219).
+ENTITY_QUOTE = re.compile(r"&(#8220|#8221|#8243|#8242|#8216|#8217|#039|#34|#x201[cdCD]|quot);")
+# A shortcode's link setting holding a bare domain, with no https://: it becomes a relative link to nowhere (#219).
+BARE_URL_ATTR = re.compile(r"""\b\w*(?:url|link)=["\u201c\u201d]\s*((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|edu|gov|us|info|biz|co|io)(?:/[^"\s\u201d\]]*)?)\s*["\u201c\u201d]""", re.I)
 CODE_BLOCK = re.compile(r"(?is)<(pre|code|script|style)\b.*?</\1>")
 CODE_SHORTCODE = re.compile(r"(?is)\[(sourcecode|code|source|sh|php|js|javascript|html|css|xml|sql|csharp|"
                             r"powershell|bash|text)\b[^\]]*\].*?\[/\1\]")
@@ -638,7 +650,7 @@ class Audit:
                            for u in URL_RE.findall(c.replace("\\/", "/"))}
             blob[0] = HTML_COMMENT.sub(" ", blob[0])
             for part in blob:
-                flat = part.replace("\\/", "/")
+                flat = ENTITY_QUOTE.sub(" ", part.replace("\\/", "/"))  # page-builder shortcode quotes (#219)
                 urls.update(u for u in URL_RE.findall(flat) if "/wp-json/" not in u)
                 urls.update(re.findall(r"""href=\\?["'](/[^"'\\]*)""", flat))
             # Media used by drafts counts as used; it is wanted by someone.
@@ -947,6 +959,34 @@ class Audit:
                      "A page in the menu hasn't been edited in over three years.",
                      "Check that it's still accurate; no change is needed if it is.", f"Last edited {edited}",
                      "Menu pages not edited in 3+ years")
+
+    def suspicious(self):
+        """Published pages that look like spam (#173), and link settings missing https:// (#219)."""
+        import html as _html
+        spam, bare = [], {}
+        for it in self.items.values():
+            if it["status"] != "publish" or not_content(it["type"]) or it["type"] == "attachment":
+                continue
+            text = it["title"] + " " + re.sub(r"<[^>]+>", " ", it["content"])[:20000]
+            strong = {m.group(0).lower() for m in SPAM_WORDS.finditer(text)}
+            words = strong | {m.group(0).lower() for m in SPAM_HINTS.finditer(text)}
+            if SPAM_WORDS.search(it["title"]) or (strong and len(words) >= 3):
+                spam.append((it, sorted(words)))
+            for m in BARE_URL_ATTR.finditer(_html.unescape(it["content"])):
+                bare.setdefault(m.group(1), []).append(it)
+        for it, words in spam:
+            self.add("Security and server", "High", it["title"], it["link"],
+                     "A published page reads like spam (" + ", ".join(words[:5]) + "). It may have been added by "
+                     "someone who got into the site, or left by a plugin.",
+                     "Unpublish it, find who created it and when, and check for other added pages or accounts. "
+                     "Treat it as a sign to look into, not proof of a break-in.",
+                     f"Published {it.get('date', '')[:10]}. Words matched in the title or text.", "Pages that look like spam")
+        for addr, items in sorted(bare.items()):
+            self.add("Broken links", "Medium", addr, items[0]["link"],
+                     f"A button or link setting holds {addr} with no https://, so the site treats it as a page "
+                     "on this site and the link goes nowhere.",
+                     f"Change it to https://{addr}.",
+                     f"For example: {examples(sorted(i['link'] for i in items))}", "Links missing https://")
 
     def leftovers(self):
         """Links left from an old server or platform, and links to services that have closed."""
@@ -1481,6 +1521,7 @@ def main():
     form_pages = audit.forms()
     response_counts = audit.form_responses(responses, form_pages, today)
     audit.leftovers()
+    audit.suspicious()
     audit.page_text(today)
     total_media, unused, lib_no_alt = audit.media()
     audit.accessibility()

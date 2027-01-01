@@ -8,6 +8,11 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Spam pages** (#173): published pages whose title or text reads like pharmacy, gambling, loan or essay spam are reported as High on Security and server. Place names such as "Casino" alone don't count.
+- **Test-page check** (#174): "old" now counts only as a version marker ("(old)", "-old", "old version"), so titles like "Old Town Hall" are no longer flagged. "Mockup", "staging" and "... Beta" are.
+- **Page-builder links** (#219): Divi and similar shortcodes in the public lists carry their quotes as `&#8221;`, which made every button look like a broken link ending in "&". Those are read correctly now, and a button holding a bare domain with no https:// gets its own "Links missing https://" row.
+- **No grade without content** (#220): when an outside review can't read a site's content lists, the Scorecard shows no score or grade, and says why.
+
 ## 1.9.1 (2026-12-31)
 
 Fixes from testing 1.9.0 in Microsoft 365 Copilot Chat (#170). No re-run needed: these change only the layout and the instructions, and the next re-check builds the spreadsheet with them.

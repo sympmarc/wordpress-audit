@@ -234,6 +234,9 @@ def scorecard(wb, data, site, when, blank):
     notes = [str(n).strip() for n in (data.get("site_notes") or []) if str(n).strip()][:3]
     shown = {t: status.get(t) or ("Not checked" if blank or t not in tabs else "Checked") for t in TABS}
     why = "" if blank else limited(shown, bool(data.get("outside_review")))
+    if not blank and content_unread(data):  # a handful of live pages can't carry a grade (#220)
+        ws[SCORE].value = "\u2014"
+        why = (why + "; " if why else "") + "the site's content couldn't be read, so there's no grade"
     if why:  # say how much to read into the score, beside it, before any other note
         notes = [f"Limited: {why}. The score covers only what was checked."] + [n for n in notes if not n.startswith("Limited")][:2]
     if notes:
@@ -464,11 +467,20 @@ HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "g
                 ("Note", 16, "note"), ("Skill version", 12, "version")]
 
 
+def content_unread(data):
+    """An outside review that couldn't read the site's content lists: too little to grade (#220)."""
+    if data.get("content_checked") is False:
+        return True
+    size = data.get("site_size") or {}
+    return bool(data.get("outside_review")) and "pages" in size and not (size.get("pages") or size.get("posts"))
+
+
 def history_row(data, when):
     """Scores at the time of this check, from the rows being written."""
     tabs = {t: data.get("tabs", {}).get(t, []) for t in data.get("tabs", {})}
     s = summarize(tabs, data.get("area_status", {}), data.get("archive") or [])
-    row = {"date": when, "overall": s["score"], "grade": s["grade"], "urgent": s["urgent"],
+    unread = content_unread(data)
+    row = {"date": when, "overall": None if unread else s["score"], "grade": "Not graded" if unread else s["grade"], "urgent": s["urgent"],
            "work_done": s["work_done"], "resolved": data.get("resolved_this_check", ""), "version": VERSION}
     row.update(s["grades"])
     return row
@@ -974,7 +986,8 @@ def build(data, out, blank):
     s = summarize(data.get("tabs", {}), data.get("area_status", {}), data.get("archive") or [])
     print(f"Saved {out}: {len(wb.sheetnames)} tabs, {len(steps)} summary steps, {total} detail rows, "
           f"{round(os.path.getsize(out) / 1024)} KB")
-    print(f"Grade: {s['score']} ({s['grade']})" + (", held down by urgent problems" if s["capped"] else "")
+    print(("Grade: not graded (the site's content couldn't be read)" if content_unread(data) else
+           f"Grade: {s['score']} ({s['grade']})" + (", held down by urgent problems" if s["capped"] else ""))
           + (", provisional" if data.get("priorities_reviewed") is False else "")
           + ". Deliver this file itself; never a shortened or rebuilt copy.")
     full = (data.get("facts") or {}).get("unused_media_all") or []
