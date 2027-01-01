@@ -147,7 +147,7 @@ def sheet(wb, title, columns, rows, heading, note, spare):
             ws.cell(r, 1).alignment = Alignment(horizontal="center", vertical="top")
             ws.cell(r, 1).font = Font(name=FONT, size=14)
         ws.conditional_formatting.add(body, FormulaRule(
-            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="8A949E", strike=True)))
+            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="5A6570", strike=True)))
     col = choices("Priority", PRIORITIES if "Kind" in names else STEP_PRIORITIES)
     if col:
         for level, color in zip(PRIORITIES, ("F8D2CC", "FCE9BF", "E3EDF3", "F1F3F5")):
@@ -185,6 +185,29 @@ def helpers(ws, last, extra=None):
                                 f'COUNTIFS($K${first}:$K${last},$K{n},$B${first}:$B${last},$B{n})){"+" + str(more) if more else ""}),0)')
 
 
+# The WP Audit Skill square logo (navy, docs/brand/logo-square-navy.svg), 192 pixels, shown at LOGO_PX beside the Scorecard title.
+LOGO_PNG = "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"
+LOGO_PX = 60
+BAND = "13233D"  # the logo's navy
+LOGO_INDENT = 7  # indent levels that move the title and date line clear of the logo
+
+
+def add_logo(ws):
+    """Put the mark at the top left of the Scorecard. Needs Pillow; without it the Scorecard is
+    built as before, and the caller says so. Returns True when the logo was added."""
+    try:
+        import base64, io
+        from openpyxl.drawing.image import Image as XLImage
+        img = XLImage(io.BytesIO(base64.b64decode(LOGO_PNG)))
+    except Exception:
+        return False
+    img.width = img.height = LOGO_PX
+    ws.add_image(img, "A1")
+    ws.row_dimensions[1].height = 28
+    ws.row_dimensions[2].height = 20
+    return True
+
+
 def scorecard(wb, data, site, when, blank):
     ws = wb.create_sheet("Scorecard", 0)
     tabs = data.get("tabs", {})
@@ -196,8 +219,16 @@ def scorecard(wb, data, site, when, blank):
     put(ws, 2, 1, f"{when}. " + ("Provisional grades: the starting priorities haven't been reviewed for "
                                 "this site. " if data.get("priorities_reviewed") is False else "")
         + "Grades update as you tick items Done.", color="5A6570")
+    logo = add_logo(ws)
     for c in (1, 2):
-        ws.cell(c, 1).alignment = Alignment(wrap_text=False)
+        ws.cell(c, 1).alignment = Alignment(horizontal="left", wrap_text=False, vertical="center", indent=LOGO_INDENT if logo else 0)
+    # A navy band behind the title and date line, as wide as the area table (A to I), so the
+    # logo sits on its own background.
+    for r in (1, 2):
+        for col in range(1, 10):
+            ws.cell(r, col).fill = PatternFill("solid", fgColor=BAND)
+    ws.cell(1, 1).font = Font(name=FONT, size=15, bold=True, color="FFFFFF")
+    ws.cell(2, 1).font = Font(name=FONT, size=11, color="C9D3E0")
     rng = lambda col: f"${col}${first}:${col}${last_row}"
     row_of = {t: first + i for i, t in enumerate(TABS)}
     steps = f"Summary!A{HEADER + 1}:A{HEADER + 200}"
@@ -358,7 +389,7 @@ def scorecard(wb, data, site, when, blank):
         link_to_tab(c, PAGE_SCORES_TAB)
         ws.merge_cells(start_row=nr + 1, start_column=1, end_row=nr + 1, end_column=9)
         ws.row_dimensions[nr + 1].height = 32
-    put(ws, nr + 3, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+    put(ws, nr + 3, 1, CREDIT, color="5A6570", italic=True).alignment = Alignment(wrap_text=False)
     ws.sheet_view.showGridLines = False
     ws.page_setup.orientation = "landscape"
     ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -394,7 +425,7 @@ def glance(wb, history_rows=0, scored=0):
     bar = ws.cell(r, 3)
     bar.value = (f'=REPT("\u2588",ROUND({pct}/5,0))&REPT("\u2591",20-ROUND({pct}/5,0))'
                  '&"  weighted by importance"')
-    bar.font = Font(name=FONT, size=12, color="1D9E75")
+    bar.font = Font(name=FONT, size=12, color="137A5A")
     bar.alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
     ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=9)
     glance_charts(wb, history_rows, scored)
@@ -466,7 +497,7 @@ def glance_charts(wb, history_rows=None, scored=None):
         ws.add_chart(lc, f"E{at}")
     elif not ws.cell(at, 5).value:
         put(ws, at, 5, "The score-over-time chart appears after the second check.",
-            color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+            color="5A6570", italic=True).alignment = Alignment(wrap_text=False)
 
 
 HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "grade"),
