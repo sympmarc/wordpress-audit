@@ -147,7 +147,7 @@ def sheet(wb, title, columns, rows, heading, note, spare):
             ws.cell(r, 1).alignment = Alignment(horizontal="center", vertical="top")
             ws.cell(r, 1).font = Font(name=FONT, size=14)
         ws.conditional_formatting.add(body, FormulaRule(
-            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="8A949E", strike=True)))
+            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="5A6570", strike=True)))
     col = choices("Priority", PRIORITIES if "Kind" in names else STEP_PRIORITIES)
     if col:
         for level, color in zip(PRIORITIES, ("F8D2CC", "FCE9BF", "E3EDF3", "F1F3F5")):
@@ -379,7 +379,7 @@ def scorecard(wb, data, site, when, blank):
         link_to_tab(c, PAGE_SCORES_TAB)
         ws.merge_cells(start_row=nr + 1, start_column=1, end_row=nr + 1, end_column=9)
         ws.row_dimensions[nr + 1].height = 32
-    put(ws, nr + 3, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+    put(ws, nr + 3, 1, CREDIT, color="5A6570", italic=True).alignment = Alignment(wrap_text=False)
     ws.sheet_view.showGridLines = False
     ws.page_setup.orientation = "landscape"
     ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -415,7 +415,7 @@ def glance(wb, history_rows=0, scored=0):
     bar = ws.cell(r, 3)
     bar.value = (f'=REPT("\u2588",ROUND({pct}/5,0))&REPT("\u2591",20-ROUND({pct}/5,0))'
                  '&"  weighted by importance"')
-    bar.font = Font(name=FONT, size=12, color="1D9E75")
+    bar.font = Font(name=FONT, size=12, color="137A5A")
     bar.alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
     ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=9)
     glance_charts(wb, history_rows, scored)
@@ -487,7 +487,7 @@ def glance_charts(wb, history_rows=None, scored=None):
         ws.add_chart(lc, f"E{at}")
     elif not ws.cell(at, 5).value:
         put(ws, at, 5, "The score-over-time chart appears after the second check.",
-            color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+            color="5A6570", italic=True).alignment = Alignment(wrap_text=False)
 
 
 HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "grade"),

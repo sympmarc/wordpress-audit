@@ -45,11 +45,12 @@ White text passes WCAG AA (4.5:1) on every brand colour: 15.7:1 on navy, 5.3:1 o
 |---|---|---|
 | Title band | `#13233D` | White title; date line `#C9D3E0` (10.4:1). |
 | Table headers | `#1F3A4D` | White text (11.9:1). **Proposed:** change to `#13233D` so there is one navy. |
-| Secondary text | `#5A6570` | Date lines, captions (5.9:1 on white). |
+| Secondary text | `#5A6570` | Date lines, captions, done rows (with strike-through), the credit line (5.9:1 on white). |
 | Notes that need attention | `#8A5A00` | "Limited", "new since last check" (5.9:1). |
 | Links | `#0B5CAD` | Underlined (6.7:1). |
 | Row lines | `#D9DEE3` | Thin bottom borders. |
-| Work done bar, "fixed" in charts | `#1D9E75` | Bar only; see "To fix" below. |
+| Work done bar and label | `#137A5A` | Text and bar (5.3:1). |
+| "Fixed" in charts | `#1D9E75` | Chart bars only, not text (3.4:1 is enough for graphics). |
 | Score trend line | `#534AB7` | Chart line and markers. |
 | Better / worse | `#1E7B34` / `#B42318` | "Change" column text (5.3:1, 6.6:1). |
 
@@ -64,7 +65,6 @@ Fills behind black text (all above 15:1):
 | Grade A or B; "No failures found" | `#D5EDDA` (criteria tab `#D9EAD3`) |
 
 **To fix** (our own spreadsheet should meet the contrast it checks for):
-- Done rows and the credit line use `#8A949E` (3.1:1) and "weighted by importance" uses `#1D9E75` (3.4:1), both below 4.5:1 for text. Use `#5A6570` for done rows (with the strike-through) and the credit, and `#137A5A` or darker for the green label.
 - The criteria tab's fills differ slightly from the other tabs'. Use one set.
 
 ## Type
