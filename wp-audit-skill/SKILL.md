@@ -26,7 +26,7 @@ The result is one spreadsheet that a site owner can work through.
 **Look before you ask** (a quick look; no analysis):
 - *Earlier audits,* attached, mentioned or in storage you can search: run `find_audits.py` on them. Same site only: look for "site cleanup audit" in file names, in the owner's folders and, for Microsoft 365 Copilot Chat, OneDrive Documents > Copilot > Created. Note the folder and the newest date. Before working from one, run `merge_ticks.py check` on all of them: shared copies get ticked after newer ones exist ("Ticks in older copies" in `references/spreadsheets.md`).
 - *An export* in storage: check that you can open it. Never offer one you can't open; ask for it to be attached to the chat (the `.xml`, not a ZIP) along with the questions.
-- *The platform,* unless a connection or export shows it: confirm the site runs WordPress, as "Is it WordPress?" in `references/checks.md` says. If it doesn't, say so and stop: no spreadsheet, no grade.
+- *The platform,* unless a connection or export shows it: confirm it runs WordPress and is the organization's own site, as "Is it WordPress?" in `references/checks.md` says. If not, say so and stop: no spreadsheet, no grade.
 
 **First run only.** If this is the user's first time with this skill (no earlier audit found, and nothing in the conversation or memory shows they have used it), open with this note before any questions. Show it word for word, including the first line with the credit. Don't summarize, reword or shorten it:
 

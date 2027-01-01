@@ -7,9 +7,14 @@ Do only the areas in scope.
 ## Before the detailed checks
 
 **Is it WordPress?** Before the questions, unless a connection or export already shows it. One sign is enough: a WordPress generator tag, `/wp-content/` or `/wp-includes/` addresses in the page, or a working `/wp-json/`. A missing generator tag proves nothing; many sites remove it.
-- Not WordPress: say so in one or two lines and stop. No spreadsheet, no grade. If the same owner has a WordPress site, offer that instead.
+- Not WordPress: say so in one or two lines ("This site doesn't run WordPress, so this audit doesn't apply") and stop. No spreadsheet, no grade, no partial audit. Name the platform when the page makes it plain: Drupal (`/sites/default/files/`), Wix (`wixstatic.com`), Squarespace, Shopify, Webflow, Duda, GoDaddy's builder. If the same owner has a WordPress site, offer that instead.
 - Can't tell (WordPress behind a separate front end, or the page can't be read): say so and ask. Don't guess.
 - The site refuses automated reading: don't get around it with another tool. Ask for an export, or stop.
+
+**Is it the organization's own site?** One sign of WordPress isn't enough on its own: a domain that lapsed can be bought and filled with someone else's WordPress site. Before the questions, check that the page belongs to the organization the user named:
+- The site title or name on the page matches (or plainly belongs to) that organization.
+- It isn't a parked or for-sale page (a registrar's "this domain may be for sale", a redirect to a domain marketplace), or a spam site (casino, slot, pharmacy or loan words in the title, often in another language).
+If it fails either, stop before the questions. Don't audit it. Report one High finding in the reply instead: the address no longer shows the organization's site, which usually means the domain lapsed or was taken over. Steps: find who holds the registration and when it expires, renew or recover it, and update the places that still point there (the Google listing, social profiles, directories, printed materials). For an outside review, word it as a note to the owner. If you can't tell (a rebrand, a new name), say what you see and ask.
 - Partly WordPress (a blog or shop on part of a larger site): name the part to audit and confirm it.
 
 **Outside reviews.** When the site isn't the asker's or one they look after:

@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **First step** (#177, #212): a site that doesn't run WordPress stops with one line, naming the platform when it's plain (Drupal, Wix, Squarespace and others). And a WordPress site now has to be the organization's own: a lapsed domain now showing a parked, for-sale or spam site stops the audit with one High finding about the domain.
 - **Spam pages** (#173): published pages whose title or text reads like pharmacy, gambling, loan or essay spam are reported as High on Security and server. Place names such as "Casino" alone don't count.
 - **Test-page check** (#174): "old" now counts only as a version marker ("(old)", "-old", "old version"), so titles like "Old Town Hall" are no longer flagged. "Mockup", "staging" and "... Beta" are.
 - **Page-builder links** (#219): Divi and similar shortcodes in the public lists carry their quotes as `&#8221;`, which made every button look like a broken link ending in "&". Those are read correctly now, and a button holding a bare domain with no https:// gets its own "Links missing https://" row.
