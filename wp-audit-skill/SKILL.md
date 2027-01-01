@@ -13,6 +13,8 @@ Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.c
 
 The result is one spreadsheet that a site owner can work through.
 
+**Read references by section.** A pointer such as "Monthly re-check" in `references/spreadsheets.md` names a heading: read only that section, to the next heading of the same level (for example `sed -n '/^# Monthly re-check/,/^# [^#]/p' references/spreadsheets.md`), not the whole file. Never open the scripts: run them.
+
 - **Ask first, every time.** Before reading an attached export (beyond its site address) or running any script but `find_audits.py` or `find_audits.py ticks check`, show the first-run note if it applies, ask the section 1 questions, and wait. An attached export is not a go-ahead.
 - **Work from the files.** Answer about an export or spreadsheet only by running the matching script on it (`find_audits.py` first), never from search results. Bring files into your working space yourself; ask for an attachment only if that fails. To check an existing spreadsheet, make `findings.json` with `convert_workbook.py`; never ask the owner for one. If verify fails, go straight on: `--suggest-steps`, reword the added steps to name what to fix, build a file dated today, verify again, then report.
 - **Audit only.** Change nothing on the site without the owner's approval of the specific change.
@@ -51,7 +53,7 @@ Say what you found (earlier audits, the connection) first. Then ask with a multi
 2. **What prompted this?** General tidy-up / security worry or something broke / redesign, move or handover / slow site or too many plugins / accessibility deadline or complaint. It decides what goes first in the Summary.
 3. **Is this assistant connected to the site?** Check this session's tools and say which you found: WordPress.com (its sites, or self-hosted ones with Jetpack), WPVibe or another MCP server, or neither (wp-admin in a browser, an export, or the public address). If neither, explain why a connection helps and let them choose ("Connecting to the site" in `references/setup.md`). Where connectors can't be used at all (Copilot Chat), don't suggest one: ask for the export and use the public site.
 
-   **Name what can't be done:** from the access table in `references/setup.md`, list the areas that will be Not checked or Partly checked, and what the owner could supply (wp-admin, a screenshot from the host). "Some checks will be unverified" is not enough.
+   **Name what can't be done:** from "What each kind of access allows" in `references/setup.md`, list the areas that will be Not checked or Partly checked, and what the owner could supply (wp-admin, a screenshot from the host). "Some checks will be unverified" is not enough.
 4. **After the audit, what should happen?** Just the spreadsheet / help fixing things with approval for each / a list to hand to someone else.
 5. **Where should the spreadsheet go?** Name the folder of the earlier audits, or ask. Excel by default, or Google Sheets. In Copilot Chat, don't ask: say OneDrive, Documents > Copilot > Created, and that they can move it. In Copilot Cowork, ask; with no answer, say the task's output folder. ("Where you're running" in `references/setup.md`.) Never call your working space theirs; anywhere you can't save to, say so now.
 
@@ -64,7 +66,7 @@ Get the site address (from the export, if any) and confirm it's the live site, n
 - *Monthly re-check:* the latest spreadsheet (or its folder), a fresh export, and whether resolved items go to an Archive tab (default), are deleted, or stay ticked. Read "Monthly re-check" in `references/spreadsheets.md`.
 - *Working through fixes:* that spreadsheet, and where to start. Read "Fixing things" in `references/spreadsheets.md`.
 - *Recording fixes:* read "Recording fixes made elsewhere" in `references/spreadsheets.md` and run `record_fixes.py list` straight away.
-- *Progress report* (needs only the latest spreadsheet): read `references/reports.md`. The deliverable is a Word file, `<Site> site progress report YYYY-MM-DD.docx`, built from `progress_report.py`'s facts; a chat summary isn't the report.
+- *Progress report* (needs only the latest spreadsheet): read "Progress report" in `references/reports.md`. The deliverable is a Word file, `<Site> site progress report YYYY-MM-DD.docx`, built from `progress_report.py`'s facts; a chat summary isn't the report.
 - *Accessibility in scope:* a deadline or standard to meet? Set `accessibility_deadline`; read "Accessibility" in `references/checks.md`.
 - *Store, donations or bookings:* check them? That means reading order data, reported as totals only.
 - Anything off limits, or odd on purpose (hidden pages, old event pages kept for the record)?
@@ -74,7 +76,7 @@ Then say in two or three lines what will and won't be checked and what you need 
 
 ## 2. What each kind of access allows
 
-The access table in `references/setup.md` says what a connection, wp-admin, an export or the public address can check. Mark anything out of reach "Not checked", with the reason. On a WordPress.com plan without plugins, Plugins is "Not applicable", and backups, scans and server are "Handled by host". Say this before starting. Statuses are plain words, never "Probably". Elsewhere, ask the owner to look up backups, PHP version and error logs in the host's control panel, or send a screenshot.
+"What each kind of access allows" in `references/setup.md` says what a connection, wp-admin, an export or the public address can check. Mark anything out of reach "Not checked", with the reason. On a WordPress.com plan without plugins, Plugins is "Not applicable", and backups, scans and server are "Handled by host". Say this before starting. Statuses are plain words, never "Probably". Elsewhere, ask the owner to look up backups, PHP version and error logs in the host's control panel, or send a screenshot.
 
 ## 3. Get the export
 
@@ -101,7 +103,7 @@ Pass the earlier audits' site as `--expect-site`. Read the printed warnings firs
 
 ## 4. Checks
 
-Do only the areas in scope. **Read `references/checks.md` first**, starting with "Before the detailed checks": it says what to look for in each area, how to rule out false results, and which optional checks apply (stale plugins and leftovers: `plugin_checks.py`). If the site shows a human-verification check, don't complete it; ask the user to.
+Do only the areas in scope. **Read "Checks" in `references/checks.md` first** (the areas in scope), starting with "Before the detailed checks": it says what to look for in each area, how to rule out false results, and which optional checks apply (stale plugins and leftovers: `plugin_checks.py`). If the site shows a human-verification check, don't complete it; ask the user to.
 
 ## 5. Build the spreadsheet
 
@@ -111,7 +113,7 @@ Add the other checks' results to `findings.json` and **read "Filling in findings
 python3 -I <skill folder>/scripts/build_workbook.py findings.json "<Site> site cleanup audit YYYY-MM-DD.xlsx"
 ```
 
-**Then name, save, recalculate, verify and deliver it** as `references/spreadsheets.md` says: once, in the folder from question 5, never over another day's file or as a numbered copy. In Copilot Chat, deliver every result as a new file, never a `sandbox://` link ("In Microsoft 365 Copilot Chat" in `references/spreadsheets.md`). If it can't be delivered, say so; the audit isn't finished.
+**Then name, save, recalculate, verify and deliver it** as "Recalculating and delivering" in `references/spreadsheets.md` says: once, in the folder from question 5, never over another day's file or as a numbered copy. In Copilot Chat, deliver every result as a new file, never a `sandbox://` link ("In Microsoft 365 Copilot Chat" in `references/spreadsheets.md`). If it can't be delivered, say so; the audit isn't finished.
 
 The first tab, the **Scorecard**, grades each area and the site with formulas that update as items are ticked ("How the Scorecard grades a site" in `references/spreadsheets.md`). It covers only what was checked; never call it a security rating or a guarantee.
 

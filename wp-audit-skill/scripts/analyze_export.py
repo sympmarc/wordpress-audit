@@ -1523,6 +1523,19 @@ def order_totals(orders):
 PACKAGE_FILE = re.compile(r"/[a-z0-9_-]+-\d+(?:\.\d+)+-[A-Za-z0-9]{6,}\.zip$", re.I)
 
 
+def brief(v, limit=160):
+    """A fact short enough to print: the details are in the output file, and everything printed here
+    is read into the assistant's conversation, which costs usage (#225)."""
+    text = json.dumps(v, ensure_ascii=False)
+    if len(text) <= limit:
+        return text
+    if isinstance(v, dict):
+        return f"{len(v)} entries (in the output file)"
+    if isinstance(v, list):
+        return f"{len(v)} (in the output file)"
+    return text[:limit] + "..."
+
+
 def link_key(u):
     """The same address however it's written: no www., no trailing slash, no #part."""
     x = urlsplit(u.replace("&amp;", "&"))
@@ -1840,7 +1853,7 @@ def main():
             continue
         if k == "http_links_by_page":
             continue  # long; it is in the output file
-        print(f"{k}: {json.dumps(v, ensure_ascii=False)[:1500]}")
+        print(f"{k}: {brief(v)}")
     for tab, rows in result["tabs"].items():
         print(f"tab {tab}: {len(rows)} rows")
     print("Priorities are starting points. Review them, one kind of problem at a time:")

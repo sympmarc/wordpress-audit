@@ -235,8 +235,10 @@ def main():
     for label, key in (("now Info", "to_info"), ("moved to What was checked", "to_coverage"),
                        ("left out", "dropped")):
         print(f"{label}: {len(rep[key])}")
-        for line in rep[key]:
+        for line in rep[key][:10]:
             print(f"  - {line}")
+        if len(rep[key]) > 10:
+            print(f"  - and {len(rep[key]) - 10} more")
     print("Review these with the owner, then build the spreadsheet with build_workbook.py.")
 
 

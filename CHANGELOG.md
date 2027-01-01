@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Less to read on each run** (#225): the assistant reads only the reference section a step points to, not the whole file, and never opens the scripts. `analyze_export.py` prints counts instead of long lists (on the sympmarc.com fixture, 3,900 characters down to 2,600; far more on big sites), and `convert_workbook.py` prints at most 10 lines per list. Worth it: an audit uses less of your assistant's allowance.
 - **Fewer scripts** (#203): `merge_ticks.py` and `sites_summary.py` are now commands of `find_audits.py`: `find_audits.py ticks check|apply` and `find_audits.py summary`. The skill is SKILL.md plus 18 files, leaving room for two more.
 - **Branding** (#207): the Scorecard has the WP Audit Skill logo on a navy band beside the title (when Pillow is installed; otherwise it's built as before), and its grey text now meets 4.5:1 contrast. `progress_report.py --banner banner.png` writes the banner for the top of the report. Square logos and a style guide are in `docs/brand/`.
 - **Size budgets** (#225): a test keeps SKILL.md under 18,500 characters, the references under 85,000, and the skill within Cowork's 20 files and 5 MB a file.
