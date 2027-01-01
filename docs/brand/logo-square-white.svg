@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-label="WP Audit Skill"><rect width="1000" height="1000" fill="#FFFFFF"/><g transform="translate(190.0,293.3333333333333) scale(2.066666666666667)"><rect x="4" y="4" width="92" height="92" rx="16" fill="#1F2A44"/>
+<rect x="104" y="4" width="92" height="92" rx="16" fill="#B5481F"/>
+<rect x="4" y="104" width="92" height="92" rx="16" fill="#5B3A99"/>
+<rect x="104" y="104" width="92" height="92" rx="16" fill="#2F5FA8"/>
+<rect x="204" y="54" width="92" height="92" rx="16" fill="#1E7A4C"/>
+<g transform="translate(4,4)"><path d="M70 20 L42 54" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/><path d="M32 50 L50 60 L40 80 L18 68 Z" fill="#FFFFFF"/></g>
+<g transform="translate(104,4)"><path d="M46 16 L70 25 L70 44 C70 60 59 70 46 76 C33 70 22 60 22 44 L22 25 Z" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/></g>
+<g transform="translate(4,104)"><path d="M24 72 L52 44" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"/><circle cx="58" cy="38" r="15" fill="#FFFFFF"/><path d="M58 38 L70 26 L78 34 L66 46 Z" fill="#5B3A99"/></g>
+<g transform="translate(104,104)"><circle cx="46" cy="20" r="8" fill="#FFFFFF"/><path d="M20 36 L72 36 M46 36 L46 56 M46 56 L34 78 M46 56 L58 78" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(204,54)"><path d="M22 48 L38 64 L70 26" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></g>
+</g></svg>
