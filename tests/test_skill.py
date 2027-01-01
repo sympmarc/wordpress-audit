@@ -1886,3 +1886,17 @@ def test_set_aside_by_name_when_folders_are_lost(findings, tmp_path):
     assert json.loads(changes.read_text())["changes"][0]["set_aside"]
     out = run("find_audits.py", tmp_path, "--set-aside", old.name).stdout
     assert "Skipped 1 file(s) in an 'Earlier audits' folder" in out and old.name not in out.split("Skipped")[0]
+
+
+def test_progress_report_warns_until_older_copies_are_checked(findings, tmp_path):
+    """#204: a report from the newest file warns about an older ticked copy beside it until the merge is applied."""
+    old, new = _two_audits(findings, tmp_path)
+    _tick(old, "Store and media", "FREE100")
+    rep = tmp_path / "p.json"
+    out = run("progress_report.py", new, "--out", rep).stdout
+    assert json.loads(rep.read_text())["older_copies_not_checked"] == [old.name] and "WARNING: older copies" in out
+    changes = tmp_path / "changes.json"
+    run("merge_ticks.py", "check", new, tmp_path, "--out", changes)
+    run("merge_ticks.py", "apply", new, changes, new)
+    out = run("progress_report.py", new, "--out", rep).stdout
+    assert json.loads(rep.read_text())["older_copies_not_checked"] == [] and "WARNING: older copies" not in out

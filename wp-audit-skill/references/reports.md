@@ -2,7 +2,7 @@
 
 # Progress report
 
-A short report for people who aren't technical: what has improved, what's next, and what's needed from them. It can be made at any time from the latest spreadsheet, and doesn't change it.
+A short report for people who aren't technical: what has improved, what's next, and what's needed from them. It can be made at any time from the latest spreadsheet, and changes it only to merge ticks the owner approves.
 
 **Ask first** (skip what's known; defaults in brackets):
 1. Who will read it? A board or trustees / a director or manager / staff or volunteers / funders or members. [a board]
@@ -11,7 +11,9 @@ A short report for people who aren't technical: what has improved, what's next, 
 4. Should it say what's needed from the readers (a decision, budget, volunteer time)? [yes, if anything is]
 5. Credit the people who did the work? Use the Owner column only with permission.
 
-**Always run `progress_report.py` on the latest spreadsheet** (with this month's ticks, picked with `find_audits.py` as "Which spreadsheet to start from" in `references/spreadsheets.md` says), **and deliver the report as a file.** Its numbers come only from the script, never from search results or a chat summary.
+**First, the ticks in older copies** (staff often tick the copy they were sent): pick the latest with `find_audits.py`, then run `merge_ticks.py check` on every copy of the site ("Ticks in older copies" in `references/spreadsheets.md`). If it finds changes, show them and ask; merge the approved ones with `merge_ticks.py apply`, deliver that file too, and build the report from it. Say in the report, in one line, which copies ticks came from, and suggest telling everyone which file is current. `progress_report.py` warns (`older_copies_not_checked`) when copies beside the file haven't been checked since they were saved.
+
+**Always run `progress_report.py` on that spreadsheet, and deliver the report as a file.** Its numbers come only from the script, never from search results or a chat summary.
 
 ```
 python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD] [--chart trend.png]

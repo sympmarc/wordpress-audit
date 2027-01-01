@@ -174,6 +174,27 @@ def visuals(out, history, current):
     }
 
 
+def unchecked_copies(path, wb):
+    """Other audits of the same site beside this file that merge_ticks.py hasn't checked since they were
+    last saved (#204): staff may have ticked fixes in a copy they were sent."""
+    from find_audits import describe, expand, site_key
+    from merge_ticks import read_record, saved_time
+    me = describe(path)
+    record = read_record(wb)
+    files, _ = expand([os.path.dirname(os.path.abspath(path))])
+    out = []
+    for p in files:
+        if os.path.abspath(p) == os.path.abspath(path):
+            continue
+        info = describe(p)
+        if not info["date"] or site_key(info) != site_key(me):
+            continue
+        name, saved = os.path.basename(p), saved_time(p)
+        if not record.get(name) or (saved and saved > record[name]):
+            out.append(name)
+    return out
+
+
 def tab_rows_owner(wb):
     """Open rows with an owner: (owner, tab, item)."""
     return [(str(r.get("Owner")).strip(), t, r.get("Item")) for t in TABS if t in wb.sheetnames for r in rows(wb[t])
@@ -358,6 +379,7 @@ def main():
                        "lowest": scores[0] if scores else None,
                        "below_90": [p for p in lighthouse if p["score"] < 90]},
     }
+    out["older_copies_not_checked"] = unchecked_copies(a.workbook, wb)
     out["who_does_what"] = who_does_what(wb, steps, fixed, tab_rows_owner(wb), a.since)
     out["accessibility"] = accessibility_section(wb)
     out["visuals"] = visuals(out, history, current)
@@ -394,6 +416,10 @@ def main():
               "Suggest recording fixes first, or skipping this report.")
     if len(comparable) < 2:
         print("Fewer than two checks with the current scoring: lead with work done and fixes, not a score trend.")
+    if out["older_copies_not_checked"]:
+        print("WARNING: older copies of this audit haven't been checked for ticks: "
+              + ", ".join(out["older_copies_not_checked"]) + ". Run merge_ticks.py check first, merge what the "
+              "owner approves, then run this report on the merged file.")
 
 
 if __name__ == "__main__":
