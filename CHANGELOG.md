@@ -8,6 +8,11 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Re-checks** (#194, #195, #209, #210, #222): reviewed priorities carry over; rows checked and found fine stay closed; rows found by hand stay open and are listed to confirm; rows a changed check no longer finds aren't counted as fixed; and the History row for the last check shows the score it ended at, not the one it was built at. Worth it: the next re-check keeps your earlier review work.
+- **Plugin pages** (#197): the events calendar's own pages (/events/month/, ?ical=1) and a store's cart and checkout pages are no longer reported as broken links.
+- **Links to drafts** (#198): start at Medium with "test it live first", and say when a published page with the same ending may be where it redirects.
+- **Blocks from removed plugins** (#211): WordPress's own old embed blocks (core-embed/) aren't reported, common plugins are named (jetpack/ is Jetpack), and without the full installed-plugin list (`"all_installed": true` in plugins.json) a missing match is only a Low lead.
+- **Scorecard** (#221): the "New since last check" line stays on one line, so the table and charts keep their places, and reads "New since last check: 72 (3 Plugins, 60 Accessibility, 9 Broken links)".
 - **First step** (#177, #212): a site that doesn't run WordPress stops with one line, naming the platform when it's plain (Drupal, Wix, Squarespace and others). And a WordPress site now has to be the organization's own: a lapsed domain now showing a parked, for-sale or spam site stops the audit with one High finding about the domain.
 - **Spam pages** (#173): published pages whose title or text reads like pharmacy, gambling, loan or essay spam are reported as High on Security and server. Place names such as "Casino" alone don't count.
 - **Test-page check** (#174): "old" now counts only as a version marker ("(old)", "-old", "old version"), so titles like "Old Town Hall" are no longer flagged. "Mockup", "staging" and "... Beta" are.

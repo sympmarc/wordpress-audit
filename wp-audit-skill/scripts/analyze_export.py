@@ -179,6 +179,19 @@ CODE_SHORTCODE = re.compile(r"(?is)\[(sourcecode|code|source|sh|php|js|javascrip
 SHORTCODE_RE = re.compile(r"(?<!\[)\[([a-zA-Z][\w\-]{2,})(?:\s[^\]\[]*)?/?\](?!\()")
 
 
+
+PLUGIN_ROUTES = {  # content type in the export: the plugin's own addresses, which aren't items (#197)
+    "tribe_events": r"^/(events|event|venue|organizer|series)(/|$)|[?&](ical|outlook-ical)=1|[?&]tribe[-_]",
+    "product": r"^/(shop|cart|checkout|my-account|product-category|product-tag)(/|$)|[?&]add-to-cart=",
+    "forum": r"^/(forums?|topics?|replies)(/|$)",
+    "topic": r"^/(forums?|topics?|replies)(/|$)",
+}
+
+
+def plugin_routes(types):
+    pats = [p for t, p in PLUGIN_ROUTES.items() if types.get(t)]
+    return re.compile("|".join(f"(?:{p})" for p in pats), re.I) if pats else None
+
 class CleanXML:
     """File wrapper that drops control characters XML forbids."""
     BAD = bytes(list(range(0, 9)) + [11, 12] + list(range(14, 32)))
@@ -829,12 +842,23 @@ class Audit:
         return counts
 
     def broken(self, types):
+        routes = plugin_routes(types)
         for url, s in sorted(self.suspects.items()):
+            if routes and routes.search(urlsplit(url).path + ("?" + urlsplit(url).query if urlsplit(url).query else "")):
+                continue  # a plugin's own page, such as the events calendar's month view (#197)
             hidden, archive = "not public" in s["why"], s["why"] == POSSIBLE_ARCHIVE
-            self.add("Broken links", "High" if hidden else "Low" if archive else "Medium", short(url), url,
+            if hidden:  # a draft with a newer published page usually redirects (#198)
+                tail = self.path(url).rstrip("/").rsplit("/", 1)[-1]
+                twin = next((it for it in self.content.values() if it["link"].rstrip("/").endswith("/" + tail)
+                             and it["link"].rstrip("/") != url.rstrip("/")), None) if tail else None
+                s = {**s, "why": s["why"] + (f". A published page ends the same way ({self.path(twin['link'])}), "
+                                              "so it may redirect there" if twin else "")}
+            self.add("Broken links", "Medium" if hidden else "Low" if archive else "Medium", short(url), url,
                      s["why"] + ".",
-                     "Test it on the live site first: old addresses often redirect. If it fails, "
-                     "update or remove the link.",
+                     ("Test it on the live site first: drafts with a newer published page often redirect. If it "
+                      "fails, it's High: update or remove the link." if hidden else
+                      "Test it on the live site first: old addresses often redirect. If it fails, "
+                      "update or remove the link."),
                      f"NOT YET TESTED LIVE. Linked from {len(set(s['from']))}: {examples(s['from'])}"
                      + (f". Pages: {' '.join(sorted(set(s.get('pages', [])))[:5])}" if s.get("pages") else ""),
                      "Links to items that are not public" if hidden else

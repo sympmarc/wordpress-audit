@@ -1747,7 +1747,7 @@ def test_new_since_last_check(findings, tmp_path):
     assert json.loads(merged.read_text())["older_files_checked"][0][0] == book1.name
     book2 = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
     out = run("build_workbook.py", merged, book2).stdout
-    assert "New since last check: 1 (1 high): 1 User accounts" in out
+    assert "New since last check: 1, 1 high (1 User accounts)" in out
     cells = [str(c.value) for row in load_workbook(book2)["Scorecard"].iter_rows() for c in row if c.value]
     assert any(c.startswith("New since last check: 1") for c in cells)
     report = tmp_path / "p.json"

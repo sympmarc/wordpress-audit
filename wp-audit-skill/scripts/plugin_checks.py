@@ -12,6 +12,7 @@ plugins.json:
 {
  "site": {"wp_version": "6.9", "latest_wp": "6.9", "php_version": "7.4",
           "php_target": "8.3", "php_upgrade": "planned" | "scheduled" | ""},
+ "all_installed": true,   # the list holds every installed plugin, not just the ones looked up
  "plugins": [
   {"name": "Gravity Forms", "slug": "gravityforms", "type": "plugin" | "theme",
    "active": true, "version": "1.9.1.2",
@@ -59,6 +60,16 @@ NAMESPACES = {"yoast": "wordpress-seo", "yoast-seo": "wordpress-seo", "uagb": "u
 STEPS = ("Try it on a staging copy; export the old plugin's data; list where its shortcodes and blocks are used; "
          "rebuild and test what it did; redirect changed addresses; then back up, deactivate and delete the old one.")
 
+
+# Block namespaces that belong to WordPress itself, current and historical (#211).
+CORE_BLOCK_NAMESPACES = {"core", "core-embed", "wp"}
+# The usual plugin for common block namespaces, to name it when it isn't in the list.
+KNOWN_BLOCK_PLUGINS = {"jetpack": "Jetpack", "kadence": "Kadence Blocks", "woocommerce": "WooCommerce",
+                       "yoast": "Yoast SEO", "yoast-seo": "Yoast SEO", "gravityforms": "Gravity Forms",
+                       "coblocks": "CoBlocks", "generateblocks": "GenerateBlocks", "stackable": "Stackable",
+                       "uagb": "Spectra", "otter-blocks": "Otter Blocks", "themeisle-blocks": "Otter Blocks",
+                       "ninja-forms": "Ninja Forms", "wpforms": "WPForms", "tribe": "The Events Calendar",
+                       "atomic-blocks": "Atomic Blocks", "getwid": "Getwid", "ugb": "Stackable"}
 
 def days_since(day, today):
     try:
@@ -266,11 +277,18 @@ def main():
     # Blocks whose plugin isn't active (#111).
     if plugins and facts.get("blocks_to_compare_with_active_plugins") is not None:
         for b in facts["blocks_to_compare_with_active_plugins"]:
+            if b["namespace"] in CORE_BLOCK_NAMESPACES:  # WordPress itself still reads these (#211)
+                continue
             p = owner_of(b["namespace"], plugins)
             if p and p.get("active"):
                 continue
-            state = f"{p['name']} is inactive" if p else "no installed plugin matches it (it may come from the theme)"
-            add("Broken links", [row("Medium", f"{b['namespace']}/ blocks", "",
+            known = KNOWN_BLOCK_PLUGINS.get(b["namespace"])
+            state = (f"{p['name']} is inactive" if p else
+                     f"{known} isn't in the plugin list given" if known else
+                     "no installed plugin matches it (it may come from the theme)")
+            # Without the full installed list, a missing match is only a lead to confirm (#211).
+            sure = bool(p) or bool(info.get("all_installed"))
+            add("Broken links", [row("Medium" if sure else "Low", f"{b['namespace']}/ blocks", "",
                                      f"{b['pages']} published page(s) use {b['namespace']}/ blocks "
                                      f"({', '.join(b['blocks'][:4])}), but {state}. Visitors may see nothing there, "
                                      "and the editor shows an invalid-block warning.",

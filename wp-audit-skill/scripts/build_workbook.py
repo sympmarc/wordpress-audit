@@ -883,8 +883,8 @@ def new_since_last(data, when):
     first = ["User accounts", "Plugins", "Security and server"]
     order = sorted(by_tab, key=lambda t: (t not in first, first.index(t) if t in first else 0, -by_tab[t]))
     high = sum(1 for _, r in found if r.get("priority") == "High")
-    return len(found), (f"New since last check: {len(found)}" + (f" ({high} high)" if high else "") + ": "
-                        + ", ".join(f"{by_tab[t]} {t}" for t in order))
+    return len(found), (f"New since last check: {len(found)}" + (f", {high} high" if high else "") + " ("
+                        + ", ".join(f"{by_tab[t]} {t}" for t in order) + ")")
 
 
 def build(data, out, blank):
@@ -959,7 +959,9 @@ def build(data, out, blank):
     if not blank:
         n_new, new_text = new_since_last(data, when)
         if new_text:  # beside "Resolved since last check" (#139)
-            put(wb["Scorecard"], HEAD_ROW + 8, 3, new_text, color="8A5A00" if n_new else "555555")
+            c = put(wb["Scorecard"], HEAD_ROW + 8, 3, new_text, color="8A5A00" if n_new else "5A6570")
+            c.alignment = Alignment(wrap_text=False, vertical="top")  # one line, so the row keeps its height (#221)
+            wb["Scorecard"].merge_cells(start_row=HEAD_ROW + 8, start_column=3, end_row=HEAD_ROW + 8, end_column=9)
             print(new_text)
     if data.get("older_files_checked"):
         older_record_sheet(wb, data["older_files_checked"])

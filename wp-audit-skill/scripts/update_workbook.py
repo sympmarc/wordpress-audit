@@ -38,10 +38,37 @@ from openpyxl import load_workbook  # noqa: E402
 
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 from privacy import KEEP_TABS, redact  # noqa: E402
-from scoring import TABS, summarize  # noqa: E402
+from scoring import TABS, VERSION, summarize  # noqa: E402
 
 DONE = "\u2611"
 HEADER = 4
+EXPORT_TABS = {"Accessibility", "Broken links", "Unlinked pages", "Unused media", "Drafts and private"}
+PRIORITY_RANK = {"High": 3, "Medium": 2, "Low": 1, "Info": 0}
+# A row checked and found to be a false result: "Tested ... works", "checked, not a problem" (#210).
+NOT_A_PROBLEM = re.compile(r"^(tested|checked)\b[^.]*\b(works|fine|ok|not a problem|false result|loads)\b|\bnot a problem\b", re.I)
+# Kinds whose rule changed in a version: rows the new rule no longer finds weren't fixed on the site (#194).
+RULE_CHANGES = {
+    "1.9.1": {"Pages with no links to them", "Linked only from unlinked pages"},
+    "1.10.0": {"Published test, draft or template pages", "Links to addresses not found on the site"},
+}
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v or ""))[:3]) or (0,)
+
+
+def script_kinds():
+    """Kinds the scripts can produce: anything else on a rechecked tab was found by hand (#195)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    found = set()
+    for name in ("analyze_export.py", "plugin_checks.py"):
+        try:
+            text = open(os.path.join(here, name), encoding="utf-8").read()
+        except OSError:
+            continue
+        found.update(re.findall(r'"([A-Z][^"\n]{3,80})"\)', text))
+        found.update(re.findall(r'kind="([^"]+)"', text))
+    return found
 
 
 def read_history(wb):
@@ -187,7 +214,38 @@ def main():
                 old_rows[ws.title].append(rec)
 
     count = {"still open": 0, "new": 0, "reopened": 0, "resolved": 0, "kept, not rechecked": 0,
-             "combined into one row": 0, "matched after rewording": 0}
+             "combined into one row": 0, "matched after rewording": 0, "priorities kept": 0,
+             "priorities raised": 0, "new, priority set from reviewed rows": 0,
+             "kept closed (checked, not a problem)": 0, "kept, found by hand": 0,
+             "no longer found after a rule change": 0}
+    closed_ok = []
+    # The most common reviewed priority for each kind on each tab, for new rows of that kind (#209).
+    reviewed = {}
+    for p in old.values():
+        reviewed.setdefault((p["tab"], p["kind"]), []).append(p["priority"])
+    reviewed = {k: max(set(v), key=v.count) for k, v in reviewed.items()}
+    hist = read_history(wb)
+    made_with = next((h.get("version") for h in reversed(hist) if h.get("version")), "")
+    changed_kinds = {k for v, kinds in RULE_CHANGES.items()
+                     if version_tuple(made_with) < version_tuple(v) <= version_tuple(VERSION) for k in kinds}
+    by_script = script_kinds()
+    lits = " || ".join(x.lower() for x in by_script)
+    new_kinds = {(t, r.get("kind")) for t, rs in tabs.items() for r in rs}
+    script_marks = ("found in the export", "not yet tested live", "linked from", "tested live", "for example:",
+                    "public lists", "axe-core", "lighthouse")
+
+    def by_hand(p, tab):
+        """A row the script couldn't have made: its kind isn't one the scripts use, nothing like it was
+        found this time, and its evidence has none of the scripts' wording (#195)."""
+        kind = p.get("kind") or ""
+        if tab not in EXPORT_TABS:  # other tabs come from a connection or the owner, checked again each time
+            return False
+        if kind in by_script or (tab, kind) in new_kinds:
+            return False
+        if " ".join(kind.lower().split()[-3:]) in lits:
+            return False
+        ev = (p.get("evidence") or "").lower()
+        return not any(m in ev for m in script_marks)
     matched, combined = set(), {}
     # Fallbacks for rows whose wording changed between checks or skill versions: same tab and page
     # (with the same problem, or the only row for that page on either side). Pages that many rows
@@ -243,12 +301,32 @@ def main():
             if not prev:
                 r["first_found"] = today
                 r["new_this_check"] = True  # shown as "New since last check" on the Scorecard (#139)
+                usual = reviewed.get((tab, r.get("kind")))
+                if usual and usual != r.get("priority"):
+                    r["priority"] = usual  # start where this kind's rows were reviewed to (#209)
+                    r["evidence"] = ("New: priority set like the other rows of this kind; review it. "
+                                     + (r.get("evidence") or ""))
+                    count["new, priority set from reviewed rows"] += 1
                 count["new"] += 1
                 continue
             matched.add(k)
             r["first_found"] = prev["first_found"] or today
             r["owner"] = r.get("owner") or prev["owner"]
             r.setdefault("kind", prev.get("kind"))
+            if prev["done"] and NOT_A_PROBLEM.search(prev.get("evidence") or ""):
+                closed_ok.append((tab, id(r), prev))  # checked and found fine: stays closed (#210)
+                continue
+            # Keep the reviewed priority, unless the new one is more serious (#209).
+            np, op = r.get("priority") or "Low", prev.get("priority") or "Low"
+            if PRIORITY_RANK.get(np, 1) > PRIORITY_RANK.get(op, 1) and np == "High":
+                count["priorities raised"] += 1
+            else:
+                if np != op:
+                    count["priorities kept"] += 1
+                r["priority"] = op
+            ev = r.get("evidence") or ""
+            if (prev.get("evidence") or "").startswith(ev) and len(prev.get("evidence") or "") > len(ev):
+                r["evidence"] = prev["evidence"]  # the reviewer's longer evidence
             if prev["done"]:
                 r["evidence"] = (f"Marked done{' on ' + prev['date_fixed'] if prev['date_fixed'] else ''}, "
                                  f"but still found on {today}. " + r.get("evidence", ""))
@@ -256,7 +334,16 @@ def main():
             else:
                 count["still open"] += 1
 
+    for tab, rid, prev in closed_ok:
+        tabs[tab] = [r for r in tabs[tab] if id(r) != rid]
+        count["kept closed (checked, not a problem)"] += 1
+        if mode == "archive" and not any(a.get("item") == prev["item"] and a.get("link") == prev["link"]
+                                         and a.get("how", "").startswith("Checked") for a in archive):
+            archive.append({**prev, "archived": today, "how": "Checked, not a problem"})
+        elif mode == "keep":
+            tabs[tab].append(prev)
     passed = re.compile(r"(passed|checks? (that )?passed|no problems?)\b", re.I)
+    hand_kept = []
     for k, prev in old.items():
         if k in matched:
             continue
@@ -267,6 +354,17 @@ def main():
         if tab not in rechecked and not prev["done"]:
             tabs.setdefault(tab, []).append(prev)
             count["kept, not rechecked"] += 1
+            continue
+        if not prev["done"] and prev.get("kind") and by_hand(prev, tab):
+            tabs.setdefault(tab, []).append(prev)  # found by hand: the script can't find it again (#195)
+            hand_kept.append(prev)
+            count["kept, found by hand"] += 1
+            continue
+        if not prev["done"] and prev.get("kind") in changed_kinds:
+            count["no longer found after a rule change"] += 1  # not a fix on the site (#194)
+            if mode != "purge":
+                archive.append({**prev, "archived": today,
+                                "how": f"No longer found (the check changed since {made_with or 'an earlier version'})"})
             continue
         count["resolved"] += 1
         how = "Ticked done" if prev["done"] else "No longer found"
@@ -373,11 +471,17 @@ def main():
     new["older_files_checked"] = list(record.values())
     new["rechecked"] = True
     history = read_history(wb)
-    if prev and not any(h.get("date") == prev.get("_overall_date") and "grade" in h for h in history):
-        # Record the last check under the current rules, so progress has a fair starting point.
+    if prev and prev.get("_overall_date"):
+        # Record the last check as it ended, with the fixes ticked since it was built, under the current
+        # rules, so the chart and "Last check" agree (#222).
+        was = next((h for h in history if h.get("date") == prev.get("_overall_date")), {})
         history = [h for h in history if h.get("date") != prev.get("_overall_date")]
-        history.append({"date": prev.get("_overall_date"), "overall": last["score"], "grade": last["grade"],
-                        "urgent": last["urgent"], "work_done": last["work_done"], **last["grades"]})
+        changed = was.get("overall") not in (None, last["score"]) or was.get("work_done") not in (None, last["work_done"])
+        history.append({**was, "date": prev.get("_overall_date"), "overall": last["score"], "grade": last["grade"],
+                        "urgent": last["urgent"], "work_done": last["work_done"], **last["grades"],
+                        **({"note": ((was.get("note") + "; ") if was.get("note") else "") + "updated from ticks"}
+                           if changed else {})})
+        history.sort(key=lambda h: str(h.get("date")))
     new["history"] = history
     # Lighthouse page scores: keep earlier pages, and let this check's results replace them page by page.
     pages = {}
@@ -400,6 +504,11 @@ def main():
           + (f" (none in findings.json: kept all {kept['summary']} from the spreadsheet)" if kept["summary"] else ""))
     print(f"kept from the spreadsheet: {kept['coverage']} What was checked rows not rechecked, "
           f"{kept['area_status']} area statuses for tabs not rechecked")
+    if hand_kept:
+        print("Rows found by hand, kept open because the script can't find them again. Confirm each: still true, "
+              "fixed, or gone:")
+        for p in hand_kept[:40]:
+            print(f"  {p['tab']}: {p['item']} ({p['kind']})")
     if count["reopened"]:
         print("Some rows were ticked done but are still found. Mention them to the owner.")
 

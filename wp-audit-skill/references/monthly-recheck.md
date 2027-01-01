@@ -31,6 +31,13 @@ python3 -I <skill folder>/scripts/build_workbook.py merged.json "<Site> site cle
 
 "No longer found" is not proof of a fix. A page can drop out of the results because the check changed or the export was incomplete. If the export or access is narrower than last month, say so and keep those rows instead of resolving them (leave the tab out of `findings.json`).
 
+What the merge keeps for you (read its counts before building):
+- **Priorities:** a row found again keeps the priority it was reviewed to, unless the new one is High ("priorities kept", "priorities raised"). New rows of a kind already in the spreadsheet start at that kind's usual reviewed priority and say so in Evidence. The priority review then only needs to cover new kinds and rows that changed.
+- **Checked and found fine:** a row ticked Done with evidence starting "Tested ... works" (or saying "not a problem") stays closed when the script finds it again, and goes to the Archive as "Checked, not a problem". Use that wording when a lead turns out to be a false result, rather than deleting the row.
+- **Found by hand:** open rows on Accessibility, Broken links, Unlinked pages, Unused media or Drafts that the script couldn't have made are kept open and listed. Confirm each with the owner: still true, fixed, or gone.
+- **Rule changes:** when the spreadsheet came from an earlier version and a check changed since, rows that check no longer finds go to the Archive as "No longer found (the check changed since ...)", not counted as resolved.
+- **History:** the last check's row is updated to the score it ended at, with the fixes ticked since it was built.
+
 ## When to re-check
 
 Monthly suits most sites: plugins go out of date, links break, and new pages go up unlinked. Suggest a re-check sooner after a big change: a PHP or WordPress upgrade, a redesign, a move to a new host, or several plugins added or removed; a security scare or edits nobody recognizes; or before a launch, fundraising drive or event that brings more visitors. On a busy store, failed orders and coupons can be checked weekly while the rest stays monthly.
