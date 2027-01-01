@@ -36,7 +36,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workbook import DONE, HEADER, OLDER_RECORD as RECORD, OPEN, glance_charts, read_older_record  # noqa: E402
 from find_audits import describe, expand, site_key  # noqa: E402
-from scoring import TABS  # noqa: E402
+from wp_audit_common import TABS  # noqa: E402
 from update_workbook import day, key, loose, older_layout, rows  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 

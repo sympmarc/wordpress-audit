@@ -24,7 +24,7 @@ The result is one spreadsheet that a site owner can work through.
 ## 1. Ask what the user wants
 
 **Look before you ask** (no analysis yet):
-- *Earlier audits* of this site, attached, mentioned or in storage you can search ("site cleanup audit" in file names; in Copilot Chat, OneDrive Documents > Copilot > Created): run `find_audits.py`, note the folder and newest date, and run `merge_ticks.py check` on all of them before working from one ("Ticks in older copies" in `references/spreadsheets.md`). Pass folders that didn't come with them with `--set-aside`; if you can't tell which, ask.
+- *Earlier audits* of this site, attached, mentioned or in storage you can search ("site cleanup audit" in file names; in Copilot Chat, OneDrive Documents > Copilot > Created; in Cowork, also Documents > Cowork > Tasks): run `find_audits.py`, note the folder and newest date, and run `merge_ticks.py check` on all of them before working from one ("Ticks in older copies" in `references/spreadsheets.md`). Pass folders that didn't come with them with `--set-aside`; if you can't tell which, ask.
 - *An export* in storage: never offer one you can't open; ask for the `.xml` (not a ZIP) to be attached.
 - *The platform,* unless a connection or export shows it: confirm it runs WordPress and is the organization's own site ("Is it WordPress?" in `references/checks.md`). If not, say so and stop: no spreadsheet, no grade.
 
@@ -53,7 +53,7 @@ Say what you found (earlier audits, the connection) first. Then ask with a multi
 
    **Name what can't be done:** from the access table in `references/setup.md`, list the areas that will be Not checked or Partly checked, and what the owner could supply (wp-admin, a screenshot from the host). "Some checks will be unverified" is not enough.
 4. **After the audit, what should happen?** Just the spreadsheet / help fixing things with approval for each / a list to hand to someone else.
-5. **Where should the spreadsheet go?** Name the folder of the earlier audits, or ask. Excel by default, or Google Sheets. In Copilot Chat, don't ask: say OneDrive, Documents > Copilot > Created, and that they can move it. Never call your working space theirs; anywhere you can't save to, say so now.
+5. **Where should the spreadsheet go?** Name the folder of the earlier audits, or ask. Excel by default, or Google Sheets. In Copilot Chat, don't ask: say OneDrive, Documents > Copilot > Created, and that they can move it. In Copilot Cowork, ask; with no answer, say the task's output folder. ("Where you're running" in `references/setup.md`.) Never call your working space theirs; anywhere you can't save to, say so now.
 
 **Defaults,** shown beside the questions: quick check, spreadsheet only, no store data, Excel. Recommend something else only as a labeled recommendation, with the reason.
 

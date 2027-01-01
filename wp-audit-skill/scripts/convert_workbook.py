@@ -33,7 +33,7 @@ from datetime import date, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze_export import SETTINGS_TYPE  # noqa: E402
 from build_workbook import DONE, HEADER, PRIORITIES  # noqa: E402
-from scoring import TABS  # noqa: E402
+from wp_audit_common import TABS  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
 NOT_CHECKED = ("Not yet checked", "Not checked")

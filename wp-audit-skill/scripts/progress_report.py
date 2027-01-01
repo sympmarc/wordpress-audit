@@ -24,10 +24,10 @@ from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_workbook import DONE, HEADER, NEEDED_ROLES, PRIORITIES, TABS, read_people  # noqa: E402
-from scoring import VERSION, limited, summarize  # noqa: E402
+from wp_audit_common import VERSION, limited, summarize  # noqa: E402
 from update_workbook import earlier_version, older_layout, rows_any, scorecard_status  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
-import wcag  # noqa: E402
+import wp_audit_common as wcag  # noqa: E402
 
 
 def accessibility_section(wb):

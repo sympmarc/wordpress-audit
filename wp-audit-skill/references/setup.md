@@ -43,9 +43,23 @@ If the connection can't read some of it (drafts, say), or the site is larger, as
 
 A plugin connection such as WPVibe covers what wp-admin covers, but not backups, scans or server metrics.
 
+# Where you're running
+
+Each assistant saves, reaches the network and delivers files differently. Say which applies before question 5.
+
+| | Saves to | Network | Notes |
+|---|---|---|---|
+| Claude, ChatGPT, GitHub Copilot | the folder the owner names, or a download | usually | Connectors and a browser may be available. |
+| Microsoft 365 Copilot Chat | OneDrive, Documents > Copilot > Created | scripts have none | Can't save over a file: every result is a new file. No WordPress connector, no browser scripts. |
+| Copilot Cowork | the folder the owner names (a OneDrive or SharePoint link or path), else Documents > Cowork > Tasks > <task name> > output | none | Ask question 5 and honor it. A changed file is saved as a new "updated" file beside the original: that's the normal result, not a failure. |
+
+- **Earlier audits** may be in any of those places: look in all that apply, and pass each folder to `find_audits.py`.
+- **No network** (Copilot Chat's scripts, Cowork): the version check always says "could not check" (say so once; don't retry), and outside reviews, live links and the collector need a browser elsewhere: mark them Not checked unless the owner supplies the data.
+- **Installing in Cowork:** one copy only. Uploading again doesn't replace the skill but adds a copy (`wp-audit-skill-1`), so remove the old one first (Plugins > Cowork > Added > the skill). A skill made with Copilot Chat's Agent Builder shows in the same list.
+
 # Checking for a newer version
 
-The version is also `VERSION` in `scripts/scoring.py`; keep the two the same. `scripts/check_version.py` tries the GitHub releases API, then the repository's tags with git, and prints "up to date", "update available" or "could not check" (with the reason).
+The version is also `VERSION` in `scripts/wp_audit_common.py`; keep the two the same. `scripts/check_version.py` tries the GitHub releases API, then the repository's tags with git, and prints "up to date", "update available" or "could not check" (with the reason).
 
 - **Run it whenever asked for the version,** even where scripts may have no network (Copilot Chat). A newly saved version is used from the next new chat, so an open chat still shows the old one.
 - **If it can't check,** fetch https://api.github.com/repos/sympmarc/wp-audit-skill/releases/latest with a web tool and compare `tag_name`. A fetched page may be an old stored copy: trust it only if it shows a newer version; otherwise the check failed, never "up to date".

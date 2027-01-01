@@ -159,7 +159,7 @@ def test_recheck_rule_change_isnt_a_fix(findings, tmp_path, monkeypatch):
                  "problem": "Looks like a test page.", "fix": "Check it.", "evidence": "Found in the export",
                  "kind": "Published test, draft or template pages"}
     said, merged = _merge(findings, tmp_path, [("Unlinked pages", test_page)], [], version="1.9.0")
-    import scoring
+    import wp_audit_common as scoring
     if tuple(map(int, scoring.VERSION.split("."))) < (1, 10, 0):  # counts from the release that made the change
         return
     assert "no longer found after a rule change: 1" in said and "resolved: 0" in said

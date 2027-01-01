@@ -4,7 +4,7 @@ __pycache__/
 dist/
 # Real site data never belongs in this repository.
 *.xlsx
-!wordpress-site-cleanup-audit/assets/audit-template.xlsx
+!release-assets/audit-template.xlsx
 findings*.json
 merged*.json
 progress*.json
@@ -12,9 +12,7 @@ progress*.json
 .DS_Store
 
 # Added to the ZIPs by tools/package.sh
-wordpress-site-cleanup-audit/scripts/vendor/
-wordpress-site-cleanup-audit/scripts/openpyxl_bundle.py
-wordpress-site-cleanup-audit/references/third-party-licenses.md
+wp-audit-skill/scripts/openpyxl_bundle.py
 
 # Spreadsheets made by each release, kept so later releases are tested against them
 !tests/fixtures/releases/*.xlsx

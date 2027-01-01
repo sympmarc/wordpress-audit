@@ -33,12 +33,12 @@ from urllib.parse import unquote
 
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
+import wp_audit_common  # noqa: E402,F401  (also finds the openpyxl shipped with the skill)
 from openpyxl import load_workbook  # noqa: E402
 
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
-from privacy import KEEP_TABS, redact  # noqa: E402
-from scoring import TABS, VERSION, summarize  # noqa: E402
+from wp_audit_common import KEEP_TABS, redact  # noqa: E402
+from wp_audit_common import TABS, VERSION, summarize  # noqa: E402
 from build_workbook import people_gap_rows, read_people  # noqa: E402
 
 DONE = "\u2611"

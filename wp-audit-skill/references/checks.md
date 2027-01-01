@@ -158,13 +158,13 @@ How findings are tied to a standard, what the Accessibility criteria tab shows, 
 
 ## The standard
 
-- The default target is **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites (which can include publicly funded libraries). `scripts/wcag.py` lists its 50 criteria, plus the 6 WCAG 2.2 added at A and AA, reported as "beyond 2.1" and never counted against a 2.1 target.
+- The default target is **WCAG 2.1 Level AA**, the standard the US ADA Title II web rule names for state and local government sites (which can include publicly funded libraries). `scripts/wp_audit_common.py` lists its 50 criteria, plus the 6 WCAG 2.2 added at A and AA, reported as "beyond 2.1" and never counted against a 2.1 target.
 - Ask about a deadline or required standard (law, funder, policy). With a date, set `accessibility_deadline` (YYYY-MM-DD): the Scorecard shows the time left and the A and AA criteria still failing. A re-check keeps it.
 - Other standards (WCAG 2.2, EN 301 549) aren't built in: if named, say the criteria tab follows WCAG 2.1 AA and note the difference in `coverage`.
 
 ## Tying rows to criteria
 
-- `build_workbook.py` starts each Accessibility row's Evidence with the criteria it fails ("WCAG: 1.1.1 Non-text content (A)."), from its `kind` and `problem`, via `wcag.py`.
+- `build_workbook.py` starts each Accessibility row's Evidence with the criteria it fails ("WCAG: 1.1.1 Non-text content (A)."), from its `kind` and `problem`, via `wp_audit_common.py`.
 - For rows you write (live pages, hand checks, Lighthouse), use the rules' words in `kind` (contrast, unlabeled field, keyboard, focus outline, skip link, reflow, zoom, page language, autoplay, captions), or set `"wcag": ["1.4.3"]`. A row matching none gets no criteria: check the tab for criteria you expected to fail.
 - Priority by impact: what stops people (a linked image with no description, an unlabeled field, a keyboard trap, unreadable text) is High or Medium; what slows them is Medium or Low; documents to check and statements are Low or Info.
 

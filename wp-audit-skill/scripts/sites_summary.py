@@ -20,10 +20,10 @@ import sys
 from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
+import wp_audit_common  # noqa: E402,F401  (also finds the openpyxl shipped with the skill)
 from build_workbook import DONE, HEAD_ROW  # noqa: E402
 from find_audits import describe  # noqa: E402
-from scoring import TABS, limited, summarize  # noqa: E402
+from wp_audit_common import TABS, limited, summarize  # noqa: E402
 from update_workbook import day, rows, scorecard_status  # noqa: E402
 from openpyxl import Workbook, load_workbook  # noqa: E402
 from openpyxl.styles import Font, PatternFill  # noqa: E402

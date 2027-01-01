@@ -13,7 +13,7 @@ Usage:
   python3 -I build_workbook.py --blank audit-template.xlsx
 
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
-Scoring rules are in scoring.py; the Scorecard formulas follow the same rules.
+Scoring rules are in wp_audit_common.py; the Scorecard formulas follow the same rules.
 """
 import csv
 import json
@@ -23,11 +23,11 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
+from wp_audit_common import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
                      VERSION, archive_counts, archive_weight, clean_kind, limited, summarize)
-from privacy import KEEP_TABS, redact  # noqa: E402
-import wcag  # noqa: E402
-import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
+from wp_audit_common import KEEP_TABS, redact  # noqa: E402
+import wp_audit_common as wcag  # noqa: E402
+import wp_audit_common  # noqa: E402,F401  (also finds the openpyxl shipped with the skill)
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.chart import BarChart, LineChart, Reference

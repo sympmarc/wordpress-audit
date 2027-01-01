@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from scoring import VERSION  # noqa: E402
+from wp_audit_common import VERSION  # noqa: E402
 
 API = "https://api.github.com/repos/sympmarc/wp-audit-skill/releases/latest"
 REPO = "https://github.com/sympmarc/wp-audit-skill"

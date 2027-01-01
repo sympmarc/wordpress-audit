@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from test_skill import SCRIPTS, FIXTURES, _item, complete, findings, run  # noqa: E402,F401
 
 sys.path.insert(0, str(SCRIPTS))
-import wcag  # noqa: E402
+import wp_audit_common as wcag  # noqa: E402
 
 BLOCK = ('<!-- wp:paragraph {"style":{"color":{"text":"#999999","background":"#ffffff"}}} -->'
          '<p class="has-text-color">Grey on white</p><!-- /wp:paragraph -->')

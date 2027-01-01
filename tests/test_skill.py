@@ -17,7 +17,7 @@ SCRIPTS = SKILL / "scripts"
 FIXTURES = Path(__file__).parent / "fixtures"
 DONE = "\u2611"
 sys.path.insert(0, str(SCRIPTS))
-from scoring import TABS, VERSION, area_grade, summarize  # noqa: E402
+from wp_audit_common import TABS, VERSION, area_grade, summarize  # noqa: E402
 
 
 def run(script, *args, check=True):
@@ -672,48 +672,53 @@ def test_formulas_match_scoring(findings, tmp_path):
 # --- packaging -------------------------------------------------------------
 
 def test_package_layout(tmp_path):
+    """#203: one ZIP for every assistant, within Copilot Cowork's SKILL.md plus 20 files and 10 MB."""
     p = subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stderr
-    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-claude.zip") as z:
-        names = z.namelist()
-    assert "wp-audit-skill/SKILL.md" in names
-    assert "wp-audit-skill/LICENSE" in names
-    assert all(n.startswith("wp-audit-skill/") for n in names)
-    assert not any("__pycache__" in n or n.endswith(".json") for n in names)
+    z = zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill.zip")
+    flat = z.namelist()
+    # Microsoft 365 Copilot Chat wants SKILL.md at the top, with no enclosing folder; the others accept it.
+    assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/wp_audit_common.py" in flat
+    assert not any(n.startswith("wp-audit-skill/") or n.endswith("/") for n in flat)  # no folder entries
+    others = [n for n in flat if n != "SKILL.md"]
+    assert len(others) <= 20, f"SKILL.md plus {len(others)} files: Cowork allows 20"
+    assert sum(i.file_size for i in z.infolist()) <= 10 * 1024 * 1024
+    assert "scripts/openpyxl_bundle.py" in flat
+    assert "# Third-party licences" in z.read("references/setup.md").decode()
+    assert not any("__pycache__" in n or n.endswith((".json", ".xlsx")) for n in flat)
     text = (SKILL / "SKILL.md").read_text()
     assert text.startswith("---\nname: \"wp-audit-skill\"")
     assert "Marc D. Anderson" in text and "MIT License" in text
-    # Microsoft 365 Copilot Chat wants SKILL.md at the root of the ZIP, with no enclosing folder.
-    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-m365-copilot.zip") as z:
-        flat = z.namelist()
-    assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
-    assert not any(n.startswith("wp-audit-skill/") for n in flat)
-    assert "scripts/openpyxl_bundle.py" in flat and "references/third-party-licenses.md" in flat
+    # The old names stay for one release, as copies.
+    for old in ("wp-audit-skill-claude.zip", "wp-audit-skill-m365-copilot.zip"):
+        assert (ROOT / "dist" / old).read_bytes() == (ROOT / "dist" / "wp-audit-skill.zip").read_bytes()
     # ChatGPT ignores uploaded skills whose files only their owner can read.
-    for zpath in (ROOT / "dist" / "wp-audit-skill-claude.zip",
-                  ROOT / "dist" / "wp-audit-skill-m365-copilot.zip"):
-        for i in zipfile.ZipFile(zpath).infolist():
-            mode = (i.external_attr >> 16) & 0o777
-            assert not mode or mode & 0o044 == 0o044, (zpath.name, i.filename, oct(mode))
+    for i in z.infolist():
+        mode = (i.external_attr >> 16) & 0o777
+        assert not mode or mode & 0o044 == 0o044, (i.filename, oct(mode))
     allowed = (".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash")
-    assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/") and not n.endswith("/"))
+    assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/"))
     # Copilot refuses files nested more than three folders deep; stay well inside that.
-    assert max(n.rstrip("/").count("/") for n in flat) <= 2, max(flat, key=lambda n: n.count("/"))
+    assert max(n.count("/") for n in flat) <= 1
 
 
 def test_packaged_scripts_need_no_installed_packages(tmp_path, findings):
-    """Microsoft 365 Copilot Chat runs scripts without openpyxl: the bundled copy must be enough."""
-    if True:  # always rebuild, so the test checks the current packaging
-        subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
-    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-m365-copilot.zip") as z:
+    """The main flows run from the unpacked ZIP without openpyxl: the bundled copy must be enough."""
+    subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
+    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill.zip") as z:
         z.extractall(tmp_path / "skill")
+    scripts = tmp_path / "skill" / "scripts"
+    go = lambda *a: subprocess.run([sys.executable, "-I", "-S", str(scripts / a[0]), *map(str, a[1:])],
+                                   capture_output=True, text=True)  # -S: no site-packages
     f = tmp_path / "f.json"
-    f.write_text(json.dumps(complete(findings)))
-    out = tmp_path / "a.xlsx"
-    # -S: no site-packages, so an installed openpyxl can't be used
-    p = subprocess.run([sys.executable, "-I", "-S", str(tmp_path / "skill" / "scripts" / "build_workbook.py"), f, out],
-                       capture_output=True, text=True)
+    p = go("analyze_export.py", FIXTURES / "sample-export.xml", "--out", f)
     assert p.returncode == 0, p.stderr
+    f.write_text(json.dumps(complete(json.loads(f.read_text()))))
+    out = tmp_path / "a.xlsx"
+    p = go("build_workbook.py", f, out)
+    assert p.returncode == 0, p.stderr
+    assert go("build_workbook.py", "--verify", f, out).returncode == 0
+    assert go("find_audits.py", tmp_path).returncode == 0
     wb = load_workbook(out)
     assert str(wb["Scorecard"]["B4"].value).startswith("=")
     assert wb.calculation.fullCalcOnLoad
@@ -1046,13 +1051,13 @@ def test_instructions_mention_every_script_and_reference():
     """#81: a script or reference the instructions never mention is invisible to the assistant."""
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     text += "".join(p.read_text(encoding="utf-8") for p in (SKILL / "references").glob("*.md"))
-    helpers = {"vendor_path.py", "scoring.py", "privacy.py", "openpyxl_bundle.py"}  # used by the other scripts
+    helpers = {"wp_audit_common.py", "openpyxl_bundle.py"}  # used by the other scripts
     for p in (SKILL / "scripts").glob("*.py"):
         if p.name not in helpers:
             assert p.name in text, f"{p.name} isn't mentioned in SKILL.md or a reference"
     skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     for p in (SKILL / "references").glob("*.md"):
-        if p.name != "third-party-licenses.md":
+        if True:
             assert f"references/{p.name}" in text, f"references/{p.name} isn't pointed to"
     if len(skill) > 19500:
         import warnings
@@ -1063,7 +1068,7 @@ def test_instructions_mention_every_script_and_reference():
 
 def test_limited_scores(findings, tmp_path):
     """#86: a score from too little of the site says so, beside it and in the summaries."""
-    from scoring import limited
+    from wp_audit_common import limited
     full = {t: "Checked" for t in TABS}
     assert limited(full) == ""
     assert limited({**full, "Security and server": "Handled by host"}) == ""

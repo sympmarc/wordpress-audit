@@ -13,7 +13,7 @@ Usage:
 
 Standard library only. Makes no network requests. Comments, form entries and
 customer fields are never written out; those records are only counted. Email
-addresses in file names, titles and links are replaced (see privacy.py).
+addresses in file names, titles and links are replaced (see wp_audit_common.py).
 """
 import argparse
 import json
@@ -27,8 +27,8 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from privacy import has_email, redact  # noqa: E402
-from wcag import EXPORT_PARTLY, contrast  # noqa: E402
+from wp_audit_common import has_email, redact  # noqa: E402
+from wp_audit_common import EXPORT_PARTLY, contrast  # noqa: E402
 
 PRIVATE_TYPES = re.compile(
     r"^(shop_order.*|shop_subscription|feedback|flamingo_.*|.*_entry|.*_entries|"
@@ -1572,7 +1572,7 @@ def glance_facts(items, today, source):
 
 def collected_extras(c, glance):
     """What the collector adds to findings: live rows, hand checks, site size, storage and coverage."""
-    from wcag import live_rows
+    from wp_audit_common import live_rows
     when = (c.get("collected") or "")[:10]
     rows, checks = live_rows(c.get("pages"), when)
     lists = c.get("lists") or {}
@@ -1781,7 +1781,7 @@ def main():
             "form_responses": response_counts,
             "outside_links": audit.outside_links(),
             "unused_media_all": audit.unused_list,
-            # Criteria the export's content checks reach, in part (content only, not the theme): see wcag.py
+            # Criteria the export's content checks reach, in part (content only, not the theme): see wp_audit_common.py
             "wcag_partly_checked_from_export": EXPORT_PARTLY,
         },
         # Set to true once each kind's starting priority has been reviewed for this site (SKILL.md, section 5).

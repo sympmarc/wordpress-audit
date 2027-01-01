@@ -96,11 +96,11 @@ The merge and `record_fixes.py` stop on a file from an earlier version of the sk
 
 ## Without the build script
 
-Only when `build_workbook.py` can't run at all (no openpyxl, installed or bundled); a problem saving or sending isn't a reason. Build the same tabs and columns with your own tools, with every row in `findings.json`. Take the grades from `scripts/scoring.py`, write them as values, put "Grades as of YYYY-MM-DD; they won't change as items are ticked until the file is rebuilt with build_workbook.py" under the Scorecard title, and tell the owner.
+Only when `build_workbook.py` can't run at all (no openpyxl, installed or bundled); a problem saving or sending isn't a reason. Build the same tabs and columns with your own tools, with every row in `findings.json`. Take the grades from the scoring rules in `scripts/wp_audit_common.py`, write them as values, put "Grades as of YYYY-MM-DD; they won't change as items are ticked until the file is rebuilt with build_workbook.py" under the Scorecard title, and tell the owner.
 
 # How the Scorecard grades a site
 
-Rules in `scripts/scoring.py`, explained on the tab:
+Rules in `scripts/wp_audit_common.py`, explained on the tab:
 - **Area grades** come from the worst open problems, each kind counted once: F for two or more kinds of High, D for one, C for three or more kinds of Medium, B for one or two, A for only Low. Info never counts. Areas not checked show a dash.
 - **Overall score** averages the area grades (A 95, B 85, C 72, D 55, F 35), with Security and server counted double, Store and media 1.5 times, Drafts and private and Unused media half. While urgent security, money or privacy problems are open (High kinds in User accounts, Store and media, Security and server or Other checks), it's held at 69 (C) for one or two and 54 (D) for three or more. Grade: A 90+, B 78+, C 63+, D 45+, F below.
 - **Work done** is the share of all problems found, weighted by importance, that's fixed or archived. Archived rows count with their kind on their original tab, so archiving at a re-check doesn't change it. It moves with every fix: use it for progress and the grade for where the site stands.

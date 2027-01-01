@@ -70,7 +70,7 @@ Download the ZIP for your assistant from the [latest release](https://github.com
    - Free, Pro, Max and Ultra: go to **Settings > Capabilities** and turn on **Code execution and file creation** (called **Create and edit files** in the updated layout).
    - Team and Enterprise: in **Organization settings > Plugins & skills**, on the **Policy** tab, turn on **Cloud code execution and file creation** and **Skills**. Team has them on by default; on Enterprise, an owner turns them on.
 2. Click **Plugins** in the sidebar, or go to [claude.ai/plugins](https://claude.ai/plugins).
-3. Click **Add**, then **Upload plugin**, and choose `wp-audit-skill-claude.zip`.
+3. Click **Add**, then **Upload plugin**, and choose `wp-audit-skill.zip`.
 
 If your sidebar shows **Customize** instead of Plugins, go to **Customize > Skills**, click **+**, choose **+ Create skill**, then **Upload a skill**. Either way, check that the skill is switched on in your list of skills. Anthropic's [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) has the latest steps.
 
@@ -80,7 +80,7 @@ If your sidebar shows **Customize** instead of Plugins, go to **Customize > Skil
 Skills are available on ChatGPT Business, Enterprise, Healthcare and Edu, depending on your workspace settings.
 
 1. In the sidebar, select **Plugins** and open the **Skills** tab.
-2. Select **Add > Upload from your computer** and choose `wp-audit-skill-claude.zip` (ChatGPT uses the same file as Claude).
+2. Select **Add > Upload from your computer** and choose `wp-audit-skill.zip` (every assistant uses the same file).
 
 Skills added on the desktop app and on the web or phone don't sync, so add it on each one you use. From testing:
 - If ChatGPT can't open a file you attached, put the ZIP and your site's export in its working folder; it can read them there.
@@ -91,19 +91,21 @@ Skills added on the desktop app and on the web or phone don't sync, so add it on
 <details>
 <summary><strong>Microsoft 365 Copilot Chat</strong> (being tested)</summary>
 
-This is the Copilot in Microsoft 365, not GitHub Copilot, and it needs a Microsoft Copilot Premium license. Use `wp-audit-skill-m365-copilot.zip`, which is laid out the way Microsoft requires.
+This is the Copilot in Microsoft 365, not GitHub Copilot, and it needs a Microsoft Copilot Premium license. Use `wp-audit-skill.zip`, the same file as for the others.
 
 1. In Microsoft 365 Copilot, select **Plugins > Add > Upload** and choose the ZIP.
 2. Attach your site's export to the chat (the `.xml` file, not a ZIP). Copilot may find a copy in OneDrive but not be able to open it.
 
 Copilot saves the spreadsheet in OneDrive, in **Documents > Copilot > Created**; move it to your audit folder afterwards. It also keeps a copy of each export you attach, in **Microsoft Copilot Chat Files**. Exports can hold personal details, so delete those copies when you're done. Copilot Chat has no way to connect to a WordPress site, so it always works from an export. For a plain question, such as "Which audit should I work from?", Copilot Chat may answer from search without running the skill's checks. If it says its answer is provisional or not verified, reply "run the check": in testing, that was enough for it to run the skill's checks and answer from them. See Microsoft's [Build skills for Microsoft 365 Copilot Chat](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills).
 
+**Copilot Cowork** (being tested): upload the same `wp-audit-skill.zip` in Plugins > Cowork. Keep one copy: uploading again adds a copy (`wp-audit-skill-1`) rather than replacing it, so remove the old one first (Plugins > Cowork > Added). Cowork can save the spreadsheet to a OneDrive or SharePoint folder you name; otherwise it goes in Documents > Cowork > Tasks > *task name* > output. Its scripts have no internet access, so outside reviews and the update check don't work there.
+
 </details>
 
 <details>
 <summary><strong>GitHub Copilot and Claude Code</strong> (for developers)</summary>
 
-**GitHub Copilot** (being tested; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wp-audit-skill-claude.zip` into your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wp-audit-skill/SKILL.md`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wp-audit-skill`. To call it directly, start your prompt with `/wp-audit-skill`. Install Python 3 first; the ZIP includes openpyxl. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
+**GitHub Copilot** (being tested; VS Code agent mode, the Copilot CLI or the Copilot cloud agent): unzip `wp-audit-skill.zip` into a `wp-audit-skill` folder in your personal skills folder, `~/.copilot/skills/` (Copilot also reads `~/.claude/skills/` and `~/.agents/skills/`), so that the path is `~/.copilot/skills/wp-audit-skill/SKILL.md`: `unzip wp-audit-skill.zip -d ~/.copilot/skills/wp-audit-skill`. In VS Code, use Copilot Chat in agent mode; in the CLI, check it with `copilot skill list` and `/skills info wp-audit-skill`. To call it directly, start your prompt with `/wp-audit-skill`. Install Python 3 first; the ZIP includes openpyxl. To connect Copilot to the site, add a WordPress MCP server in VS Code; on Copilot Business or Enterprise, an admin may need to turn on MCP servers.
 
 **Claude Code:** unzip into `~/.claude/skills/` so that the path is `~/.claude/skills/wp-audit-skill/SKILL.md`, or into `.claude/skills/` inside a project.
 
@@ -117,7 +119,7 @@ Each time it starts, the skill checks for a newer release, when your assistant c
 
 Your spreadsheets keep working across updates. Each one records which version made it.
 
-**Updating from 1.8.0 or earlier:** version 1.9.0 renamed the skill from `wordpress-site-cleanup-audit` to `wp-audit-skill`, and the ZIPs are now `wp-audit-skill-claude.zip` and `wp-audit-skill-m365-copilot.zip`. Your assistant treats it as a new skill, so remove the old one first, or you'll have both side by side. Your audit spreadsheets keep their names and keep working.
+**Updating from 1.8.0 or earlier:** version 1.9.0 renamed the skill from `wordpress-site-cleanup-audit` to `wp-audit-skill`, and since 1.10.0 there's one ZIP, `wp-audit-skill.zip`, for every assistant. Your assistant treats it as a new skill, so remove the old one first, or you'll have both side by side. Your audit spreadsheets keep their names and keep working.
 
 ## Use
 
@@ -157,41 +159,43 @@ The skill is shared as-is, with no warranty or support, and is not made or endor
 ### What's in the skill
 
 ```
-wp-audit-skill/
+wp-audit-skill/              SKILL.md plus 20 files at most (Copilot Cowork's limit)
 ├── SKILL.md                 instructions the assistant follows
 ├── LICENSE
-├── assets/
-│   └── audit-template.xlsx  blank spreadsheet
-├── references/              detail loaded only when needed: checks, scorecard rules,
-│                            connections, audit spreadsheets (names, finding the latest,
-│                            converting, delivering), monthly re-check, progress report,
-│                            fixing, recording fixes
-└── scripts/                 Python 3, standard library plus openpyxl (bundled in the release ZIPs)
-    ├── analyze_export.py    reads a WordPress export (WXR) and finds problems
+├── references/              detail loaded only when needed:
+│   ├── checks.md            checks, accessibility, plugin replacements
+│   ├── spreadsheets.md      spreadsheets, Scorecard, re-checks, fixing, recording fixes, People
+│   ├── reports.md           progress report
+│   └── setup.md             connections, where you're running, versions (and, in the ZIP, licences)
+└── scripts/                 Python 3, standard library plus openpyxl (bundled in the release ZIP)
+    ├── analyze_export.py    reads a WordPress export (WXR) or collected public lists, and finds problems
+    ├── collect_public_lists.js  runs in a browser tab for outside reviews
     ├── connection_to_export.py  turns content read through a connection into an export file
     ├── build_workbook.py    builds the spreadsheet and Scorecard
     ├── update_workbook.py   merges a monthly re-check into last month's file
     ├── progress_report.py   gathers the facts for a progress report
     ├── convert_workbook.py  converts spreadsheets made by earlier versions
     ├── find_audits.py       compares audit spreadsheets to find the latest
-    ├── sites_summary.py     one summary across several audited sites
+    ├── merge_ticks.py       brings ticks from older copies into the newest
+    ├── plugin_checks.py     stale plugins and themes, leftovers, PHP readiness
     ├── record_fixes.py      ticks off fixes made elsewhere
-    ├── privacy.py           keeps email addresses out of the spreadsheet
+    ├── sites_summary.py     one summary across several audited sites
     ├── check_version.py     checks GitHub for a newer release
-    └── scoring.py           grading rules shared by the scripts
+    └── wp_audit_common.py   shared: scoring rules and VERSION, WCAG criteria, privacy, bundled openpyxl
 ```
+The blank spreadsheet is `release-assets/audit-template.xlsx` (attached to each release; `build_workbook.py --blank` makes it).
 
 ### Tests and releases
 
 ```
 pip install openpyxl pytest
 pytest tests
-tools/package.sh          # writes both ZIPs to dist/
+tools/package.sh          # writes wp-audit-skill.zip to dist/
 ```
 
-The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). `python3 tools/readme_images.py` remakes the README pictures from the same sample; run it after changing the spreadsheet's layout. If LibreOffice is installed, the tests also check that the spreadsheet's formulas give the same grades as `scoring.py`.
+The tests run the scripts against a small sample export in `tests/fixtures` (example.org, no real data). `python3 tools/readme_images.py` remakes the README pictures from the same sample; run it after changing the spreadsheet's layout. If LibreOffice is installed, the tests also check that the spreadsheet's formulas give the same grades as the scoring rules in `wp_audit_common.py`.
 
-To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and add a line to `docs/history.md`, and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds both ZIPs and attaches them to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
+To release, pick the version by the rules at the top of `CHANGELOG.md`, update the changelog and add a line to `docs/history.md`, and merge it, then publish a release on GitHub with a new tag such as `v1.0.1`. The release workflow runs the tests at that tag, builds the ZIP and attaches it to the release. If the release has no description, it fills one in from the changelog. Afterwards, add a spreadsheet made by the new release to `tests/fixtures/releases/` (built from the sample export, with the FREE100 coupon ticked), so later releases are tested against it.
 
 Contributions are welcome. Please keep findings read-only by default, keep personal data out of the spreadsheet, and add a test for any new check.
 

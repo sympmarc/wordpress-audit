@@ -41,8 +41,8 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           BODY: ${{ github.event.release.body }}
         run: |
-          gh release upload "$TAG" dist/wp-audit-skill-claude.zip \
-            dist/wp-audit-skill-m365-copilot.zip --clobber
+          gh release upload "$TAG" dist/wp-audit-skill.zip dist/wp-audit-skill-claude.zip \
+            dist/wp-audit-skill-m365-copilot.zip release-assets/audit-template.xlsx --clobber
           if [ -z "$BODY" ]; then
             notes=$(awk -v v="${TAG#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
             [ -n "$notes" ] && gh release edit "$TAG" --notes "$notes"

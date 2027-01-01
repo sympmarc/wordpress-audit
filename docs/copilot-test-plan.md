@@ -4,7 +4,7 @@ Copilot Chat runs the skill differently from Claude: no network, no package inst
 
 ## Set up (once per release)
 
-1. Build the ZIPs: `tools/package.sh`. Use `dist/wp-audit-skill-m365-copilot.zip` (or the same file from the release page).
+1. Build the ZIP: `tools/package.sh`. Use `dist/wp-audit-skill.zip` (or the same file from the release page).
 2. In Copilot Chat, remove the earlier version of the skill (up to 1.8.0 it was called `wordpress-site-cleanup-audit`), then add the new ZIP. If an old version won't delete, add the new one anyway: the newest is the one furthest to the left. Start a **new chat** afterwards; an open chat keeps using the old version.
 3. Make a test folder in OneDrive **outside** the real audit folders, for example `Documents/_Skill tests/<version>`. Never point a test at real audit folders.
 4. Put in it:
