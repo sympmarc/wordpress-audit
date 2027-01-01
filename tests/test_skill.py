@@ -966,7 +966,7 @@ def test_earlier_release_spreadsheets_keep_working(old, findings, tmp_path):
     dates = [r[0] for r in wb["History"].iter_rows(min_row=5, values_only=True) if r[0]]
     assert dates == ["2026-12-01", "2026-12-20"] and wb.properties.version == VERSION
     assert len(charts_in(new)) == 2
-    summary = json.loads(run("sites_summary.py", tmp_path, "--json").stdout)
+    summary = json.loads(run("find_audits.py", "summary", tmp_path, "--json").stdout)
     assert any(isinstance(s["score"], int) for s in summary)
 
 
@@ -1037,13 +1037,13 @@ def test_sites_summary(findings, tmp_path):
         (tmp_path / site / "Earlier audits").mkdir(parents=True)
         run("build_workbook.py", f, tmp_path / site / f"{site.split('.')[0]} site cleanup audit {day_}.xlsx")
         run("build_workbook.py", f, tmp_path / site / "Earlier audits" / f"{site.split('.')[0]} site cleanup audit 2027-01-01.xlsx")
-    res = json.loads(run("sites_summary.py", tmp_path / "one.example.org", tmp_path / "two.example.org", "--json").stdout)
+    res = json.loads(run("find_audits.py", "summary", tmp_path / "one.example.org", tmp_path / "two.example.org", "--json").stdout)
     assert [r["date"] for r in res] == ["2026-12-01", "2026-11-01"] and all(r["other_copies"] == 0 for r in res)
     built = load_workbook(tmp_path / "one.example.org" / "one site cleanup audit 2026-12-01.xlsx")
     from build_workbook import SCORE
     assert res[0]["grade"] and res[0]["due"].startswith("due") and "Dormant" in res[0]["note"]
     out = tmp_path / "summary.xlsx"
-    run("sites_summary.py", tmp_path / "one.example.org", tmp_path / "two.example.org", "--out", out)
+    run("find_audits.py", "summary", tmp_path / "one.example.org", tmp_path / "two.example.org", "--out", out)
     assert load_workbook(out)["Sites"]["A5"].value == res[0]["site"]
 
 
@@ -1086,7 +1086,7 @@ def test_limited_scores(findings, tmp_path):
     report = tmp_path / "p.json"
     run("progress_report.py", book, "--out", report)
     assert "security not checked" in json.loads(report.read_text())["limited"]
-    summary = json.loads(run("sites_summary.py", tmp_path, "--json").stdout)
+    summary = json.loads(run("find_audits.py", "summary", tmp_path, "--json").stdout)
     assert "security not checked" in summary[0]["limited"]
 
 
@@ -1213,7 +1213,7 @@ def test_grouped_unused_media(findings, tmp_path):
 
 def test_public_list_items_and_site_names(tmp_path):
     """#84 and #93."""
-    from sites_summary import display_name
+    from find_audits import display_name
     assert display_name("https://www.sympmarc.com/")[0] == "sympmarc.com"
     assert display_name("Brownell Library (brownell-libraryri.org)")[0] == "Brownell Library (brownell-libraryri.org)"
     assert display_name("mdapersonal.wordpress.com (Entropy Must Increase)")[0] == "Entropy Must Increase (mdapersonal.wordpress.com)"
@@ -1656,13 +1656,13 @@ def test_merge_ticks_from_an_older_shared_copy(findings, tmp_path):
     _tick(old, "Store and media", "FREE100", owner="Office manager")
     _tick(new, "Summary", "Confirm a recent backup")  # same number of ticks, on a different row
     changes = tmp_path / "changes.json"
-    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes).stdout
     report = json.loads(changes.read_text())
     assert [e["file"] for e in report["files"]] == [old.name] and "1 change" in out
     c = report["changes"][0]
     assert c["tab"] == "Store and media" and c["done"] and c["date_fixed"] == "2026-12-20" and c["owner"] == "Office manager"
     merged = tmp_path / "merged.xlsx"
-    res = run("merge_ticks.py", "apply", new, changes, merged).stdout
+    res = run("find_audits.py", "ticks", "apply", new, changes, merged).stdout
     assert "Merged 1" in res and "Recorded 1" in res
     wb = load_workbook(merged)
     ws = wb["Store and media"]
@@ -1670,7 +1670,7 @@ def test_merge_ticks_from_an_older_shared_copy(findings, tmp_path):
     assert wb["Older files checked"].sheet_state == "hidden"
     assert run("find_audits.py", merged, "--json").returncode == 0
     # Nothing saved in the older file since: skipped next time; the older file itself is unchanged.
-    again = run("merge_ticks.py", "check", merged, old, "--out", changes).stdout
+    again = run("find_audits.py", "ticks", "check", merged, old, "--out", changes).stdout
     assert "skipped" in again and not json.loads(changes.read_text())["changes"]
     # A rebuild of the newest keeps the record.
     f = tmp_path / "f.json"
@@ -1694,7 +1694,7 @@ def test_merge_ticks_asks_about_set_aside_and_found_again(findings, tmp_path):
             ws.cell(n, col["Evidence"]).value = "Marked done on 2026-12-10, but still found on 2026-12-15. " + str(ws.cell(n, col["Evidence"]).value)
     wb.save(new)
     changes = tmp_path / "changes.json"
-    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes).stdout
     c = json.loads(changes.read_text())["changes"][0]
     assert c["set_aside"] and c["ask"] and "SET ASIDE" in out and "ASK" in out
 
@@ -1714,11 +1714,11 @@ def test_merge_ticks_skips_archived_rows(findings, tmp_path):
     new = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
     run("build_workbook.py", merged, new)
     changes = tmp_path / "changes.json"
-    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, old, "--out", changes).stdout
     assert "skipped" in out  # the re-check recorded last month's file as checked
     import time; time.sleep(1.1)
     load_workbook(old).save(old)  # someone opens and saves the old copy again
-    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, old, "--out", changes).stdout
     assert "nothing the newest lacks" in out  # its tick is in the newest file's Archive
     assert "more ticks" not in run("find_audits.py", tmp_path).stdout
 
@@ -1731,7 +1731,7 @@ def test_merge_ticks_ignores_other_sites(findings, tmp_path):
     f.write_text(json.dumps(data))
     run("build_workbook.py", f, tmp_path / "Another site cleanup audit 2026-12-10.xlsx")
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, tmp_path, "--out", changes)
+    run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes)
     assert "Another" not in changes.read_text()
 
 
@@ -1872,7 +1872,7 @@ def test_merge_ticks_reworded_step(findings, tmp_path):
             ws.cell(n, 1).value = DONE
     wb.save(old)
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, old, "--out", changes)
+    run("find_audits.py", "ticks", "check", new, old, "--out", changes)
     c = json.loads(changes.read_text())["changes"]
     assert len(c) == 1 and c[0]["tab"] == "Summary" and c[0]["row"] and "similar wording" in c[0]["ask"]
 
@@ -1882,7 +1882,7 @@ def test_set_aside_by_name_when_folders_are_lost(findings, tmp_path):
     old, new = _two_audits(findings, tmp_path)
     _tick(old, "Store and media", "FREE100")
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, old, "--out", changes, "--set-aside", old.name)
+    run("find_audits.py", "ticks", "check", new, old, "--out", changes, "--set-aside", old.name)
     assert json.loads(changes.read_text())["changes"][0]["set_aside"]
     out = run("find_audits.py", tmp_path, "--set-aside", old.name).stdout
     assert "Skipped 1 file(s) in an 'Earlier audits' folder" in out and old.name not in out.split("Skipped")[0]
@@ -1896,8 +1896,8 @@ def test_progress_report_warns_until_older_copies_are_checked(findings, tmp_path
     out = run("progress_report.py", new, "--out", rep).stdout
     assert json.loads(rep.read_text())["older_copies_not_checked"] == [old.name] and "WARNING: older copies" in out
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, tmp_path, "--out", changes)
-    run("merge_ticks.py", "apply", new, changes, new)
+    run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes)
+    run("find_audits.py", "ticks", "apply", new, changes, new)
     out = run("progress_report.py", new, "--out", rep).stdout
     assert json.loads(rep.read_text())["older_copies_not_checked"] == [] and "WARNING: older copies" not in out
 

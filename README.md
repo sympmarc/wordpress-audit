@@ -175,11 +175,9 @@ wp-audit-skill/              SKILL.md plus 20 files at most (Copilot Cowork's li
     ├── update_workbook.py   merges a monthly re-check into last month's file
     ├── progress_report.py   gathers the facts for a progress report
     ├── convert_workbook.py  converts spreadsheets made by earlier versions
-    ├── find_audits.py       compares audit spreadsheets to find the latest
-    ├── merge_ticks.py       brings ticks from older copies into the newest
+    ├── find_audits.py       finds the latest audit; ticks in older copies (ticks); summary across sites (summary)
     ├── plugin_checks.py     stale plugins and themes, leftovers, PHP readiness
     ├── record_fixes.py      ticks off fixes made elsewhere
-    ├── sites_summary.py     one summary across several audited sites
     ├── check_version.py     checks GitHub for a newer release
     └── wp_audit_common.py   shared: scoring rules and VERSION, WCAG criteria, privacy, bundled openpyxl
 ```

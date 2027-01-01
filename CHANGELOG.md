@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Fewer scripts** (#203): `merge_ticks.py` and `sites_summary.py` are now commands of `find_audits.py`: `find_audits.py ticks check|apply` and `find_audits.py summary`. The skill is SKILL.md plus 18 files, leaving room for two more.
 - **Branding** (#207): the Scorecard has the WP Audit Skill logo on a navy band beside the title (when Pillow is installed; otherwise it's built as before), and its grey text now meets 4.5:1 contrast. `progress_report.py --banner banner.png` writes the banner for the top of the report. Square logos and a style guide are in `docs/brand/`.
 - **Size budgets** (#225): a test keeps SKILL.md under 18,500 characters, the references under 85,000, and the skill within Cowork's 20 files and 5 MB a file.
 - **One package for every assistant** (#203): the release has one ZIP, `wp-audit-skill.zip`, with SKILL.md plus 20 files, which is what Copilot Cowork allows. The shared helper scripts are now one file (`wp_audit_common.py`), the blank spreadsheet is attached to the release instead of packed in the skill, and the bundled openpyxl's licences are at the end of `references/setup.md`. The old ZIP names are copies of the same file for this release. A new "Where you're running" section says where Claude, Copilot Chat and Cowork save files, and what to expect without a network. Worth it: the skill installs in Cowork, and there's one file to download.

@@ -13,7 +13,7 @@ Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.c
 
 The result is one spreadsheet that a site owner can work through.
 
-- **Ask first, every time.** Before reading an attached export (beyond its site address) or running any script but `find_audits.py` or `merge_ticks.py check`, show the first-run note if it applies, ask the section 1 questions, and wait. An attached export is not a go-ahead.
+- **Ask first, every time.** Before reading an attached export (beyond its site address) or running any script but `find_audits.py` or `find_audits.py ticks check`, show the first-run note if it applies, ask the section 1 questions, and wait. An attached export is not a go-ahead.
 - **Work from the files.** Answer about an export or spreadsheet only by running the matching script on it (`find_audits.py` first), never from search results. Bring files into your working space yourself; ask for an attachment only if that fails. To check an existing spreadsheet, make `findings.json` with `convert_workbook.py`; never ask the owner for one. If verify fails, go straight on: `--suggest-steps`, reword the added steps to name what to fix, build a file dated today, verify again, then report.
 - **Audit only.** Change nothing on the site without the owner's approval of the specific change.
 - **Structure, not the writing.** Report what's broken or missing for visitors; never judge or rewrite wording, tone or SEO copy ("Scope" in `references/checks.md`).
@@ -24,7 +24,7 @@ The result is one spreadsheet that a site owner can work through.
 ## 1. Ask what the user wants
 
 **Look before you ask** (no analysis yet):
-- *Earlier audits* of this site, attached, mentioned or in storage you can search ("site cleanup audit" in file names; in Copilot Chat, OneDrive Documents > Copilot > Created; in Cowork, also Documents > Cowork > Tasks): run `find_audits.py`, note the folder and newest date, and run `merge_ticks.py check` on all of them before working from one ("Ticks in older copies" in `references/spreadsheets.md`). Pass folders that didn't come with them with `--set-aside`; if you can't tell which, ask.
+- *Earlier audits* of this site, attached, mentioned or in storage you can search ("site cleanup audit" in file names; in Copilot Chat, OneDrive Documents > Copilot > Created; in Cowork, also Documents > Cowork > Tasks): run `find_audits.py`, note the folder and newest date, and run `find_audits.py ticks check` on all of them before working from one ("Ticks in older copies" in `references/spreadsheets.md`). Pass folders that didn't come with them with `--set-aside`; if you can't tell which, ask.
 - *An export* in storage: never offer one you can't open; ask for the `.xml` (not a ZIP) to be attached.
 - *The platform,* unless a connection or export shows it: confirm it runs WordPress and is the organization's own site ("Is it WordPress?" in `references/checks.md`). If not, say so and stop: no spreadsheet, no grade.
 
@@ -136,4 +136,4 @@ The first tab, the **Scorecard**, grades each area and the site with formulas th
 
 - **Audit spreadsheets** (names, which to start from, older ones, delivering), the Scorecard, re-checks, fixing and recording fixes: `references/spreadsheets.md`.
 - **Progress report:** `references/reports.md`.
-- **Summary across sites:** `python3 -I scripts/sites_summary.py FOLDER [FOLDER ...] [--out "Sites summary YYYY-MM-DD.xlsx"]` shows each site's latest score and which are due a re-check. It only reads.
+- **Summary across sites:** `python3 -I scripts/find_audits.py summary FOLDER [FOLDER ...] [--out "Sites summary YYYY-MM-DD.xlsx"]` shows each site's latest score and which are due a re-check. It only reads.

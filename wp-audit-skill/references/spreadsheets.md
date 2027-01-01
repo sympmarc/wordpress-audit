@@ -77,7 +77,7 @@ Copies pile up, so before a re-check, progress report, fixing or recording fixes
 People keep ticking the copy they were sent after a newer one exists. So **every time** you work from an audit (including a new audit when there are earlier ones), check all older audits of the site first, `Earlier audits` included:
 
 ```
-python3 -I <skill folder>/scripts/merge_ticks.py check NEWEST.xlsx FOLDER [FOLDER ...] --out changes.json
+python3 -I <skill folder>/scripts/find_audits.py ticks check NEWEST.xlsx FOLDER [FOLDER ...] --out changes.json
 ```
 
 If copying the files lost their folders (Copilot Chat puts them in one flat folder), add `--set-aside` with each file that was in `Earlier audits`, here and for `find_audits.py`, from the owner's folder listing. Never say a file was outside `Earlier audits` because the copies sit side by side.
@@ -85,7 +85,7 @@ If copying the files lost their folders (Copilot Chat puts them in one flat fold
 It only reads. For each older file it says skipped (not saved since the last check: the newest audit remembers each file's saved time), nothing new, or changes: rows ticked done, fixed dates, owners and notes the newest lacks, matched by what rows say, not row numbers.
 - Say in a line which files were checked, skipped or had changes. Run it even when nothing seems changed: only it knows which files were saved since.
 - Show the changes and ask before merging. **ask** (found again in the newest audit) and **set aside** (from `Earlier audits`) changes need the owner's word for each. A different owner is never replaced; mention it. Changes with no matching row can't be merged: list them for the owner.
-- Remove unwanted changes from `changes.json` (keep its `files` list whole), then `python3 -I <skill folder>/scripts/merge_ticks.py apply NEWEST.xlsx changes.json NEWEST.xlsx`. It fills only blanks, records every file as checked, and never changes an older file. Recalculate and deliver as above, and suggest telling everyone which file is current.
+- Remove unwanted changes from `changes.json` (keep its `files` list whole), then `python3 -I <skill folder>/scripts/find_audits.py ticks apply NEWEST.xlsx changes.json NEWEST.xlsx`. It fills only blanks, records every file as checked, and never changes an older file. Recalculate and deliver as above, and suggest telling everyone which file is current.
 
 ## Older spreadsheets
 

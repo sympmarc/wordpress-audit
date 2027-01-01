@@ -377,7 +377,7 @@ def unchecked_copies(path, wb):
     """Other audits of the same site beside this file that merge_ticks.py hasn't checked since they were
     last saved (#204): staff may have ticked fixes in a copy they were sent."""
     from find_audits import describe, expand, site_key
-    from merge_ticks import read_record, saved_time
+    from find_audits import read_record, saved_time
     me = describe(path)
     record = read_record(wb)
     files, _ = expand([os.path.dirname(os.path.abspath(path))])
@@ -622,7 +622,7 @@ def main():
         print("Fewer than two checks with the current scoring: lead with work done and fixes, not a score trend.")
     if out["older_copies_not_checked"]:
         print("WARNING: older copies of this audit haven't been checked for ticks: "
-              + ", ".join(out["older_copies_not_checked"]) + ". Run merge_ticks.py check first, merge what the "
+              + ", ".join(out["older_copies_not_checked"]) + ". Run find_audits.py ticks check first, merge what the "
               "owner approves, then run this report on the merged file.")
 
 

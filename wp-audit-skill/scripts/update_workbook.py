@@ -488,9 +488,9 @@ def main():
         first = re.search(r"(\d{4}-\d{2}-\d{2})", str(wb["Summary"]["A2"].value or "")) if "Summary" in wb.sheetnames else None
         prev["_overall_date"] = first.group(1) if first else "the last check"
     new["previous_scores"] = prev
-    # Older files merge_ticks.py has checked, plus last month's file itself: its ticks are carried over now.
+    # Older files find_audits.py ticks has checked, plus last month's file itself: its ticks are carried over now.
     from build_workbook import read_older_record
-    from merge_ticks import saved_time
+    from find_audits import saved_time
     record = {e[0]: e for e in read_older_record(wb)}
     record[os.path.basename(old_path)] = [os.path.basename(old_path), saved_time(old_path), today]
     new["older_files_checked"] = list(record.values())

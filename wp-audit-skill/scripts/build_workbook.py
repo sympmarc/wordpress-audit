@@ -934,7 +934,7 @@ OLDER_RECORD = "Older files checked"
 
 
 def read_older_record(wb):
-    """[[file, saved time at last check, checked on]] from the hidden tab merge_ticks.py keeps."""
+    """[[file, saved time at last check, checked on]] from the hidden tab find_audits.py ticks keeps."""
     if OLDER_RECORD not in wb.sheetnames:
         return []
     return [[str(v or "") for v in line[:3]] for line in wb[OLDER_RECORD].iter_rows(min_row=2, values_only=True)
@@ -1262,7 +1262,7 @@ def keep_ticks(data, path):
             if ev.startswith(str(r.get("evidence") or "")) and len(ev) > len(str(r.get("evidence") or "")):
                 r["evidence"] = ev  # notes added when fixes were recorded
     if read_older_record(wb) and not data.get("older_files_checked"):
-        data["older_files_checked"] = read_older_record(wb)  # which older files merge_ticks.py has checked
+        data["older_files_checked"] = read_older_record(wb)  # which older files find_audits.py ticks has checked
     n_steps = 0
     if "Summary" in wb.sheetnames:
         steps = {" ".join(str(r.get("What to do") or "").lower().split()): r for r in rows(wb["Summary"])}

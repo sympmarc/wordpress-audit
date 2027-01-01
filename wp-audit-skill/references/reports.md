@@ -11,7 +11,7 @@ A short report for people who aren't technical: what has improved, what's next, 
 4. Should it say what's needed from the readers (a decision, budget, volunteer time)? [yes, if anything is]
 5. Credit the people who did the work? Use the Owner column only with permission.
 
-**First, the ticks in older copies** (staff often tick the copy they were sent): pick the latest with `find_audits.py`, then run `merge_ticks.py check` on every copy of the site ("Ticks in older copies" in `references/spreadsheets.md`). If it finds changes, show them and ask; merge the approved ones with `merge_ticks.py apply`, deliver that file too, and build the report from it. Say in the report, in one line, which copies ticks came from, and suggest telling everyone which file is current. `progress_report.py` warns (`older_copies_not_checked`) when copies beside the file haven't been checked since they were saved.
+**First, the ticks in older copies** (staff often tick the copy they were sent): pick the latest with `find_audits.py`, then run `find_audits.py ticks check` on every copy of the site ("Ticks in older copies" in `references/spreadsheets.md`). If it finds changes, show them and ask; merge the approved ones with `find_audits.py ticks apply`, deliver that file too, and build the report from it. Say in the report, in one line, which copies ticks came from, and suggest telling everyone which file is current. `progress_report.py` warns (`older_copies_not_checked`) when copies beside the file haven't been checked since they were saved.
 
 **Always run `progress_report.py` on that spreadsheet, and deliver the report as a file.** Its numbers come only from the script, never from search results or a chat summary.
 
