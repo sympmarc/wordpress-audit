@@ -1900,3 +1900,15 @@ def test_progress_report_warns_until_older_copies_are_checked(findings, tmp_path
     run("merge_ticks.py", "apply", new, changes, new)
     out = run("progress_report.py", new, "--out", rep).stdout
     assert json.loads(rep.read_text())["older_copies_not_checked"] == [] and "WARNING: older copies" not in out
+
+
+def test_size_budgets():
+    """#225: keep headroom under the assistants' limits. Raise a budget only on purpose, and say why in #225."""
+    skill = len((SKILL / "SKILL.md").read_text(encoding="utf-8"))
+    refs = sum(len(p.read_text(encoding="utf-8")) for p in (SKILL / "references").glob("*.md"))
+    files = [p for p in SKILL.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.name != "SKILL.md"]
+    assert skill < 18500, f"SKILL.md is {skill} characters: move detail to references (Copilot's limit is 20,000)"
+    assert refs < 85000, f"references are {refs} characters: tighten them before adding more (#225)"
+    # The ZIP adds scripts/openpyxl_bundle.py, so the folder itself may hold 19 files besides SKILL.md.
+    assert len(files) <= 19, f"{len(files)} files besides SKILL.md: Cowork allows 20 in the ZIP, bundle included"
+    assert all(p.stat().st_size < 5 * 1024 * 1024 for p in files)  # Cowork: 5 MB a file

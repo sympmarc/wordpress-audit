@@ -442,6 +442,8 @@ def glance_charts(wb, history_rows=None, scored=None):
         vals = [r[1] for r in wb["History"].iter_rows(min_row=HEADER + 1, values_only=True) if r and r[0]]
         history_rows, scored = len(vals), sum(1 for v in vals if isinstance(v, (int, float)))
     ws._charts = []
+    if not ws._images and ws.cell(1, 1).alignment.indent:  # opening the file dropped the logo too
+        add_logo(ws)
     # Progress by area: the share of each area's problems fixed and still open, weighted by
     # importance like Work done. The data sits in hidden columns L and M.
     pc = BarChart()

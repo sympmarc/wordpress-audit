@@ -16,7 +16,7 @@ A short report for people who aren't technical: what has improved, what's next, 
 **Always run `progress_report.py` on that spreadsheet, and deliver the report as a file.** Its numbers come only from the script, never from search results or a chat summary.
 
 ```
-python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD] [--chart trend.png]
+python3 -I <skill folder>/scripts/progress_report.py "<Site> site cleanup audit YYYY-MM-DD.xlsx" --out progress.json [--since YYYY-MM-DD] [--chart trend.png] [--banner banner.png]
 ```
 
 It gives the score and grade now (from today's ticks; whether capped), work done, High problems fixed out of those found, the grade and each area's grade at the start of the period and now, the check history, every fix in the period, open High items and the next Summary steps. Reading it:
@@ -65,6 +65,8 @@ Weekly reports work from ticks alone: new problems, and proof that fixes worked 
 - **Work done:** `work_done_bar`, under the headline sentence, in its own font so the blocks line up.
 - **Score over time** (three or more checks): rerun with `--chart trend.png` and insert it with `trend_alt` as alt text; if `chart` is empty, give `trend_text` as a line ("55 (D) → 62 (C) → 69 (C)").
 Show only numbers already in the report: never a trend the numbers don't support, and with a single check, tiles and bar only.
+
+**Banner.** Run the script with `--banner banner.png` too, and put the image at the very top, above the title, full width, with `banner.alt` as its alt text.
 
 **Format.** A Word file that opens without the spreadsheet (use the Word or docx skill if there is one), or a PDF if the owner prefers; offer slides for a meeting. Keep the one-page version to one page. Check every number against `progress.json` before saving. End with the footer "Prepared with WP Audit Skill v<skill_version> by Marc D. Anderson, Sympraxis Consulting." (`skill_version` from the script), unless the owner asks to leave it out.
 

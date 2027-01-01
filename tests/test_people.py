@@ -107,3 +107,16 @@ def test_progress_report_who_does_what(tmp_path, findings):
     book2, _ = build(tmp_path, findings, name="e.xlsx")
     run("progress_report.py", book2, "--out", rep)
     assert json.loads(rep.read_text())["who_does_what"] == {"empty": True}
+
+
+def test_progress_report_banner_and_scorecard_logo(tmp_path, findings):
+    """#207: the report's banner is a real PNG with alt text; the Scorecard carries the logo when Pillow is there."""
+    book, _ = build(tmp_path, findings)
+    rep, png = tmp_path / "p.json", tmp_path / "banner.png"
+    run("progress_report.py", book, "--out", rep, "--banner", png)
+    assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and json.loads(rep.read_text())["banner"]["alt"] == "WP Audit Skill"
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        return
+    assert load_workbook(book)["Scorecard"]._images
