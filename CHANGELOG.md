@@ -6,7 +6,11 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 - **Minor** (1.4.0): new checks or features. Spreadsheets from earlier 1.x versions keep working, and the next monthly re-check picks up the changes. Each entry says whether re-running an audit is worth it sooner.
 - **Major** (2.0.0): spreadsheets from earlier versions need converting before a re-check, or the way an audit is run changes enough to relearn. The entry says what to do.
 
-## Unreleased
+## 1.10.0 (not yet released)
+
+Outside reviews from a browser collector, People and Services, re-checks that keep your review work, one package for every assistant (including Copilot Cowork), and less for the assistant to read on each run.
+
+**Re-run?** Not sooner than your next monthly re-check: it picks all of this up, keeps your priorities and the rows you checked and found fine, and adds the People and Services tabs. Outside reviews are worth re-doing with the collector, which checks the whole site's public content instead of a sample. Remove 1.9.1 before adding 1.10.0 if your assistant keeps both.
 
 - **Restore tests** (#226): a backup service's "copy finished" isn't treated as proof. Fixing now checks the copy loads, compares WordPress core on live and staging, reads the restore log (and explains the harmless WooCommerce warning), and records a test that ran but failed as "Started, not passed". After any DNS change, the records it touched are looked up again before the row is ticked.
 - **Docs** (#155, #217): the user guide covers 1.10.0 (People and Services, Site at a glance, what re-checks now keep, the collector for outside reviews, and Copilot Cowork), and a new case study follows sympmarc.com through four checks.

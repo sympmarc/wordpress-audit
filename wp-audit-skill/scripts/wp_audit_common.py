@@ -72,7 +72,7 @@ except ImportError:
 #   the share of its rows that are ticked done or archived. Archived rows join the same kind on
 #   their original tab, so moving fixed rows to the Archive never changes the figure.
 # ================================================================================================
-VERSION = "1.9.1"  # also stated in SKILL.md; the release tag must match
+VERSION = "1.10.0"  # also stated in SKILL.md; the release tag must match
 
 TABS = ["Accessibility", "Unlinked pages", "Broken links", "Drafts and private", "User accounts",
         "Plugins", "Store and media", "Unused media", "Security and server", "Other checks"]

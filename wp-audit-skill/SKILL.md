@@ -7,7 +7,7 @@ description: "Audit a WordPress site on any host for cleanup and deliver a prior
 
 Created by Marc D. Anderson, Sympraxis Consulting (https://sympraxisconsulting.com). Released under the MIT License (see `LICENSE`): you may use, change and share it, keeping the copyright notice and license with any copy.
 
-**Version 1.9.1**. Give it in the first-run note and when asked, and then run the version check too. A newly saved version is used from the next new chat.
+**Version 1.10.0**. Give it in the first-run note and when asked, and then run the version check too. A newly saved version is used from the next new chat.
 
 **At the start of every run,** before the questions, run `python3 -I scripts/check_version.py` ("up to date", "update available" or "could not check") and follow "Checking for a newer version" in `references/setup.md`. Never download or install an update yourself.
 
@@ -32,7 +32,7 @@ The result is one spreadsheet that a site owner can work through.
 
 **First run only** (no earlier audit, and nothing in the conversation or memory shows they've used it): open with this note, word for word, including the credit line. Don't summarize, reword or shorten it:
 
-> WP Audit Skill (version 1.9.1) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
+> WP Audit Skill (version 1.10.0) was created by Marc D. Anderson of Sympraxis Consulting (sympraxisconsulting.com). A few things to know first:
 > - It's free to use under the MIT License, shared as-is, with no warranty or support, and isn't made or endorsed by WordPress.com, Automattic, Jetpack, WPVibe or Anthropic.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.

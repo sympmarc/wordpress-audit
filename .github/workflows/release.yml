@@ -1,7 +1,7 @@
 name: Release
 
 # Runs when a release is published on GitHub (Releases > Draft a new release).
-# Tests the code at the release's tag, builds both ZIPs and attaches them to the release.
+# Tests the code at the release's tag, builds the ZIP and attaches it to the release.
 on:
   release:
     types: [published]
@@ -27,9 +27,9 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          v=$(python3 -c "import sys; sys.path.insert(0, 'wp-audit-skill/scripts'); from scoring import VERSION; print(VERSION)")
+          v=$(python3 -c "import sys; sys.path.insert(0, 'wp-audit-skill/scripts'); from wp_audit_common import VERSION; print(VERSION)")
           if [ "${TAG#v}" != "$v" ]; then
-            echo "::error::Release tag $TAG doesn't match VERSION $v in scoring.py. Update VERSION, SKILL.md and CHANGELOG.md, then release again."
+            echo "::error::Release tag $TAG doesn't match VERSION $v in wp_audit_common.py. Update VERSION, SKILL.md and CHANGELOG.md, then release again."
             exit 1
           fi
       - run: pytest -v tests
