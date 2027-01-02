@@ -37,7 +37,7 @@ The result is one spreadsheet that a site owner can work through.
 > - The audit only reads your site. Nothing changes unless you approve that specific change, and approved changes go live right away, so have a recent backup.
 > - Findings are leads to check, not proof. The grade covers only what was checked. It isn't a security assessment, an accessibility compliance review (such as WCAG or ADA), or legal advice.
 > - Exports, logs and email can contain personal details about staff, members and customers. The audit reports totals only, but keeping those files safe is up to you and your organization's policies.
-> - A People tab can record who looks after what. You can leave it blank.
+> - The People tab can record who looks after what so you don't lose info. You can leave it blank.
 > - A full audit uses a fair share of your AI assistant's usage allowance.
 
 On later runs skip it; if asked who made the skill, give the credit line.
