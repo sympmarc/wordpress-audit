@@ -10,22 +10,23 @@ Four checks in two weeks, each with the version of the skill that was current th
 
 | Check | Skill | Score | Urgent problems open | Work done |
 | --- | --- | --- | --- | --- |
-| 19 Dec 2026, first audit | 1.0 | 69 (C) | 1 | 27% |
+| 19 Dec 2026, first audit | 1.0.0 | 69 (C) | 1 | 27% |
 | 23 Dec 2026, re-check | 1.1.0 | 69 (C) | 1 | 27% |
 | 28 Dec 2026, re-check | 1.6.0 | 82 (B) | 0 | 49% |
-| 1 Jan 2027, re-check | 1.9.1 | 84 (B) | 0 | 56% |
+| 1 Jan 2027, re-check | 1.9.1 | 84 (B) | 0 | 57% |
 
-The score was held at 69 until the last urgent problem (restores that didn't work) was fixed, which is what the cap is for: a site with an open security problem shouldn't look like a B however tidy the rest is. Work done is the steadier measure of effort. It moved with every fix.
+The score was held at 69 until the last urgent problem (restores that didn't work) was fixed, which is what the cap is for: a site with an open security problem shouldn't look like a B however tidy the rest is. Work done is the steadier measure of effort. It moved with every fix, including the ones ticked on the evening of 1 Jan, after that day's check.
 
-![The sympmarc.com Scorecard on 1 January 2027: 84 (B), no urgent problems, 56% of the work done, 4 of 17 Summary steps done, with charts of fixed and still-open problems by area and the score rising from 69 to 84 over four checks](sympmarc-scorecard-2027-01-01.png)
+![The sympmarc.com Scorecard on the evening of 1 January 2027: 84 (B), no urgent problems, 57% of the work done, 4 of 17 Summary steps done, with charts of fixed and still-open problems by area and the score rising from 69 to 84 over four checks](sympmarc-scorecard-2027-01-01.png)
 
 ## What it found, and what was done
 
 **Security and access**
 - The only administrator account used a login name that was easy to find, and it was under steady attack. Fixed the first day, with two-factor sign-in.
-- Backups ran, but a restore had never been set up: the backup service had no server credentials, so a restore would have failed when needed. Set up on 28 Dec; that cleared the last urgent problem and let the score rise. Testing one restore to a staging copy is still on the list.
+- Backups ran, but a restore had never been set up: the backup service had no server credentials, so a restore would have failed when needed. Set up on 28 Dec; that cleared the last urgent problem and let the score rise.
+- The first restore test, on 1 Jan, is a good example of why the test matters. Jetpack copied the site to a staging copy and reported it finished, at 100%, with no failure. But its log had over 1,200 warnings about files it couldn't read from backup storage, and the copy showed WordPress's "critical error" page: staging's WordPress core was older than live's, and a plugin needed the newer one. The row is recorded as started, not passed, with the next step (put the same core version on staging, then copy again). That led to #226: a "finished" status is no longer treated as proof.
 - A connection key had been shared in a chat. Dealt with the first day.
-- Later checks found old full database dumps in the hosting account's home folder, left by past migrations, holding years-old copies of user and form data. They weren't reachable from the web, but nobody remembered they were there. That led to a new check in 1.10.0 (#224).
+- The 1 Jan check found two full database dumps from March 2021 in the hosting account's home folder, left by a past migration, holding years-old copies of user and form data. They weren't reachable from the web, but nobody remembered they were there. Deleted the same day. That led to a new check in 1.10.0 (#224).
 
 **Content and links**
 - Raw shortcodes visible to readers (`[listly]`, `[slideshare]`, `[important]`, `[notice]`) from plugins long gone: fixed on 19 Dec.
@@ -40,6 +41,9 @@ The score was held at 69 until the last urgent problem (restores that didn't wor
 - Two plugins closed on WordPress.org (XRDS-Simple, and Code Syntax Block), and others not updated in years. By 1 Jan, XRDS-Simple, PuSHPress and WP-PageNavi were deleted and Code Syntax Block replaced.
 - A leftover "troubleshooting mode" file from the Health Check plugin, still loading after the plugin was gone: removed.
 - Three overlapping page caches (WP-Optimize, Jetpack Boost and Cloudflare): sorted out on 1 Jan, with the free option: WP-Optimize for pages, Cloudflare for static files, Boost for CSS and scripts.
+
+**Email**
+- A DNS clean-up at Cloudflare on 1 Jan fixed records that had been set up wrongly (WordPress.com's email-signing records were proxied, so mail servers couldn't read them). Looking the records up again afterwards showed that those two records had then disappeared altogether, so mail WordPress.com sends for the site isn't signed. That's a new Low row, with the exact records to add back, and the reason #226 also says to look records up again after any DNS change.
 
 **Privacy**
 - The privacy policy was dated May 2018 and had empty sections. A new one was published on 29 Dec, with a decision to keep contact-form messages for two years and then delete them, and the 852 stored responses dealt with to match.
@@ -61,4 +65,4 @@ Running it on a real, messy site is how most of the skill's fixes were found. A 
 
 ## Still to do
 
-The 1 Jan Summary has 13 open steps, mostly Low: testing a restore, the database dumps, the MySQL and error-log question for the host, the last 35 code-sample posts, closing comments on old posts, 109 drafts to triage, refreshing a few old pages, alt text on old posts, and DKIM and a stricter DMARC setting for the domain's email. The next monthly re-check will show how far those got.
+As of the evening of 1 Jan, the Summary has 13 open steps, 4 Medium and 9 Low. The Medium ones: finish the restore test; ask the host to upgrade MySQL 5.7 and check the PHP error log; check the SlideShare decks in six conference posts that now show "page no longer exists"; and remove the seven unused databases still in the hosting account (the two dumps are already gone). The Low ones are housekeeping: Events Manager's future, the last 35 code-sample posts, closing comments on old posts, 109 drafts to triage, refreshing a few old pages, public ZIP files and possibly unused media, alt text on old posts, email signing (DKIM) in Microsoft 365 and a stricter DMARC setting, and dead links to CodePlex and other closed sites. Adding back WordPress.com's signing records is a Low row under the email step. The next monthly re-check will show how far those got.
