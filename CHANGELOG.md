@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org), read for a skill whos
 
 ## Unreleased
 
+- **Restore tests** (#226): a backup service's "copy finished" isn't treated as proof. Fixing now checks the copy loads, compares WordPress core on live and staging, reads the restore log (and explains the harmless WooCommerce warning), and records a test that ran but failed as "Started, not passed". After any DNS change, the records it touched are looked up again before the row is ticked.
 - **Docs** (#155, #217): the user guide covers 1.10.0 (People and Services, Site at a glance, what re-checks now keep, the collector for outside reviews, and Copilot Cowork), and a new case study follows sympmarc.com through four checks.
 - **Less to read on each run** (#225): the assistant reads only the reference section a step points to, not the whole file, and never opens the scripts. `analyze_export.py` prints counts instead of long lists (on the sympmarc.com fixture, 3,900 characters down to 2,600; far more on big sites), and `convert_workbook.py` prints at most 10 lines per list. Worth it: an audit uses less of your assistant's allowance.
 - **Fewer scripts** (#203): `merge_ticks.py` and `sites_summary.py` are now commands of `find_audits.py`: `find_audits.py ticks check|apply` and `find_audits.py summary`. The skill is SKILL.md plus 18 files, leaving room for two more.

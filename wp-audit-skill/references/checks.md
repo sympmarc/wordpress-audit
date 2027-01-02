@@ -106,7 +106,7 @@ Review those rows like any others: old isn't always broken, and a closure may no
 - List what wasn't tested (screen reader, checkout, forms, PDFs, captions).
 
 **Security and server** (read-only).
-- Backups: latest date, where kept, whether a restore was tested.
+- Backups: latest date, where kept, whether a restore was tested and really worked ("Testing a restore" in `references/spreadsheets.md`: a "finished" status alone isn't a test).
 - Latest security scan, with flagged versions compared to installed ones; WordPress, PHP, theme and plugin versions, including pre-release plugins.
 - Login protection, firewall, downtime monitoring, edge cache or defensive mode, where offered.
 - Metrics for 7 days: average and peak response time, requests, and shares of 5xx, 403 and 429.

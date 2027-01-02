@@ -158,6 +158,13 @@ Start from the latest spreadsheet ("Which spreadsheet to start from"). Ask which
 - **Unlinked or old pages:** unpublish before deleting, and add a redirect if the address may be bookmarked or printed.
 - **Alt text:** saving it in the Media Library doesn't update most images already placed in content; edit those pages too. Approved batches of about 20; never guess who is in a photo.
 - **Unused media and plugins:** remove in small batches, checking the site after each.
+- **Testing a restore** (#226). A backup service saying the copy "finished" isn't proof. Restore to a staging copy, then before ticking the row:
+  1. Compare WordPress core on both (`wp core version --path=<live>` and `--path=<staging>`). If staging was set up with a blank install, download live's version first (`wp core download --version=X --skip-content --force --path=<staging>`), then copy.
+  2. Load the home page, an old post, a recent post and an image. Run `wp eval 'echo 1;' --path=<staging>`: a fatal error there names the plugin or file that failed.
+  3. Read the restore log (Jetpack: its backup tool's restore log). Many "invalid response" warnings mean files weren't read from backup storage. A `WC_Install::install()` warning on a site that never ran WooCommerce is harmless: say so, so the owner isn't alarmed.
+  4. Passed: tick it, with the date and what was checked. Ran but failed: leave it open, and put "Started, not passed" and what was found in the note, with the next step. That's still useful progress.
+  Keep commands short and give `--path=` every time: host web terminals often can't paste on a phone and return to the home folder between sessions.
+- **After a DNS change,** look up every record it touched again (DKIM selectors included, such as `<selector>._domainkey`) before ticking the row. Switching a proxied record to DNS only, or tidying records at Cloudflare, can make a record disappear.
 - **Saving a post can change its address.** WordPress adds "-2" when another item, even a draft copy, has the same slug, and may rewrite encoded characters (`%e2%80%93`). Note the slug before saving, compare it after, and put it back if it changed (rename the clashing item's slug first). Say in the note if an address changed and whether the old one redirects.
 - **Theme-level fixes:** never edit the theme's files (updates overwrite them). Read the template first, then use a child theme, the Site Editor or a small must-use plugin, and tell the owner the file's name so it can be removed if the theme changes.
 - **Record every fix on the Summary tab:** tick Done, fill in Date fixed, add a short note, and tick the matching detail rows. A fix not on the list gets a new step.
