@@ -13,7 +13,7 @@ Usage:
   python3 -I build_workbook.py --blank audit-template.xlsx
 
 Needs openpyxl. Stops with a list of problems if the findings are malformed.
-Scoring rules are in scoring.py; the Scorecard formulas follow the same rules.
+Scoring rules are in wp_audit_common.py; the Scorecard formulas follow the same rules.
 """
 import csv
 import json
@@ -23,11 +23,11 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from scoring import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
+from wp_audit_common import (AREA_WEIGHT, CAPS, IMPORTANCE, OVERALL, POINTS, TABS, URGENT_AREAS,  # noqa: E402
                      VERSION, archive_counts, archive_weight, clean_kind, limited, summarize)
-from privacy import KEEP_TABS, redact  # noqa: E402
-import wcag  # noqa: E402
-import vendor_path  # noqa: E402,F401  (openpyxl shipped with the skill, if not installed)
+from wp_audit_common import KEEP_TABS, redact  # noqa: E402
+import wp_audit_common as wcag  # noqa: E402
+import wp_audit_common  # noqa: E402,F401  (also finds the openpyxl shipped with the skill)
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.chart import BarChart, LineChart, Reference
@@ -147,7 +147,7 @@ def sheet(wb, title, columns, rows, heading, note, spare):
             ws.cell(r, 1).alignment = Alignment(horizontal="center", vertical="top")
             ws.cell(r, 1).font = Font(name=FONT, size=14)
         ws.conditional_formatting.add(body, FormulaRule(
-            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="8A949E", strike=True)))
+            formula=[f'$A{HEADER + 1}="{DONE}"'], font=Font(color="5A6570", strike=True)))
     col = choices("Priority", PRIORITIES if "Kind" in names else STEP_PRIORITIES)
     if col:
         for level, color in zip(PRIORITIES, ("F8D2CC", "FCE9BF", "E3EDF3", "F1F3F5")):
@@ -185,6 +185,29 @@ def helpers(ws, last, extra=None):
                                 f'COUNTIFS($K${first}:$K${last},$K{n},$B${first}:$B${last},$B{n})){"+" + str(more) if more else ""}),0)')
 
 
+# The WP Audit Skill square logo (navy, docs/brand/logo-square-navy.svg), 192 pixels, shown at LOGO_PX beside the Scorecard title.
+LOGO_PNG = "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"
+LOGO_PX = 60
+BAND = "13233D"  # the logo's navy
+LOGO_INDENT = 7  # indent levels that move the title and date line clear of the logo
+
+
+def add_logo(ws):
+    """Put the mark at the top left of the Scorecard. Needs Pillow; without it the Scorecard is
+    built as before, and the caller says so. Returns True when the logo was added."""
+    try:
+        import base64, io
+        from openpyxl.drawing.image import Image as XLImage
+        img = XLImage(io.BytesIO(base64.b64decode(LOGO_PNG)))
+    except Exception:
+        return False
+    img.width = img.height = LOGO_PX
+    ws.add_image(img, "A1")
+    ws.row_dimensions[1].height = 28
+    ws.row_dimensions[2].height = 20
+    return True
+
+
 def scorecard(wb, data, site, when, blank):
     ws = wb.create_sheet("Scorecard", 0)
     tabs = data.get("tabs", {})
@@ -196,8 +219,16 @@ def scorecard(wb, data, site, when, blank):
     put(ws, 2, 1, f"{when}. " + ("Provisional grades: the starting priorities haven't been reviewed for "
                                 "this site. " if data.get("priorities_reviewed") is False else "")
         + "Grades update as you tick items Done.", color="5A6570")
+    logo = add_logo(ws)
     for c in (1, 2):
-        ws.cell(c, 1).alignment = Alignment(wrap_text=False)
+        ws.cell(c, 1).alignment = Alignment(horizontal="left", wrap_text=False, vertical="center", indent=LOGO_INDENT if logo else 0)
+    # A navy band behind the title and date line, as wide as the area table (A to I), so the
+    # logo sits on its own background.
+    for r in (1, 2):
+        for col in range(1, 10):
+            ws.cell(r, col).fill = PatternFill("solid", fgColor=BAND)
+    ws.cell(1, 1).font = Font(name=FONT, size=15, bold=True, color="FFFFFF")
+    ws.cell(2, 1).font = Font(name=FONT, size=11, color="C9D3E0")
     rng = lambda col: f"${col}${first}:${col}${last_row}"
     row_of = {t: first + i for i, t in enumerate(TABS)}
     steps = f"Summary!A{HEADER + 1}:A{HEADER + 200}"
@@ -234,6 +265,9 @@ def scorecard(wb, data, site, when, blank):
     notes = [str(n).strip() for n in (data.get("site_notes") or []) if str(n).strip()][:3]
     shown = {t: status.get(t) or ("Not checked" if blank or t not in tabs else "Checked") for t in TABS}
     why = "" if blank else limited(shown, bool(data.get("outside_review")))
+    if not blank and content_unread(data):  # a handful of live pages can't carry a grade (#220)
+        ws[SCORE].value = "\u2014"
+        why = (why + "; " if why else "") + "the site's content couldn't be read, so there's no grade"
     if why:  # say how much to read into the score, beside it, before any other note
         notes = [f"Limited: {why}. The score covers only what was checked."] + [n for n in notes if not n.startswith("Limited")][:2]
     if notes:
@@ -339,6 +373,13 @@ def scorecard(wb, data, site, when, blank):
     put(ws, nr, 1, note, color="5A6570")
     ws.merge_cells(start_row=nr, start_column=1, end_row=nr, end_column=9)
     ws.row_dimensions[nr].height = 125
+    lines = [] if blank else glance_lines(data)
+    if lines:  # Site at a glance (#169, #190): how big the site is, so readers can weigh the rows
+        put(ws, nr + 1, 1, "Site at a glance", bold=True)
+        for i, (label, text) in enumerate(lines, nr + 2):
+            put(ws, i, 1, label, color="5A6570")
+            put(ws, i, 2, text).alignment = Alignment(wrap_text=False)
+        nr += len(lines) + 2
     if data.get("lighthouse"):
         col = f"'{PAGE_SCORES_TAB}'!$C${HEADER + 1}:$C${HEADER + len(data['lighthouse'])}"
         c = put(ws, nr + 1, 1, None, color="5A6570")
@@ -348,7 +389,7 @@ def scorecard(wb, data, site, when, blank):
         link_to_tab(c, PAGE_SCORES_TAB)
         ws.merge_cells(start_row=nr + 1, start_column=1, end_row=nr + 1, end_column=9)
         ws.row_dimensions[nr + 1].height = 32
-    put(ws, nr + 3, 1, CREDIT, color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+    put(ws, nr + 3, 1, CREDIT, color="5A6570", italic=True).alignment = Alignment(wrap_text=False)
     ws.sheet_view.showGridLines = False
     ws.page_setup.orientation = "landscape"
     ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -384,7 +425,7 @@ def glance(wb, history_rows=0, scored=0):
     bar = ws.cell(r, 3)
     bar.value = (f'=REPT("\u2588",ROUND({pct}/5,0))&REPT("\u2591",20-ROUND({pct}/5,0))'
                  '&"  weighted by importance"')
-    bar.font = Font(name=FONT, size=12, color="1D9E75")
+    bar.font = Font(name=FONT, size=12, color="137A5A")
     bar.alignment = Alignment(horizontal="left", vertical="center", wrap_text=False)
     ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=9)
     glance_charts(wb, history_rows, scored)
@@ -401,6 +442,8 @@ def glance_charts(wb, history_rows=None, scored=None):
         vals = [r[1] for r in wb["History"].iter_rows(min_row=HEADER + 1, values_only=True) if r and r[0]]
         history_rows, scored = len(vals), sum(1 for v in vals if isinstance(v, (int, float)))
     ws._charts = []
+    if not ws._images and ws.cell(1, 1).alignment.indent:  # opening the file dropped the logo too
+        add_logo(ws)
     # Progress by area: the share of each area's problems fixed and still open, weighted by
     # importance like Work done. The data sits in hidden columns L and M.
     pc = BarChart()
@@ -456,7 +499,7 @@ def glance_charts(wb, history_rows=None, scored=None):
         ws.add_chart(lc, f"E{at}")
     elif not ws.cell(at, 5).value:
         put(ws, at, 5, "The score-over-time chart appears after the second check.",
-            color="8A949E", italic=True).alignment = Alignment(wrap_text=False)
+            color="5A6570", italic=True).alignment = Alignment(wrap_text=False)
 
 
 HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "grade"),
@@ -464,11 +507,20 @@ HISTORY_COLS = [("Date", 12, "date"), ("Overall", 9, "overall"), ("Grade", 8, "g
                 ("Note", 16, "note"), ("Skill version", 12, "version")]
 
 
+def content_unread(data):
+    """An outside review that couldn't read the site's content lists: too little to grade (#220)."""
+    if data.get("content_checked") is False:
+        return True
+    size = data.get("site_size") or {}
+    return bool(data.get("outside_review")) and "pages" in size and not (size.get("pages") or size.get("posts"))
+
+
 def history_row(data, when):
     """Scores at the time of this check, from the rows being written."""
     tabs = {t: data.get("tabs", {}).get(t, []) for t in data.get("tabs", {})}
     s = summarize(tabs, data.get("area_status", {}), data.get("archive") or [])
-    row = {"date": when, "overall": s["score"], "grade": s["grade"], "urgent": s["urgent"],
+    unread = content_unread(data)
+    row = {"date": when, "overall": None if unread else s["score"], "grade": "Not graded" if unread else s["grade"], "urgent": s["urgent"],
            "work_done": s["work_done"], "resolved": data.get("resolved_this_check", ""), "version": VERSION}
     row.update(s["grades"])
     return row
@@ -730,6 +782,7 @@ def suggest_steps(data):
     keeping their order within each priority, with new steps after the existing ones of the same priority.
     Nothing is written to the spreadsheet: review the wording, then build again.
     """
+    data = with_people_gaps(data)
     summary = [dict(s) for s in data.get("summary", [])]
     open_steps = [s for s in summary if not s.get("done")]
     added = []
@@ -770,6 +823,44 @@ NOT_CONTENT = {"attachment", "nav_menu_item", "revision", "customize_changeset",
 
 def _plural(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _mb(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
+def glance_lines(data):
+    """The Site at a glance rows: content, edits, what was checked, storage and where the counts came from."""
+    g = dict(data.get("site_at_a_glance") or {})
+    size = data.get("site_size") or {}
+    for k in ("pages", "posts", "media", "other", "source", "sampled"):
+        if size.get(k) not in (None, {}, ""):
+            g[k] = size[k]
+    if not g:
+        return []
+    out = []
+    parts = [_plural(g[k], w) for k, w in (("pages", "published page"), ("posts", "published post"),
+                                            ("media", "media file")) if g.get(k) is not None]
+    parts += [_plural(n, w) for w, n in (g.get("other") or {}).items()]
+    if parts:
+        out.append(("Content", ", ".join(parts)))
+    edits = []
+    if g.get("oldest_edit") and g.get("newest_edit"):
+        edits.append(f"pages and posts last edited from {g['oldest_edit']} to {g['newest_edit']}")
+    if g.get("posts_last_12_months") is not None:
+        edits.append(_plural(g["posts_last_12_months"], "post") + " published in the last 12 months")
+    if edits:
+        out.append(("Activity", "; ".join(edits).capitalize()))
+    total = (g.get("pages") or 0) + (g.get("posts") or 0)
+    if g.get("sampled"):
+        out.append(("Live checks", f"{g['sampled']} of {total} pages and posts" if total else _plural(g["sampled"], "page")))
+    st = g.get("storage")
+    if st:
+        out.append(("Storage", f"{_mb(st['bytes'])} in {st['files_with_size']} of {st['files']} files "
+                               f"({st.get('note', 'where sizes are recorded')})"))
+    if g.get("source"):
+        out.append(("Counts from", str(g["source"])))
+    return out
 
 
 def site_size_note(data):
@@ -820,6 +911,7 @@ def verify(data, path):
         wb = load_workbook(path)
     except Exception as e:
         return [f"can't open the file ({type(e).__name__})"]
+    data = with_people_gaps(data)
     bad = [f"tab missing: {t}" for t in ["Scorecard", "Summary", *TABS, "What was checked", "History"]
            if t not in wb.sheetnames]
     bad += [f"{n}. Fix the Summary or the priorities in findings.json, then build again" for n in order_notes(data)]
@@ -842,7 +934,7 @@ OLDER_RECORD = "Older files checked"
 
 
 def read_older_record(wb):
-    """[[file, saved time at last check, checked on]] from the hidden tab merge_ticks.py keeps."""
+    """[[file, saved time at last check, checked on]] from the hidden tab find_audits.py ticks keeps."""
     if OLDER_RECORD not in wb.sheetnames:
         return []
     return [[str(v or "") for v in line[:3]] for line in wb[OLDER_RECORD].iter_rows(min_row=2, values_only=True)
@@ -871,11 +963,156 @@ def new_since_last(data, when):
     first = ["User accounts", "Plugins", "Security and server"]
     order = sorted(by_tab, key=lambda t: (t not in first, first.index(t) if t in first else 0, -by_tab[t]))
     high = sum(1 for _, r in found if r.get("priority") == "High")
-    return len(found), (f"New since last check: {len(found)}" + (f" ({high} high)" if high else "") + ": "
-                        + ", ".join(f"{by_tab[t]} {t}" for t in order))
+    return len(found), (f"New since last check: {len(found)}" + (f", {high} high" if high else "") + " ("
+                        + ", ".join(f"{by_tab[t]} {t}" for t in order) + ")")
+
+
+# People and Services (#202): who holds each role, and which outside organizations the site depends on.
+PEOPLE_TAB, SERVICES_TAB = "People", "Services"
+ROLES = ["Content editor", "Site administrator", "Hosting account holder", "Domain or billing holder",
+         "Consultant or volunteer"]
+ROLE_LAYERS = {"Content editor": "3", "Site administrator": "3", "Hosting account holder": "4",
+               "Domain or billing holder": "5", "Consultant or volunteer": ""}
+NEEDED_ROLES = {"Hosting account holder": "High", "Domain or billing holder": "High",
+                "Site administrator": "Medium", "Content editor": "Medium"}
+PEOPLE = [("Name", 22), ("Roles", 36), ("Layers", 10), ("How to reach", 24), ("Since", 11),
+          ("Last confirmed", 13), ("Notes", 44)]
+SERVICES = [("Service", 24), ("Provider", 22), ("What it does", 32), ("Account held by", 20), ("Renews", 12),
+            ("Cost", 11), ("How it was found", 22), ("Last confirmed", 13), ("Notes", 34)]
+PEOPLE_KINDS = ("Nobody named for a role", "Services with no account holder")
+CORE_SERVICE = re.compile(r"domain|registr|hosting|\bhost\b|dns", re.I)
+
+
+def split_roles(v):
+    if isinstance(v, (list, tuple)):
+        return [str(r).strip() for r in v if str(r).strip()]
+    return [r.strip() for r in re.split(r"[,;\n]", str(v or "")) if r.strip()]
+
+
+def named(people):
+    return [p for p in people or [] if str(p.get("name") or "").strip()]
+
+
+def people_gap_rows(data):
+    """Findings for roles nobody holds and services nobody holds the account for. Only once at least one
+    person is named: an audit where the question was skipped isn't marked down for it."""
+    people = named(data.get("people"))
+    if not people:
+        return []
+    held = {r for p in people for r in split_roles(p.get("roles"))}
+    names = {str(p["name"]).strip().lower() for p in people}
+    out = []
+    for role, pri in NEEDED_ROLES.items():
+        if role not in held:
+            out.append({"priority": pri, "item": f"Nobody named: {role}", "link": "",
+                        "problem": ("If something goes wrong with the " + ("hosting account or server" if "Hosting" in role else
+                                    "domain or its billing" if "Domain" in role else "site's settings or content")
+                                    + ", it isn't clear who can fix it."),
+                        "fix": "Name who holds this on the People tab, or decide who should.",
+                        "evidence": "From the People tab.", "kind": PEOPLE_KINDS[0]})
+    for sv in data.get("services") or []:
+        holder = str(sv.get("holder") or "").strip()
+        if holder and holder.lower() in names:
+            continue
+        out.append({"priority": "High" if CORE_SERVICE.search(str(sv.get("service") or "")) else "Medium",
+                    "item": f"No account holder: {sv.get('service')}" + (f" ({sv['provider']})" if sv.get("provider") else ""),
+                    "link": "", "problem": ("Nobody named holds this account" + (f" (it says {holder}, who isn't on the People tab)" if holder else "")
+                                            + ", so renewals, logins and changes may be missed."),
+                    "fix": "Find the account, name who holds it on the Services tab, and keep its login somewhere the organization controls.",
+                    "evidence": "From the Services tab." + (f" Renews {sv['renews']}." if sv.get("renews") else ""),
+                    "kind": PEOPLE_KINDS[1]})
+    return out
+
+
+def with_people_gaps(data):
+    """findings plus the People and Services gap rows, as build and --verify both see them."""
+    if not named(data.get("people")):
+        return data  # nothing named yet: leave any earlier rows as they are
+    want = {r["item"]: r for r in people_gap_rows(data)}
+    tabs = {t: list(rs) for t, rs in (data.get("tabs") or {}).items()}
+    other = tabs.setdefault("Other checks", [])
+    kept = []
+    for r in other:  # a gap row already there keeps its ticks, owner and first-found date
+        if r.get("kind") in PEOPLE_KINDS:
+            if r["item"] in want:
+                kept.append({**want.pop(r["item"]), **{k: r[k] for k in ("done", "owner", "first_found", "date_fixed") if r.get(k)}})
+            continue
+        kept.append(r)
+    tabs["Other checks"] = kept + list(want.values())
+    return {**data, "tabs": tabs}
+
+
+def people_sheets(wb, data, when, blank):
+    """The People and Services tabs, after Summary, with drop-downs that allow free text."""
+    people = data.get("people") or []
+    prow = [{"Name": p.get("name", ""), "Roles": ", ".join(split_roles(p.get("roles"))),
+             "Layers": ", ".join(sorted({ROLE_LAYERS.get(r, "") for r in split_roles(p.get("roles"))} - {""})),
+             "How to reach": p.get("contact", ""), "Since": p.get("since", ""),
+             "Last confirmed": p.get("confirmed", ""), "Notes": p.get("notes", "")} for p in people]
+    held = {r for p in named(people) for r in split_roles(p.get("roles"))}
+    gaps = [r for r in NEEDED_ROLES if r not in held]
+    note = ("Who holds each role. Layers: 3 wp-admin or a connection, 4 host account, 5 domain and services. "
+            + (f"Nobody named for: {', '.join(gaps)}." if named(people) and gaps else
+               "Leave it blank if you like; the grade doesn't depend on it." if not named(people) else "Every role has someone."))
+    ws = sheet(wb, PEOPLE_TAB, PEOPLE, prow, "People", "" if blank else note, 30)
+    roles_dv = DataValidation(type="list", formula1='"' + ",".join(ROLES) + '"', allow_blank=True, showErrorMessage=False)
+    ws.add_data_validation(roles_dv)
+    roles_dv.add(f"B{HEADER + 1}:B{HEADER + 60}")
+    srow = [{"Service": v.get("service", ""), "Provider": v.get("provider", ""), "What it does": v.get("what", ""),
+             "Account held by": v.get("holder", ""), "Renews": v.get("renews", ""), "Cost": v.get("cost", ""),
+             "How it was found": v.get("found", ""), "Last confirmed": v.get("confirmed", ""), "Notes": v.get("notes", "")}
+            for v in data.get("services") or []]
+    ws2 = sheet(wb, SERVICES_TAB, SERVICES, srow, "Services",
+                "" if blank else "The outside organizations the site depends on, and whose account each one is.", 30)
+    names = f"{PEOPLE_TAB}!$A${HEADER + 1}:$A${HEADER + 60}"
+    holder_dv = DataValidation(type="list", formula1=names, allow_blank=True, showErrorMessage=False)
+    ws2.add_data_validation(holder_dv)
+    holder_dv.add(f"D{HEADER + 1}:D{HEADER + 60}")
+    for t in (PEOPLE_TAB, SERVICES_TAB):
+        wb.move_sheet(t, offset=wb.sheetnames.index("Summary") + 1 + (t == SERVICES_TAB) - wb.sheetnames.index(t))
+
+
+def owner_dropdowns(wb):
+    """The Owner column on Summary and every detail tab offers the People names; free text still works."""
+    names = f"{PEOPLE_TAB}!$A${HEADER + 1}:$A${HEADER + 60}"
+    for t in ["Summary", *TABS]:
+        if t not in wb.sheetnames:
+            continue
+        ws = wb[t]
+        col = next((i for i, c in enumerate(ws[HEADER], 1) if c.value == "Owner"), None)
+        if col:
+            dv = DataValidation(type="list", formula1=names, allow_blank=True, showErrorMessage=False)
+            ws.add_data_validation(dv)
+            letter = get_column_letter(col)
+            dv.add(f"{letter}{HEADER + 1}:{letter}{HEADER + 300}")
+
+
+def read_people(wb):
+    """People and Services back from a spreadsheet, for re-checks, conversion and the progress report."""
+    def tab(name, keys):
+        if name not in wb.sheetnames:
+            return []
+        ws = wb[name]
+        head = [c.value for c in ws[HEADER]]
+        out = []
+        for line in ws.iter_rows(min_row=HEADER + 1, values_only=True):
+            rec = dict(zip(head, line))
+            if any(rec.get(h) for h, _ in keys):
+                out.append({k: (v.isoformat()[:10] if hasattr(v, "isoformat") else str(v)) if v not in (None, "") else ""
+                            for h, k in keys for v in [rec.get(h)]})
+        return out
+    people = tab(PEOPLE_TAB, [("Name", "name"), ("Roles", "roles"), ("How to reach", "contact"), ("Since", "since"),
+                              ("Last confirmed", "confirmed"), ("Notes", "notes")])
+    for p in people:
+        p["roles"] = split_roles(p["roles"])
+    services = tab(SERVICES_TAB, [("Service", "service"), ("Provider", "provider"), ("What it does", "what"),
+                                  ("Account held by", "holder"), ("Renews", "renews"), ("Cost", "cost"),
+                                  ("How it was found", "found"), ("Last confirmed", "confirmed"), ("Notes", "notes")])
+    return people, services
 
 
 def build(data, out, blank):
+    data = with_people_gaps(data)
     wb = Workbook()
     wb.remove(wb.active)
     site = data.get("site") or "Site name"
@@ -926,6 +1163,8 @@ def build(data, out, blank):
         wb.move_sheet(ws, offset=wb.sheetnames.index("Accessibility") + 1 - wb.sheetnames.index(PAGE_SCORES_TAB))
     if data.get("hand_checks"):
         hand_sheet(wb, data["hand_checks"], when)
+    people_sheets(wb, data, when, blank)
+    owner_dropdowns(wb)
     criteria_sheet(wb, data, blank)
     size = site_size_note(data)
     cov = [{"Check": SITE_SIZE, "Status": "Not applicable", "How it was checked, or why not": size}] if size else []
@@ -947,7 +1186,9 @@ def build(data, out, blank):
     if not blank:
         n_new, new_text = new_since_last(data, when)
         if new_text:  # beside "Resolved since last check" (#139)
-            put(wb["Scorecard"], HEAD_ROW + 8, 3, new_text, color="8A5A00" if n_new else "555555")
+            c = put(wb["Scorecard"], HEAD_ROW + 8, 3, new_text, color="8A5A00" if n_new else "5A6570")
+            c.alignment = Alignment(wrap_text=False, vertical="top")  # one line, so the row keeps its height (#221)
+            wb["Scorecard"].merge_cells(start_row=HEAD_ROW + 8, start_column=3, end_row=HEAD_ROW + 8, end_column=9)
             print(new_text)
     if data.get("older_files_checked"):
         older_record_sheet(wb, data["older_files_checked"])
@@ -974,7 +1215,8 @@ def build(data, out, blank):
     s = summarize(data.get("tabs", {}), data.get("area_status", {}), data.get("archive") or [])
     print(f"Saved {out}: {len(wb.sheetnames)} tabs, {len(steps)} summary steps, {total} detail rows, "
           f"{round(os.path.getsize(out) / 1024)} KB")
-    print(f"Grade: {s['score']} ({s['grade']})" + (", held down by urgent problems" if s["capped"] else "")
+    print(("Grade: not graded (the site's content couldn't be read)" if content_unread(data) else
+           f"Grade: {s['score']} ({s['grade']})" + (", held down by urgent problems" if s["capped"] else ""))
           + (", provisional" if data.get("priorities_reviewed") is False else "")
           + ". Deliver this file itself; never a shortened or rebuilt copy.")
     full = (data.get("facts") or {}).get("unused_media_all") or []
@@ -1020,7 +1262,7 @@ def keep_ticks(data, path):
             if ev.startswith(str(r.get("evidence") or "")) and len(ev) > len(str(r.get("evidence") or "")):
                 r["evidence"] = ev  # notes added when fixes were recorded
     if read_older_record(wb) and not data.get("older_files_checked"):
-        data["older_files_checked"] = read_older_record(wb)  # which older files merge_ticks.py has checked
+        data["older_files_checked"] = read_older_record(wb)  # which older files find_audits.py ticks has checked
     n_steps = 0
     if "Summary" in wb.sheetnames:
         steps = {" ".join(str(r.get("What to do") or "").lower().split()): r for r in rows(wb["Summary"])}
@@ -1086,7 +1328,7 @@ def main():
         return build({}, sys.argv[2], True)
     with open(sys.argv[1], encoding="utf-8") as f:
         data = json.load(f)
-    bad = check(data)
+    bad = check(with_people_gaps(data))
     if bad:
         sys.exit("Fix these first:\n- " + "\n- ".join(bad[:40]))
     where = no_emails(data)

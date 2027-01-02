@@ -4,7 +4,7 @@
 
 # User guide
 
-This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.9.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wp-audit-skill#install) in the README.
+This guide is for whoever looks after a WordPress site: staff, a volunteer, or a consultant doing it for a client. You don't need to know code. It covers version 1.10.0 and later. To install the skill, see [Install](https://github.com/sympmarc/wp-audit-skill#install) in the README.
 
 **Contents**
 
@@ -15,7 +15,7 @@ This guide is for whoever looks after a WordPress site: staff, a volunteer, or a
 5. [Fixing things](#5-fixing-things)
 6. [Accessibility](#6-accessibility)
 7. [What the audit doesn't do](#7-what-the-audit-doesnt-do)
-8. [Claude and Microsoft 365 Copilot Chat](#8-claude-and-microsoft-365-copilot-chat)
+8. [Claude, Copilot Chat and Copilot Cowork](#8-claude-copilot-chat-and-copilot-cowork)
 9. [Troubleshooting](#9-troubleshooting)
 
 ## 1. Before you start
@@ -37,7 +37,7 @@ The audit always says what it couldn't check, and marks those rows "Not checked"
 **Where you run it.** The skill works the same everywhere, but the device you use decides which tools the assistant can reach.
 
 - **A phone (or the web app).** Easy for running an audit and reading the results. The assistant works in the cloud, using a cloud browser for live pages. That browser can't make its window narrower than about 500 pixels, can't run Lighthouse or other page scripts, and can't hand what it reads on a page to the skill's scripts. For an outside review that means only the pages it samples get checked.
-- **A laptop or desktop with the Claude desktop app.** If the chat is linked to your computer, the assistant can also use tools there: download a site's public page lists and run the export script on them, run Lighthouse, and check reflow at 320 pixels (or 400% zoom). Use this for a thorough check, especially before a deadline.
+- **A laptop or desktop with the Claude desktop app.** If the chat is linked to your computer, the assistant can use the app's built-in browser. For an outside review it runs the skill's collector there: one script that reads the site's public page and media lists, the menus on several pages, tests suspect links, and runs automated accessibility checks and a 320-pixel phone-width check on four pages. The result is saved as one file (the app may ask you where to save it), and the skill works from that. Use this for a thorough check, especially before a deadline.
 - **PC or Mac.** The spreadsheet comes out the same. A few things differ:
   - The scripts need Python, and Lighthouse needs Node. A Mac usually offers to install Python the first time it's needed; on Windows you install both yourself.
   - Running the skill's scripts on your own Windows computer hasn't been tested yet.
@@ -62,14 +62,17 @@ It then says what it will check, what it won't, and what it needs from you. Noth
 - **Scorecard:** a grade for each area, an overall score, how much is done, and charts that update as you tick things off. The overall grade leans toward security and money, and stays low while urgent problems are open. If only part of the site could be checked, the score says "Limited".
 - **Summary:** numbered steps in the order to do them, starting with backups and security.
 - **A tab for each area** (accessibility, unlinked pages, broken links, drafts, users, plugins, store and media, security and server, other checks), with one row per problem: what's wrong, a link, a suggested fix, and space for an owner and a date.
+- **People** and **Services:** who looks after what (who edits, who's the administrator, whose name the hosting and domain accounts are in) and the outside companies the site depends on. The assistant asks about this, and you can leave it blank. Once anyone is named, a role or account nobody holds shows up as a finding, because when something breaks, someone has to be able to fix it. Names only ever come from you, never from the site.
 - **What was checked:** how far each check reached, and what wasn't checked.
+
+Under the grades, **Site at a glance** says how big the site is (pages, posts and media, how recently it was edited, how many pages were checked live) so you can weigh the rows: 18 problems mean something different on 20 pages than on 2,000.
 
 Findings are leads to check, not proof. Read the Evidence column before acting on a row.
 
 ## 3. Working through the spreadsheet
 
 1. Start at the top of the **Summary**.
-2. Fix things, or hand them out with the **Owner** column.
+2. Fix things, or hand them out with the **Owner** column (it offers the names on the People tab).
 3. Tick each row's box when it's done and fill in **Date fixed**. The grades and charts update as you go.
 
 **Fixed somewhere else?** If staff, your host or another chat fixed something, tell the assistant: "The broken links on the Events page are fixed." It finds the matching rows, shows you which, and ticks them once you agree.
@@ -82,14 +85,16 @@ Findings are leads to check, not proof. Read the Evidence column before acting o
 
 **Re-check** about once a month: "Re-check the site and update last month's audit spreadsheet." The assistant:
 
-- keeps your ticks, owners and notes
+- keeps your ticks, owners and notes, and the priorities it agreed with you last time
 - adds anything new, and shows it on the Scorecard as "New since last check"
+- leaves closed anything you checked and found fine: when you tick a row because it turned out not to be a problem, say so in its note ("Tested: works"), and it won't come back
+- keeps rows the assistant found by hand, and asks you whether each is still true
 - moves what was fixed to the Archive
 - adds a point to the score history
 
 More often than monthly is rarely worth it. A new version of the skill says in the [changelog](https://github.com/sympmarc/wp-audit-skill/blob/main/CHANGELOG.md) whether re-running sooner is worth it.
 
-**Progress report.** For a board, staff or a funder, ask "Write a progress report on the website for the board." You get a plain-language Word document named `<Site> site progress report YYYY-MM-DD.docx`: what was fixed, what's left and what's new. It gives totals for anything personal, so it's safe to forward.
+**Progress report.** For a board, staff or a funder, ask "Write a progress report on the website for the board." You get a plain-language Word document named `<Site> site progress report YYYY-MM-DD.docx`: what was fixed, what's left and what's new, and, if you've filled in People, who does what. It first checks any older copies of the spreadsheet for ticks people made there, so the report counts every fix. It gives totals for anything personal, so it's safe to forward.
 
 **Several sites?** Ask for a summary across them, and you get one table of every site's grade and open problems.
 
@@ -143,7 +148,8 @@ Some things to know:
 The accessibility checks are useful on their own as a free first look for a neighbor: another library, a town committee, a nonprofit you volunteer with. Tell the assistant the site isn't yours, and it does an **outside review**:
 
 - **Public pages only.** No connection, no export, no sign-in, and nothing that probes security. It doesn't look at user lists or anyone's names.
-- **A sample of pages.** By default the home page and a handful of others. Ask for the ones that matter most to visitors, such as hours, contact, events, the catalog or search, and any donation or sign-up form: forms and menus are where public sites most often fail.
+- **The public lists, where they're open.** Many WordPress sites publish lists of their pages, posts and media. With a desktop browser, the collector reads them (see [Where you run it](#1-before-you-start)), so links, stale pages and images are checked site-wide, not only on a sample. If the site has closed its lists, that's a reasonable setting: the review then checks sampled pages only and gives no grade.
+- **A sample of pages** for the live checks. By default the home page and a handful of others. Ask for the ones that matter most to visitors, such as hours, contact, events, the catalog or search, and any donation or sign-up form: forms and menus are where public sites most often fail.
 - **What it does on each page:** reads it the way a screen reader sees it (names of buttons, links and pictures, headings, frames), tries the keyboard and the skip link, and checks the page at phone width. Lighthouse runs only where the assistant's browser can run it.
 - **The spreadsheet says what it is.** The Scorecard says "Limited: outside review of public pages", and Coverage lists what wasn't checked. The Accessibility criteria tab shows what failed and leaves most criteria "Not checked", which is accurate for an outside look.
 
@@ -160,11 +166,15 @@ The audit looks at your site's structure and at what's broken for visitors. It d
 
 It also doesn't decide which of two contradicting pages is right. It tells you that they disagree, and which one visitors can find.
 
-## 8. Claude and Microsoft 365 Copilot Chat
+## 8. Claude, Copilot Chat and Copilot Cowork
 
 The skill is built in Claude and tested in Microsoft 365 Copilot Chat ("Copilot" below). Both make the same spreadsheet, but Copilot works differently:
 
-- **It needs an export.** Copilot Chat can't connect to a WordPress site.
+Copilot Cowork is Microsoft's agent that works on longer tasks. It uses the same ZIP and makes the same spreadsheet.
+
+**Both Copilot Chat and Cowork:**
+
+- **They need an export.** Neither can connect to a WordPress site, and their scripts have no internet access, so outside reviews and the update check don't work there.
 - **It saves new files in OneDrive**, in **Documents > Copilot > Created**. It can't save a change back into an existing file, so an updated spreadsheet arrives as a new file named `<original name> updated YYYY-MM-DD.xlsx`. Move it into your site's folder afterwards. If a file with that name exists, OneDrive adds " 1", " 2" and so on.
 - **It keeps a copy of each export you attach**, in **Microsoft Copilot Chat Files**. Delete those copies when you're done.
 - **It should save only the finished file.** If you find an extra copy beside it in Created, delete the one that isn't the newest.
@@ -173,7 +183,15 @@ The skill is built in Claude and tested in Microsoft 365 Copilot Chat ("Copilot"
 - **Its file checker can raise a false alarm** about formulas. If Excel opens the file and the Scorecard shows grades, the file is fine.
 - **Excel may open the file read-only** with an **Enable Editing** button. That's normal for downloaded files.
 
+**Copilot Cowork only:**
+
+- **It can save where you say.** Give it a OneDrive or SharePoint folder (a link or a path). Otherwise it saves in **Documents > Cowork > Tasks > *task name* > output**.
+- **An updated spreadsheet is a new file** beside the original, named `... updated YYYY-MM-DD.xlsx`. That's normal, not a failure.
+- **Keep one copy of the skill.** Uploading the ZIP again adds a second copy (`wp-audit-skill-1`) instead of replacing the first, so remove the old one first, under **Plugins > Cowork > Added**.
+
 ## 9. Troubleshooting
+
+**Cowork says the ZIP has too many files.** Versions before 1.10.0 had more than Cowork allows. Download 1.10.0 or later: it's SKILL.md plus 18 files.
 
 **The assistant shows an old version of the skill.** A newly added version is used from your next new chat. Versions up to 1.8.0 were called `wordpress-site-cleanup-audit`; 1.9.0 is `wp-audit-skill`, so remove the old one or you'll have both. Some assistants keep old and new versions side by side with the same name, so remove the old one first, or check which one you're starting. Ask "What version is this skill?" to be sure.
 

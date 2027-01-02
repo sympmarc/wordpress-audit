@@ -7,7 +7,7 @@ What building WP Audit Skill has taught us that isn't really about WordPress. Co
 ## Instructions
 
 - **Examples are instructions too.** When an example in the skill contradicted a rule, Copilot Chat followed the example. Check every example against the rules it sits beside. (1.9.0: the record-fixes example said to save over the same file.)
-- **Say what to run, not what to check.** "Check the older copies" was skipped; "run `merge_ticks.py check`" was done. An assistant treats a named script as a step and a described check as advice.
+- **Say what to run, not what to check.** "Check the older copies" was skipped; "run `find_audits.py ticks check`" was done. An assistant treats a named script as a step and a described check as advice.
 - **Say it where it's needed.** A rule stated once in SKILL.md doesn't reach a task file that says something else. If a task file contradicts a general rule, the task file wins in practice. (#204: the progress report guide said it "does not change the spreadsheet", so the tick check was easy to skip.)
 - **Ask first, and stop.** An attached file isn't a go-ahead. Without an explicit "ask, then wait", assistants start working from whatever they were given.
 - **Keep the main file short.** SKILL.md has a size limit in CI. Details go in reference files that are read only for the task at hand.

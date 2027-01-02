@@ -17,7 +17,7 @@ SCRIPTS = SKILL / "scripts"
 FIXTURES = Path(__file__).parent / "fixtures"
 DONE = "\u2611"
 sys.path.insert(0, str(SCRIPTS))
-from scoring import TABS, VERSION, area_grade, summarize  # noqa: E402
+from wp_audit_common import TABS, VERSION, area_grade, summarize  # noqa: E402
 
 
 def run(script, *args, check=True):
@@ -672,48 +672,53 @@ def test_formulas_match_scoring(findings, tmp_path):
 # --- packaging -------------------------------------------------------------
 
 def test_package_layout(tmp_path):
+    """#203: one ZIP for every assistant, within Copilot Cowork's SKILL.md plus 20 files and 10 MB."""
     p = subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], capture_output=True, text=True, cwd=ROOT)
     assert p.returncode == 0, p.stderr
-    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-claude.zip") as z:
-        names = z.namelist()
-    assert "wp-audit-skill/SKILL.md" in names
-    assert "wp-audit-skill/LICENSE" in names
-    assert all(n.startswith("wp-audit-skill/") for n in names)
-    assert not any("__pycache__" in n or n.endswith(".json") for n in names)
+    z = zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill.zip")
+    flat = z.namelist()
+    # Microsoft 365 Copilot Chat wants SKILL.md at the top, with no enclosing folder; the others accept it.
+    assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/wp_audit_common.py" in flat
+    assert not any(n.startswith("wp-audit-skill/") or n.endswith("/") for n in flat)  # no folder entries
+    others = [n for n in flat if n != "SKILL.md"]
+    assert len(others) <= 20, f"SKILL.md plus {len(others)} files: Cowork allows 20"
+    assert sum(i.file_size for i in z.infolist()) <= 10 * 1024 * 1024
+    assert "scripts/openpyxl_bundle.py" in flat
+    assert "# Third-party licences" in z.read("references/setup.md").decode()
+    assert not any("__pycache__" in n or n.endswith((".json", ".xlsx")) for n in flat)
     text = (SKILL / "SKILL.md").read_text()
     assert text.startswith("---\nname: \"wp-audit-skill\"")
     assert "Marc D. Anderson" in text and "MIT License" in text
-    # Microsoft 365 Copilot Chat wants SKILL.md at the root of the ZIP, with no enclosing folder.
-    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-m365-copilot.zip") as z:
-        flat = z.namelist()
-    assert "SKILL.md" in flat and "LICENSE" in flat and "scripts/scoring.py" in flat
-    assert not any(n.startswith("wp-audit-skill/") for n in flat)
-    assert "scripts/openpyxl_bundle.py" in flat and "references/third-party-licenses.md" in flat
+    # The old names stay for one release, as copies.
+    for old in ("wp-audit-skill-claude.zip", "wp-audit-skill-m365-copilot.zip"):
+        assert (ROOT / "dist" / old).read_bytes() == (ROOT / "dist" / "wp-audit-skill.zip").read_bytes()
     # ChatGPT ignores uploaded skills whose files only their owner can read.
-    for zpath in (ROOT / "dist" / "wp-audit-skill-claude.zip",
-                  ROOT / "dist" / "wp-audit-skill-m365-copilot.zip"):
-        for i in zipfile.ZipFile(zpath).infolist():
-            mode = (i.external_attr >> 16) & 0o777
-            assert not mode or mode & 0o044 == 0o044, (zpath.name, i.filename, oct(mode))
+    for i in z.infolist():
+        mode = (i.external_attr >> 16) & 0o777
+        assert not mode or mode & 0o044 == 0o044, (i.filename, oct(mode))
     allowed = (".py", ".js", ".mjs", ".cjs", ".ts", ".mts", ".sh", ".bash")
-    assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/") and not n.endswith("/"))
+    assert all(n.endswith(allowed) for n in flat if n.startswith("scripts/"))
     # Copilot refuses files nested more than three folders deep; stay well inside that.
-    assert max(n.rstrip("/").count("/") for n in flat) <= 2, max(flat, key=lambda n: n.count("/"))
+    assert max(n.count("/") for n in flat) <= 1
 
 
 def test_packaged_scripts_need_no_installed_packages(tmp_path, findings):
-    """Microsoft 365 Copilot Chat runs scripts without openpyxl: the bundled copy must be enough."""
-    if True:  # always rebuild, so the test checks the current packaging
-        subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
-    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill-m365-copilot.zip") as z:
+    """The main flows run from the unpacked ZIP without openpyxl: the bundled copy must be enough."""
+    subprocess.run(["bash", str(ROOT / "tools" / "package.sh")], check=True, capture_output=True, cwd=ROOT)
+    with zipfile.ZipFile(ROOT / "dist" / "wp-audit-skill.zip") as z:
         z.extractall(tmp_path / "skill")
+    scripts = tmp_path / "skill" / "scripts"
+    go = lambda *a: subprocess.run([sys.executable, "-I", "-S", str(scripts / a[0]), *map(str, a[1:])],
+                                   capture_output=True, text=True)  # -S: no site-packages
     f = tmp_path / "f.json"
-    f.write_text(json.dumps(complete(findings)))
-    out = tmp_path / "a.xlsx"
-    # -S: no site-packages, so an installed openpyxl can't be used
-    p = subprocess.run([sys.executable, "-I", "-S", str(tmp_path / "skill" / "scripts" / "build_workbook.py"), f, out],
-                       capture_output=True, text=True)
+    p = go("analyze_export.py", FIXTURES / "sample-export.xml", "--out", f)
     assert p.returncode == 0, p.stderr
+    f.write_text(json.dumps(complete(json.loads(f.read_text()))))
+    out = tmp_path / "a.xlsx"
+    p = go("build_workbook.py", f, out)
+    assert p.returncode == 0, p.stderr
+    assert go("build_workbook.py", "--verify", f, out).returncode == 0
+    assert go("find_audits.py", tmp_path).returncode == 0
     wb = load_workbook(out)
     assert str(wb["Scorecard"]["B4"].value).startswith("=")
     assert wb.calculation.fullCalcOnLoad
@@ -961,7 +966,7 @@ def test_earlier_release_spreadsheets_keep_working(old, findings, tmp_path):
     dates = [r[0] for r in wb["History"].iter_rows(min_row=5, values_only=True) if r[0]]
     assert dates == ["2026-12-01", "2026-12-20"] and wb.properties.version == VERSION
     assert len(charts_in(new)) == 2
-    summary = json.loads(run("sites_summary.py", tmp_path, "--json").stdout)
+    summary = json.loads(run("find_audits.py", "summary", tmp_path, "--json").stdout)
     assert any(isinstance(s["score"], int) for s in summary)
 
 
@@ -1032,13 +1037,13 @@ def test_sites_summary(findings, tmp_path):
         (tmp_path / site / "Earlier audits").mkdir(parents=True)
         run("build_workbook.py", f, tmp_path / site / f"{site.split('.')[0]} site cleanup audit {day_}.xlsx")
         run("build_workbook.py", f, tmp_path / site / "Earlier audits" / f"{site.split('.')[0]} site cleanup audit 2027-01-01.xlsx")
-    res = json.loads(run("sites_summary.py", tmp_path / "one.example.org", tmp_path / "two.example.org", "--json").stdout)
+    res = json.loads(run("find_audits.py", "summary", tmp_path / "one.example.org", tmp_path / "two.example.org", "--json").stdout)
     assert [r["date"] for r in res] == ["2026-12-01", "2026-11-01"] and all(r["other_copies"] == 0 for r in res)
     built = load_workbook(tmp_path / "one.example.org" / "one site cleanup audit 2026-12-01.xlsx")
     from build_workbook import SCORE
     assert res[0]["grade"] and res[0]["due"].startswith("due") and "Dormant" in res[0]["note"]
     out = tmp_path / "summary.xlsx"
-    run("sites_summary.py", tmp_path / "one.example.org", tmp_path / "two.example.org", "--out", out)
+    run("find_audits.py", "summary", tmp_path / "one.example.org", tmp_path / "two.example.org", "--out", out)
     assert load_workbook(out)["Sites"]["A5"].value == res[0]["site"]
 
 
@@ -1046,13 +1051,13 @@ def test_instructions_mention_every_script_and_reference():
     """#81: a script or reference the instructions never mention is invisible to the assistant."""
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     text += "".join(p.read_text(encoding="utf-8") for p in (SKILL / "references").glob("*.md"))
-    helpers = {"vendor_path.py", "scoring.py", "privacy.py", "openpyxl_bundle.py"}  # used by the other scripts
+    helpers = {"wp_audit_common.py", "openpyxl_bundle.py"}  # used by the other scripts
     for p in (SKILL / "scripts").glob("*.py"):
         if p.name not in helpers:
             assert p.name in text, f"{p.name} isn't mentioned in SKILL.md or a reference"
     skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     for p in (SKILL / "references").glob("*.md"):
-        if p.name != "third-party-licenses.md":
+        if True:
             assert f"references/{p.name}" in text, f"references/{p.name} isn't pointed to"
     if len(skill) > 19500:
         import warnings
@@ -1063,7 +1068,7 @@ def test_instructions_mention_every_script_and_reference():
 
 def test_limited_scores(findings, tmp_path):
     """#86: a score from too little of the site says so, beside it and in the summaries."""
-    from scoring import limited
+    from wp_audit_common import limited
     full = {t: "Checked" for t in TABS}
     assert limited(full) == ""
     assert limited({**full, "Security and server": "Handled by host"}) == ""
@@ -1081,7 +1086,7 @@ def test_limited_scores(findings, tmp_path):
     report = tmp_path / "p.json"
     run("progress_report.py", book, "--out", report)
     assert "security not checked" in json.loads(report.read_text())["limited"]
-    summary = json.loads(run("sites_summary.py", tmp_path, "--json").stdout)
+    summary = json.loads(run("find_audits.py", "summary", tmp_path, "--json").stdout)
     assert "security not checked" in summary[0]["limited"]
 
 
@@ -1208,7 +1213,7 @@ def test_grouped_unused_media(findings, tmp_path):
 
 def test_public_list_items_and_site_names(tmp_path):
     """#84 and #93."""
-    from sites_summary import display_name
+    from find_audits import display_name
     assert display_name("https://www.sympmarc.com/")[0] == "sympmarc.com"
     assert display_name("Brownell Library (brownell-libraryri.org)")[0] == "Brownell Library (brownell-libraryri.org)"
     assert display_name("mdapersonal.wordpress.com (Entropy Must Increase)")[0] == "Entropy Must Increase (mdapersonal.wordpress.com)"
@@ -1651,13 +1656,13 @@ def test_merge_ticks_from_an_older_shared_copy(findings, tmp_path):
     _tick(old, "Store and media", "FREE100", owner="Office manager")
     _tick(new, "Summary", "Confirm a recent backup")  # same number of ticks, on a different row
     changes = tmp_path / "changes.json"
-    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes).stdout
     report = json.loads(changes.read_text())
     assert [e["file"] for e in report["files"]] == [old.name] and "1 change" in out
     c = report["changes"][0]
     assert c["tab"] == "Store and media" and c["done"] and c["date_fixed"] == "2026-12-20" and c["owner"] == "Office manager"
     merged = tmp_path / "merged.xlsx"
-    res = run("merge_ticks.py", "apply", new, changes, merged).stdout
+    res = run("find_audits.py", "ticks", "apply", new, changes, merged).stdout
     assert "Merged 1" in res and "Recorded 1" in res
     wb = load_workbook(merged)
     ws = wb["Store and media"]
@@ -1665,7 +1670,7 @@ def test_merge_ticks_from_an_older_shared_copy(findings, tmp_path):
     assert wb["Older files checked"].sheet_state == "hidden"
     assert run("find_audits.py", merged, "--json").returncode == 0
     # Nothing saved in the older file since: skipped next time; the older file itself is unchanged.
-    again = run("merge_ticks.py", "check", merged, old, "--out", changes).stdout
+    again = run("find_audits.py", "ticks", "check", merged, old, "--out", changes).stdout
     assert "skipped" in again and not json.loads(changes.read_text())["changes"]
     # A rebuild of the newest keeps the record.
     f = tmp_path / "f.json"
@@ -1689,7 +1694,7 @@ def test_merge_ticks_asks_about_set_aside_and_found_again(findings, tmp_path):
             ws.cell(n, col["Evidence"]).value = "Marked done on 2026-12-10, but still found on 2026-12-15. " + str(ws.cell(n, col["Evidence"]).value)
     wb.save(new)
     changes = tmp_path / "changes.json"
-    out = run("merge_ticks.py", "check", new, tmp_path, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes).stdout
     c = json.loads(changes.read_text())["changes"][0]
     assert c["set_aside"] and c["ask"] and "SET ASIDE" in out and "ASK" in out
 
@@ -1709,11 +1714,11 @@ def test_merge_ticks_skips_archived_rows(findings, tmp_path):
     new = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
     run("build_workbook.py", merged, new)
     changes = tmp_path / "changes.json"
-    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, old, "--out", changes).stdout
     assert "skipped" in out  # the re-check recorded last month's file as checked
     import time; time.sleep(1.1)
     load_workbook(old).save(old)  # someone opens and saves the old copy again
-    out = run("merge_ticks.py", "check", new, old, "--out", changes).stdout
+    out = run("find_audits.py", "ticks", "check", new, old, "--out", changes).stdout
     assert "nothing the newest lacks" in out  # its tick is in the newest file's Archive
     assert "more ticks" not in run("find_audits.py", tmp_path).stdout
 
@@ -1726,7 +1731,7 @@ def test_merge_ticks_ignores_other_sites(findings, tmp_path):
     f.write_text(json.dumps(data))
     run("build_workbook.py", f, tmp_path / "Another site cleanup audit 2026-12-10.xlsx")
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, tmp_path, "--out", changes)
+    run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes)
     assert "Another" not in changes.read_text()
 
 
@@ -1747,7 +1752,7 @@ def test_new_since_last_check(findings, tmp_path):
     assert json.loads(merged.read_text())["older_files_checked"][0][0] == book1.name
     book2 = tmp_path / "Example site cleanup audit 2026-12-15.xlsx"
     out = run("build_workbook.py", merged, book2).stdout
-    assert "New since last check: 1 (1 high): 1 User accounts" in out
+    assert "New since last check: 1, 1 high (1 User accounts)" in out
     cells = [str(c.value) for row in load_workbook(book2)["Scorecard"].iter_rows() for c in row if c.value]
     assert any(c.startswith("New since last check: 1") for c in cells)
     report = tmp_path / "p.json"
@@ -1843,7 +1848,8 @@ def test_plugin_checks(findings, tmp_path):
 
 def test_plugin_replacements_list_is_current():
     """#109: every row has a slug, at least one alternative and a date; warn when a row is over a year old."""
-    text = (SKILL / "references" / "plugin-replacements.md").read_text(encoding="utf-8")
+    text = (SKILL / "references" / "checks.md").read_text(encoding="utf-8")
+    text = re.search(r"^# Plugin replacements.*?(?=^# |\Z)", text, re.M | re.S).group(0)
     rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in text.splitlines()
             if l.startswith("|") and not l.startswith("|---") and not l.startswith("| Slug")]
     assert rows
@@ -1852,7 +1858,7 @@ def test_plugin_replacements_list_is_current():
         from datetime import date as _d
         if (_d.today() - _d.fromisoformat(r[5])).days > 365:
             import warnings
-            warnings.warn(f"plugin-replacements.md: the {r[0]} row was last checked {r[5]}; check it again")
+            warnings.warn(f"Plugin replacements: the {r[0]} row was last checked {r[5]}; check it again")
 
 
 def test_merge_ticks_reworded_step(findings, tmp_path):
@@ -1866,7 +1872,7 @@ def test_merge_ticks_reworded_step(findings, tmp_path):
             ws.cell(n, 1).value = DONE
     wb.save(old)
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, old, "--out", changes)
+    run("find_audits.py", "ticks", "check", new, old, "--out", changes)
     c = json.loads(changes.read_text())["changes"]
     assert len(c) == 1 and c[0]["tab"] == "Summary" and c[0]["row"] and "similar wording" in c[0]["ask"]
 
@@ -1876,7 +1882,33 @@ def test_set_aside_by_name_when_folders_are_lost(findings, tmp_path):
     old, new = _two_audits(findings, tmp_path)
     _tick(old, "Store and media", "FREE100")
     changes = tmp_path / "changes.json"
-    run("merge_ticks.py", "check", new, old, "--out", changes, "--set-aside", old.name)
+    run("find_audits.py", "ticks", "check", new, old, "--out", changes, "--set-aside", old.name)
     assert json.loads(changes.read_text())["changes"][0]["set_aside"]
     out = run("find_audits.py", tmp_path, "--set-aside", old.name).stdout
     assert "Skipped 1 file(s) in an 'Earlier audits' folder" in out and old.name not in out.split("Skipped")[0]
+
+
+def test_progress_report_warns_until_older_copies_are_checked(findings, tmp_path):
+    """#204: a report from the newest file warns about an older ticked copy beside it until the merge is applied."""
+    old, new = _two_audits(findings, tmp_path)
+    _tick(old, "Store and media", "FREE100")
+    rep = tmp_path / "p.json"
+    out = run("progress_report.py", new, "--out", rep).stdout
+    assert json.loads(rep.read_text())["older_copies_not_checked"] == [old.name] and "WARNING: older copies" in out
+    changes = tmp_path / "changes.json"
+    run("find_audits.py", "ticks", "check", new, tmp_path, "--out", changes)
+    run("find_audits.py", "ticks", "apply", new, changes, new)
+    out = run("progress_report.py", new, "--out", rep).stdout
+    assert json.loads(rep.read_text())["older_copies_not_checked"] == [] and "WARNING: older copies" not in out
+
+
+def test_size_budgets():
+    """#225: keep headroom under the assistants' limits. Raise a budget only on purpose, and say why in #225."""
+    skill = len((SKILL / "SKILL.md").read_text(encoding="utf-8"))
+    refs = sum(len(p.read_text(encoding="utf-8")) for p in (SKILL / "references").glob("*.md"))
+    files = [p for p in SKILL.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.name != "SKILL.md"]
+    assert skill < 18500, f"SKILL.md is {skill} characters: move detail to references (Copilot's limit is 20,000)"
+    assert refs < 85000, f"references are {refs} characters: tighten them before adding more (#225)"
+    # The ZIP adds scripts/openpyxl_bundle.py, so the folder itself may hold 19 files besides SKILL.md.
+    assert len(files) <= 19, f"{len(files)} files besides SKILL.md: Cowork allows 20 in the ZIP, bundle included"
+    assert all(p.stat().st_size < 5 * 1024 * 1024 for p in files)  # Cowork: 5 MB a file
